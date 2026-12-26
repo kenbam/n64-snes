@@ -1349,8 +1349,7 @@ horiz_valid:
     nop
 
 clip_correct:
-    // TODO
-    j clip_return
+    j dsp1_clip_q15
     nop
 
 .align 5
@@ -1677,3 +1676,78 @@ write_dsp1dr: // a1: value
     sb a1, dsp1_dr(t0)
     j dsp1_execute
     nop
+
+/* DSP-1 clipped projection correction. Independently expressed in MIPS
+ * fixed-point operations using the existing DSP data ROM polynomial terms.
+ * Behavioral reference: bsnes/bsnes dsp1emu.cpp (GPLv3-or-later,
+ * blob c0ed19d40ab69210b0939769c8eb1594428b954a; credits Overload,
+ * The Dumper, Neviksti and Andreas Naive); actual native Op02 receipts.
+ * No source-code transplant: explicit signed DSP word-width boundaries.
+ * No-clipping path, original angles, initial secant and centers stay intact. */
+.pushsection .gnu.linkonce.t.zz_dsp1_clip,"ax",@progbits
+.balign 4
+dsp1_clip_q15:
+    // t0 = original zenith, t8 = signed clip bound, t6 = clipped cosine.
+    // Keep the clipped sine in t7. The imaginary center correction is t5.
+    bne t0, -0x8000, 1f
+    nop
+    addiu t0, t0, 1
+1:
+    subu t8, t0, t8
+    sra t3, t8, 31
+    addiu t3, t3, 1
+    subu t8, t8, t3
+    sll t8, t8, 2
+    nor t8, t8, zero
+    sll t8, t8, 16
+    sra t8, t8, 16
+
+    // Q15 polynomial for imaginary center displacement.
+    lh t0, data_rom + 0x650
+    mult t8, t0
+    mflo t1
+    sra t1, t1, 15
+    lh t0, data_rom + 0x64E
+    mult t1, t8
+    mflo t1
+    sra t1, t1, 15
+    addu t1, t1, t0
+    sll t1, t1, 16
+    sra t1, t1, 16
+    mult t1, t8
+    mflo t1
+    sra t1, t1, 15
+    lh t0, les
+    mult t1, t0
+    mflo t5
+    sra t5, t5, 15
+    subu t5, zero, t5
+
+    // Companion Q15 polynomial for the clipped cosine only.
+    mult t8, t8
+    mflo t8
+    sra t8, t8, 15
+    sll t8, t8, 16
+    sra t8, t8, 16
+    lh t0, data_rom + 0x648
+    mult t8, t0
+    mflo t1
+    sra t1, t1, 15
+    lh t0, data_rom + 0x64A
+    addu t1, t1, t0
+    sll t1, t1, 16
+    sra t1, t1, 16
+    mult t8, t1
+    mflo t1
+    sra t1, t1, 15
+    nop
+    mult t1, t6
+    mflo t1
+    sra t1, t1, 15
+    addu t6, t6, t1
+    sll t6, t6, 16
+    sra t6, t6, 16
+    sh t6, azsc_cos
+    j clip_return
+    nop
+.popsection
