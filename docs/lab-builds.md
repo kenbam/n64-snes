@@ -1,0 +1,19 @@
+# Builds that measure
+
+`make LAB=1` gives a timed build, `make LAB=2` a checking build. Both fill the lab block that [n64-emulab](https://github.com/kenbam/n64-emulab) describes, and take a job from cartridge offset `0x1FE000`. The game must be at `0x200000`. A normal build contains nothing of this and is byte for byte the same with or without `src/lab.S`.
+
+| | 8 MB | 4 MB |
+|---|---|---|
+| block | `0x807C0000`, 256 KB | `0x803F8000`, 32 KB, taken from the ROM cache |
+| frame ring | 4096 | 512 |
+| picture ring | 4096 | 1024 |
+
+The lab code lies behind all other data and every hook replaces as many instructions as it adds. The core's functions and tables keep their addresses, so a timed build has the same cache conflicts as the release.
+
+What the numbers mean:
+
+- **work** is the frame minus the time the CPU waits for the RSP to finish or for a free framebuffer. Waiting for the cartridge counts as work.
+- **cartridge** is the time spent waiting for ROM pages. Offset `0x230` of the block counts the pages.
+- **RDP** is the RDP's own pipe counter.
+- RSP time, sound samples and underruns are not measured yet.
+- A checking build waits for the RDP before it reports a picture. Don't use its times.
