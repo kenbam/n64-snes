@@ -14,6 +14,14 @@ Most internal cycles are part of a constant that the instruction subtracts anywa
 
 Fast ROM costs nothing per instruction. The assembler lists every constant that belongs to an instruction fetch in the section `fast_sites`. When a long jump goes from a slow bank to a fast one or back, `src/code_speed.S` changes them all.
 
+## The audio CPU's ports
+
+The audio CPU's code is translated in blocks of about 20 cycles. A block runs at once, so a value it wrote to `$F4` to `$F7` reached the main CPU up to a whole block too early. Uploads to the audio CPU wait for such an answer after every byte. In Donkey Kong Country one byte took about 50 audio cycles where MesenCE needs 66, and the scenes after an upload began dozens of frames too soon. An instruction that uses a port with a direct or absolute address now starts a new block. `make OLD_APU_PORTS=1` builds the original way.
+
+Timers and sound registers are still read and written at the start of the block they are in. So are ports reached through an index or a pointer.
+
+`tests/spc_single_step.py ELF TESTS` checks the translator against [SingleStepTests/spc700](https://github.com/SingleStepTests/spc700) `67d15f492b2740964abd4efd1229e0ec9c342228`, also MIT and data only. 249 of 254 opcodes have the right registers, memory and cycles in 40 cases each. CALL, PCALL, RET, RETI and TCALL go wrong when the stack wraps around in its page.
+
 ## What is checked
 
 `tests/cpu_single_step.py ELF TESTS` runs the finished build against [SingleStepTests/65816](https://github.com/SingleStepTests/65816) and compares registers, memory and time, with fast ROM switched on. The tests are made by an emulator. They are under the MIT license, are only read as data, and are not part of this repository; the version used is `307c63f5673c8c6b861c52f71ddb89212a227480`.

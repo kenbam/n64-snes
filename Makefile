@@ -104,6 +104,11 @@ ifeq ($(OLD_CPU_TIME),1)
 N64_ASFLAGS += -DOLD_CPU_TIME
 endif
 
+# OLD_APU_PORTS=1 lets the audio CPU use its ports in the middle of a block, as the original does
+ifeq ($(OLD_APU_PORTS),1)
+N64_ASFLAGS += -DOLD_APU_PORTS
+endif
+
 ifneq ($(LAB),0)
 N64_ASFLAGS += -DSODIUM64_LAB=$(LAB) -DLAB_DIRTY=$(LAB_DIRTY)
 N64_ASFLAGS += -DLAB_COMMIT=$(shell echo $(LAB_COMMIT) | sed 's/../,0x&/g; s/,//')
