@@ -572,7 +572,7 @@ cpu_cpy16: // CPY op (16-bit)
 .align 5
 cpu_bit8: // BIT #nn (8-bit)
     // Test the accumulator bits against an immediate value (8-bit)
-    MEM_READ8 1(s7)
+    FETCH8 1(s7)
     lbu t0, accumulator + 1
     and t0, t0, v0
 
@@ -587,7 +587,7 @@ cpu_bit8: // BIT #nn (8-bit)
 .align 5
 cpu_bit16: // BIT #nnnn (16-bit)
     // Test the accumulator bits against an immediate value (16-bit)
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     lhu t0, accumulator
     and t0, t0, v0
 

@@ -556,7 +556,7 @@ cpu_phd: // PHD
 .align 5
 cpu_pei: // PEI nn
     // Get the 8-bit immediate value added to the direct offset as an address
-    MEM_READ8 1(s7)
+    FETCH8 1(s7)
 #if INTERNAL_CYCLE
     srl t1, s8, 16 // Penalty for an unaligned direct page
     subu s5, s5, t1
@@ -577,7 +577,7 @@ cpu_pei: // PEI nn
 .align 5
 cpu_pea: // PEA #nnnn
     // Push a 16-bit immediate value to the stack
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     lhu s0, stack_ptr
     move a1, v0
     addi s0, s0, -2
@@ -589,7 +589,7 @@ cpu_pea: // PEA #nnnn
 .align 5
 cpu_per: // PER disp16
     // Push the PC plus a 16-bit immediate value to the stack
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     addi s7, s7, 3
     add a1, s7, v0
     la s1, stack_ptr
@@ -710,14 +710,14 @@ cpu_plp: // PLP
 .align 5
 cpu_mvp8: // MVP ss,dd (8-bit)
     // Set the data bank and add register Y to get the destination address (8-bit)
-    MEM_READ8 1(s7)
+    FETCH8 1(s7)
     sb v0, data_bank + 1
     sll s0, v0, 16
     lbu t0, register_y + 1
     add s0, s0, t0
 
     // Add register Y to the source bank to get the source address (8-bit)
-    MEM_READ8 2(s7)
+    FETCH8 2(s7)
     sll s1, v0, 16
     lbu t0, register_x + 1
     add s1, s1, t0
@@ -745,14 +745,14 @@ cpu_mvp8: // MVP ss,dd (8-bit)
 .align 5
 cpu_mvp16: // MVP ss,dd (16-bit)
     // Set the data bank and add register Y to get the destination address (16-bit)
-    MEM_READ8 1(s7)
+    FETCH8 1(s7)
     sb v0, data_bank + 1
     sll s0, v0, 16
     lhu t0, register_y
     add s0, s0, t0
 
     // Add register Y to the source bank to get the source address (16-bit)
-    MEM_READ8 2(s7)
+    FETCH8 2(s7)
     sll s1, v0, 16
     lhu t0, register_x
     add s1, s1, t0
@@ -780,14 +780,14 @@ cpu_mvp16: // MVP ss,dd (16-bit)
 .align 5
 cpu_mvn8: // MVN ss,dd (8-bit)
     // Set the data bank and add register Y to get the destination address (8-bit)
-    MEM_READ8 1(s7)
+    FETCH8 1(s7)
     sb v0, data_bank + 1
     sll s0, v0, 16
     lbu t0, register_y + 1
     add s0, s0, t0
 
     // Add register Y to the source bank to get the source address (8-bit)
-    MEM_READ8 2(s7)
+    FETCH8 2(s7)
     sll s1, v0, 16
     lbu t0, register_x + 1
     add s1, s1, t0
@@ -815,14 +815,14 @@ cpu_mvn8: // MVN ss,dd (8-bit)
 .align 5
 cpu_mvn16: // MVN ss,dd (16-bit)
     // Set the data bank and add register Y to get the destination address (16-bit)
-    MEM_READ8 1(s7)
+    FETCH8 1(s7)
     sb v0, data_bank + 1
     sll s0, v0, 16
     lhu t0, register_y
     add s0, s0, t0
 
     // Add register Y to the source bank to get the source address (16-bit)
-    MEM_READ8 2(s7)
+    FETCH8 2(s7)
     sll s1, v0, 16
     lhu t0, register_x
     add s1, s1, t0

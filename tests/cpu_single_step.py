@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """cpu_single_step.py ELF TESTS [CASES] [OPCODE...]: runs the core's 65C816 routines against SingleStepTests/65816.
 
-Only the MIPS code of the finished build is used, in the small interpreter that the linked tests use. It has no
-timing model. Memory is flat, as the tests want it. Prints one line per opcode that differs, with the first case.
+Only the MIPS code of the finished build is used, in the small interpreter that the linked tests use. Memory is
+flat, as the tests want it. Prints one line per opcode that differs, with the first case. The SNES time that the
+core counts is compared too, with fast ROM switched on: program bytes in banks $80 to $FF take 6 master cycles, all
+other accesses 8 and internal cycles 6. A build with OLD_CPU_TIME=1 is not checked for time.
 """
 import collections, concurrent.futures, json, pathlib, sys
 
@@ -35,6 +37,15 @@ class Machine(CPU):
             self.memory[address + i] = byte
 
 
+def real_time(case):
+    fast = case['initial']['pbr'] >= 0x80
+    time = 0
+    for _, _, pins in case['cycles']:
+        program, access = pins[1] == 'p', pins[0] == 'd' or pins[1] == 'p' or pins[2] == 'v'
+        time += 6 if not access or program and fast else 8
+    return time
+
+
 def run(machine, symbols, case):
     """Returns the state after one instruction as the tests write it, and the memory accesses."""
     start, r = case['initial'], machine.regs
@@ -50,6 +61,8 @@ def run(machine, symbols, case):
     r[23] = start['pbr'] << 16 | start['pc']
     r[30] = start['d'] | (6 << 16 if start['d'] & 0xFF else 0)
     machine.write(symbols['data_bank'], start['dbr'] << 16)
+    if 'code_speed' in symbols:
+        machine.execute(symbols['code_speed'], max_steps=2000)
     machine.accesses = 0
     # The other view of the same address, so that the first instruction is not taken for the end
     machine.execute(execute | 0x20000000, stop=execute, max_steps=20000)
@@ -69,6 +82,10 @@ def opcode(elf, path, count):
     for i in range(0x800):
         machine.write(symbols['memory_map'] + i * 4, 1)     # No registers anywhere
     wrong, first, cycles = collections.Counter(), None, collections.Counter()
+    if 'write_memsel' in symbols:
+        machine.regs[5] = 1
+        machine.execute(symbols['write_memsel'])
+        machine.pattern()
     cases = json.loads(path.read_text())
     cases = cases[::max(1, len(cases) // count)][:count]
     for case in cases:
@@ -81,7 +98,9 @@ def opcode(elf, path, count):
         parts = [key for key, value in case['final'].items() if key != 'ram' and end[key] != value]
         if any(machine.guest.get(address, 0) != value for address, value in case['final']['ram']):
             parts.append('ram')
-        cycles[len(case['cycles']) * 8 - spent] += 1
+        if 'code_speed' in symbols and path.name[:2] != 'cb' and spent != real_time(case):     # WAI ends the line
+            parts.append('time')
+            cycles[real_time(case) - spent] += 1
         for part in parts:
             wrong[part] += 1
         if parts and not first:
@@ -104,7 +123,7 @@ def main():
                 print(f'{name} {total} cases, wrong: ' + ', '.join(f'{part} {n}' for part, n in wrong.most_common()) + f'  first {first}')
             slow = {k: n for k, n in cycles.items() if k}
             if slow:
-                print(f'{name} time: ' + ', '.join(f'{k // 8} cycles missing in {n}' for k, n in sorted(slow.items())))
+                print(f'{name} time: ' + ', '.join(f'{k} master cycles missing in {n}' for k, n in sorted(slow.items())))
     print(f'{len(files) - bad} of {len(files)} opcode files without a difference')
     return bad != 0
 

@@ -29,7 +29,7 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/memory.S` | `memory_init` ends with a jump to `rom_memory` (new file), which reads the whole game into an 8 MB console. |
 | `src/cpu.S`, `cpu_control.S` | JSL, RTL, RTI and mode changes in 6502 mode; `(nnnn,X)` jumps wrap within the bank. |
 | `src/cpu_alu.S` | Overflow flag of 16-bit decimal ADC. |
-| `src/cpu*.S`, `macros.h`, `defines.h` | CPU cycles without a memory access are counted. `OLD_CPU_TIME=1` builds without them. |
+| `src/cpu*.S`, `macros.h`, `defines.h`, `ppu.S`, `memory.S` | The CPU takes the time that it takes on a SNES: internal cycles, memory refresh, fast ROM (`code_speed.S`, new file). `OLD_CPU_TIME=1` builds the old timing. |
 | `scripts/test_cpu_relative_branches.py` | Accepts both CPU timings. |
 
 ## Imported commits

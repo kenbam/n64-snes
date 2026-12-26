@@ -183,7 +183,11 @@ write_iomap_high:
     .word write_nmitimen, write_unk, write_wrmpya, write_wrmpyb // 0x4200-0x4203
     .word write_wrdivl, write_wrdivh, write_wrdivb, write_unk // 0x4204-0x4207
     .word write_unk, write_vtimel, write_vtimeh, write_mdmaen // 0x4208-0x420B
+#if INTERNAL_CYCLE
+    .word write_hdmaen, write_memsel, write_unk, write_unk // 0x420C-0x420F
+#else
     .word write_hdmaen, write_unk, write_unk, write_unk // 0x420C-0x420F
+#endif
     .word write_unk:(0x42FF - 0x420F) // 0x4210-0x42FF
     .word write_dmapx, write_bbadx, write_a1txl, write_a1txh // 0x4300-0x4303
     .word write_a1bx, write_dasxl, write_dasxh, write_dasbx // 0x4304-0x4307

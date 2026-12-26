@@ -437,7 +437,7 @@ set_nz16: // a0: value
 cpu_execute:
     // Run an APU or PPU event once enough cycles have passed
     ble s5, s3, apu_execute
-    MEM_READ8 0(s7)
+    FETCH8 0(s7)
     blez s5, ppu_event
 
     // Fetch an opcode and jump to its functions in the lookup table

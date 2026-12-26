@@ -69,7 +69,7 @@
 .align 5
 cpu_bra: // BRA disp8
     // Add the signed 8-bit immediate value to the PC
-    MEM_READ8 1(s7), lb, internal=1
+    FETCH8 1(s7), lb, internal=1
     addi s7, s7, 2
     // Apply only the low 16 bits changed by the displacement.
     add t0, s7, v0
@@ -83,7 +83,7 @@ cpu_bra: // BRA disp8
 .align 5
 cpu_brl: // BRL disp16
     // Add the signed 16-bit immediate value to the PC
-    MEM_READ16 1(s7), internal=1
+    FETCH16 1(s7), internal=1
     addi s7, s7, 3
     add t0, s7, v0
     xor t0, t0, s7
@@ -94,7 +94,7 @@ cpu_brl: // BRL disp16
 .align 5
 cpu_jmp: // JMP nnnn
     // Set the PC to the 16-bit immediate value
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     lui t0, 0xFFFF
     and s7, s7, t0
     j cpu_execute
@@ -103,17 +103,19 @@ cpu_jmp: // JMP nnnn
 .align 5
 cpu_jml: // JML nnnnnn
     // Set the PC and bank to the 24-bit immediate value
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     move s0, v0
-    MEM_READ8 3(s7)
+    FETCH8 3(s7)
     sll t0, v0, 16
-    j cpu_execute
+    CHECK_CODE_SPEED
     or s7, s0, t0
+    j cpu_execute
+    nop
 
 .align 5
 cpu_jmpi: // JMP (nnnn)
     // Set the PC to the value at the 16-bit immediate address
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     move s0, v0
     MEM_READ16
     lui t0, 0xFFFF
@@ -124,7 +126,7 @@ cpu_jmpi: // JMP (nnnn)
 .align 5
 cpu_jmpx: // JMP (nnnn,X)
     // Get the 16-bit immediate value plus register X, wrapped, in the program bank as an address
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     lhu t0, register_x
     add t0, t0, v0
     andi t0, t0, 0xFFFF
@@ -141,14 +143,16 @@ cpu_jmpx: // JMP (nnnn,X)
 .align 5
 cpu_jmli: // JML [nnnn]
     // Set the PC and bank to the value at the 16-bit immediate address
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     move s0, v0
     MEM_READ16
     move s7, v0
     MEM_READ8 2(s0)
     sll t0, v0, 16
-    j cpu_execute
+    CHECK_CODE_SPEED
     or s7, s7, t0
+    j cpu_execute
+    nop
 
 .align 5
 cpu_jsr: // JSR nnnn
@@ -162,7 +166,7 @@ cpu_jsr: // JSR nnnn
     MEM_WRITE16 1(s0)
 
     // Set the PC to the 16-bit immediate value
-    MEM_READ16 1(s7), internal=1
+    FETCH16 1(s7), internal=1
     lui t0, 0xFFFF
     and s7, s7, t0
     j cpu_execute
@@ -180,9 +184,9 @@ cpu_jsle: // JSL nnnnnn (emulation mode)
     MEM_WRITE16 1(s0)
 
     // Set the PC and bank to the 24-bit immediate value
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     move s0, v0
-    MEM_READ8 3(s7)
+    FETCH8 3(s7)
     sll t0, v0, 16
     j cpu_execute
     or s7, s0, t0
@@ -201,12 +205,14 @@ cpu_jsl: // JSL nnnnnn
     MEM_WRITE16 1(s0)
 
     // Set the PC and bank to the 24-bit immediate value
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     move s0, v0
-    MEM_READ8 3(s7), internal=1
+    FETCH8 3(s7), internal=1
     sll t0, v0, 16
-    j cpu_execute
+    CHECK_CODE_SPEED
     or s7, s0, t0
+    j cpu_execute
+    nop
 
 .align 5
 cpu_jsrx: // JSR (nnnn,X)
@@ -220,7 +226,7 @@ cpu_jsrx: // JSR (nnnn,X)
     MEM_WRITE16 1(s0)
 
     // Get the 16-bit immediate value plus register X, wrapped, in the program bank as an address
-    MEM_READ16 1(s7)
+    FETCH16 1(s7)
     lhu t0, register_x
     add t0, t0, v0
     andi t0, t0, 0xFFFF
@@ -273,8 +279,10 @@ cpu_rti: // RTI
 
     // Update the stack pointer
     addi t0, s0, 4
-    j update_mode
+    CHECK_CODE_SPEED
     sh t0, (s1)
+    j update_mode
+    nop
 
 .align 5
 cpu_rtle: // RTL (emulation mode)
@@ -302,8 +310,10 @@ cpu_rtl: // RTL
 
     // Update the stack pointer
     addi t0, s0, 3
-    j cpu_execute
+    CHECK_CODE_SPEED
     sh t0, (s1)
+    j cpu_execute
+    nop
 
 .align 5
 cpu_rts: // RTS
@@ -325,7 +335,7 @@ cpu_rts: // RTS
 cpu_bpl: // BPL disp8
     // Check the condition
     andi t0, s4, 0x80 // N
-    MEM_READ8 1(s7), lb
+    FETCH8 1(s7), lb
     bnez t0, cpu_execute
     addi s7, s7, 2
 
@@ -341,7 +351,7 @@ cpu_bpl: // BPL disp8
 cpu_bmi: // BMI disp8
     // Check the condition
     andi t0, s4, 0x80 // N
-    MEM_READ8 1(s7), lb
+    FETCH8 1(s7), lb
     beqz t0, cpu_execute
     addi s7, s7, 2
 
@@ -357,7 +367,7 @@ cpu_bmi: // BMI disp8
 cpu_bvc: // BVC disp8
     // Check the condition
     andi t0, s4, 0x40 // V
-    MEM_READ8 1(s7), lb
+    FETCH8 1(s7), lb
     bnez t0, cpu_execute
     addi s7, s7, 2
 
@@ -373,7 +383,7 @@ cpu_bvc: // BVC disp8
 cpu_bvs: // BVS disp8
     // Check the condition
     andi t0, s4, 0x40 // V
-    MEM_READ8 1(s7), lb
+    FETCH8 1(s7), lb
     beqz t0, cpu_execute
     addi s7, s7, 2
 
@@ -389,7 +399,7 @@ cpu_bvs: // BVS disp8
 cpu_bcc: // BCC disp8
     // Check the condition
     andi t0, s4, 0x1 // C
-    MEM_READ8 1(s7), lb
+    FETCH8 1(s7), lb
     bnez t0, cpu_execute
     addi s7, s7, 2
 
@@ -405,7 +415,7 @@ cpu_bcc: // BCC disp8
 cpu_bcs: // BCS disp8
     // Check the condition
     andi t0, s4, 0x1 // C
-    MEM_READ8 1(s7), lb
+    FETCH8 1(s7), lb
     beqz t0, cpu_execute
     addi s7, s7, 2
 
@@ -421,7 +431,7 @@ cpu_bcs: // BCS disp8
 cpu_bne: // BNE disp8
     // Check the condition
     andi t0, s4, 0x2 // Z
-    MEM_READ8 1(s7), lb
+    FETCH8 1(s7), lb
     bnez t0, cpu_execute
     addi s7, s7, 2
 
@@ -437,7 +447,7 @@ cpu_bne: // BNE disp8
 cpu_beq: // BEQ disp8
     // Check the condition
     andi t0, s4, 0x2 // Z
-    MEM_READ8 1(s7), lb
+    FETCH8 1(s7), lb
     beqz t0, cpu_execute
     addi s7, s7, 2
 
@@ -481,7 +491,9 @@ try_dp_poll:
     bnez t1, cpu_execute
     andi t2, s4, 0x20 // M selects the number of data bytes in LDA
     bnez t2, dp_poll_clock
+    FAST_ROM 8
     li t3, -5 * RAM_CYCLE - INTERNAL_CYCLE
+    FAST_ROM 8
     li t3, -6 * RAM_CYCLE - INTERNAL_CYCLE
 dp_poll_clock:
 #if INTERNAL_CYCLE
@@ -491,8 +503,10 @@ dp_poll_clock:
     // At the second dispatch s5 must exceed s3 before the opcode,
     // then still be positive after it. This covers the first dispatch too.
     addu t1, s5, t3
+    FAST_ROM -4
     addiu t1, t1, 2 * RAM_CYCLE + INTERNAL_CYCLE
     ble t1, s3, cpu_execute
+    FAST_ROM -2
     slti t1, t1, RAM_CYCLE + 1
     bnez t1, cpu_execute
     nop
@@ -529,8 +543,10 @@ dp_poll_flags:
 dp_poll_pair:
     addu s5, s5, t3
     addu t2, s5, t3
+    FAST_ROM -4
     addiu t2, t2, 2 * RAM_CYCLE + INTERNAL_CYCLE
     ble t2, s3, cpu_execute
+    FAST_ROM -2
     slti t1, t2, RAM_CYCLE + 1
     beqz t1, dp_poll_pair
     nop
@@ -542,6 +558,9 @@ dp_poll_pair:
 cpu_brke: // BRK (emulation mode)
     // Update the stack pointer
     lhu s0, stack_ptr
+#if INTERNAL_CYCLE
+    addi s5, s5, -RAM_CYCLE // The byte after the opcode
+#endif
     addi s0, s0, -3
     sh s0, stack_ptr
 
@@ -565,6 +584,9 @@ cpu_brke: // BRK (emulation mode)
 cpu_brk: // BRK
     // Update the stack pointer
     lhu s0, stack_ptr
+#if INTERNAL_CYCLE
+    addi s5, s5, -RAM_CYCLE // The byte after the opcode
+#endif
     addi s0, s0, -4
     sh s0, stack_ptr
 
@@ -590,6 +612,9 @@ cpu_brk: // BRK
 cpu_cope: // COP (emulation mode)
     // Update the stack pointer
     lhu s0, stack_ptr
+#if INTERNAL_CYCLE
+    addi s5, s5, -RAM_CYCLE // The byte after the opcode
+#endif
     addi s0, s0, -3
     sh s0, stack_ptr
 
@@ -613,6 +638,9 @@ cpu_cope: // COP (emulation mode)
 cpu_cop: // COP
     // Update the stack pointer
     lhu s0, stack_ptr
+#if INTERNAL_CYCLE
+    addi s5, s5, -RAM_CYCLE // The byte after the opcode
+#endif
     addi s0, s0, -4
     sh s0, stack_ptr
 
@@ -693,7 +721,7 @@ cpu_sed: // SED
 .align 5
 cpu_rep: // REP #nn
     // Clear flags from the 8-bit immediate value
-    MEM_READ8 1(s7), internal=1
+    FETCH8 1(s7), internal=1
     not v0, v0
     and s4, s4, v0
     j update_mode
@@ -702,7 +730,7 @@ cpu_rep: // REP #nn
 .align 5
 cpu_sep: // SEP #nn
     // Set flags from the 8-bit immediate value
-    MEM_READ8 1(s7), internal=1
+    FETCH8 1(s7), internal=1
     or s4, s4, v0
     j update_mode
     addi s7, s7, 2

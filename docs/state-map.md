@@ -114,7 +114,7 @@ A comparison finds these at once. They are missing features, so report them once
 
 - `$2106` mosaic: writes are ignored;
 - `$2133`: everything except overscan;
-- `$4207/8` horizontal interrupt position, and `$420D` fast ROM;
+- `$4207/8` horizontal interrupt position. `$420D` (fast ROM) changes only the time of instruction bytes, not of data;
 - `$4201` and the counter latch through it;
 - scrolling keeps the previous byte of any scroll register in full. The SNES mixes three bits of it differently for horizontal scroll;
 - ENVX, OUTX and ENDX, as said above.

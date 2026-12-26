@@ -51,6 +51,40 @@
     move a1, a2
 .endm
 
+.macro FAST_ROM change
+    // Remember that the next instruction needs this change to its constant while code runs from fast ROM
+#if INTERNAL_CYCLE
+    .pushsection fast_sites, "aw", @progbits
+    .word 9f, \change
+    .popsection
+9:
+#endif
+.endm
+
+.macro FETCH8 addr=0(s7), lb=lbu, internal=0 // v0: value
+    // Read a byte of the instruction
+    \lb v0, \addr
+    FAST_ROM 2
+    addi s5, s5, -RAM_CYCLE - \internal * INTERNAL_CYCLE
+.endm
+
+.macro FETCH16 addr=0(s7), internal=0 // v0: value
+    // Read 2 bytes of the instruction
+    lbu v0, 0 + \addr
+    FAST_ROM 4
+    addi s5, s5, -RAM_CYCLE * 2 - \internal * INTERNAL_CYCLE
+    move a2, v0
+    lbu v0, 1 + \addr
+    sll v0, v0, 8
+    or v0, v0, a2
+.endm
+
+.macro CHECK_CODE_SPEED // may use the instruction that follows as its delay slot
+#if INTERNAL_CYCLE
+    jal code_speed
+#endif
+.endm
+
 .macro INTERNAL count
     // Spend CPU cycles without a memory access
 #if INTERNAL_CYCLE
