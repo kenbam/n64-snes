@@ -16,4 +16,4 @@ First measure on a console how long the RSP waits in `rdp_send`. If that is a sm
 ## Not needed
 
 - **Echo, main volume, limits, ENDX and the reset value of FLG** (`40203bc`, `77fd4f6`, `9be81c6`, `a8b9f98`). Our DSP code lacks echo, main volume and ENDX too, but the sound program for the RSP that is being written separately brings all of them.
-- **A larger ROM cache with 8 MB** (`9be81c6`). `rom_memory.S` keeps the whole game in memory.
+- **A larger ROM cache with 8 MB** (`9be81c6`). `rom_memory.S` keeps games up to 4 MB in memory whole.
