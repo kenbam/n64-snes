@@ -116,25 +116,13 @@ jit_opcodes: // Lookup table for addressing and operation functions
 jit_lookup_live_groups: .byte 0:512
 
 #ifndef OLD_APU_PORTS
-// Where an opcode has its address: 1 direct page in the first operand byte,
+// Opcodes that store to an address: 1 direct page in the first operand byte,
 // 2 direct page in the second one, 4 absolute
-port_operands:
-    .byte 0, 0, 1, 1, 1, 4, 0, 0, 0, 3, 0, 1, 4, 0, 4, 0 // 0x00-0x0F
-    .byte 0, 0, 1, 1, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 4, 0 // 0x10-0x1F
-    .byte 0, 0, 1, 1, 1, 4, 0, 0, 0, 3, 0, 1, 4, 0, 1, 0 // 0x20-0x2F
-    .byte 0, 0, 1, 1, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 1, 0 // 0x30-0x3F
-    .byte 0, 0, 1, 1, 1, 4, 0, 0, 0, 3, 0, 1, 4, 0, 4, 0 // 0x40-0x4F
-    .byte 0, 0, 1, 1, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 4, 0 // 0x50-0x5F
-    .byte 0, 0, 1, 1, 1, 4, 0, 0, 0, 3, 0, 1, 4, 0, 1, 0 // 0x60-0x6F
-    .byte 0, 0, 1, 1, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 1, 0 // 0x70-0x7F
-    .byte 0, 0, 1, 1, 1, 4, 0, 0, 0, 3, 0, 1, 4, 0, 0, 2 // 0x80-0x8F
-    .byte 0, 0, 1, 1, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0 // 0x90-0x9F
-    .byte 0, 0, 1, 1, 1, 4, 0, 0, 0, 3, 0, 1, 4, 0, 0, 0 // 0xA0-0xAF
-    .byte 0, 0, 1, 1, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0 // 0xB0-0xBF
-    .byte 0, 0, 1, 1, 1, 4, 0, 0, 0, 4, 0, 1, 4, 0, 0, 0 // 0xC0-0xCF
-    .byte 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0 // 0xD0-0xDF
-    .byte 0, 0, 1, 1, 1, 4, 0, 0, 0, 4, 0, 1, 4, 0, 0, 0 // 0xE0-0xEF
-    .byte 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0 // 0xF0-0xFF
+port_writes:
+    .byte 0:0x8F, 2 // MOV d,#n
+    .byte 0:0x34, 1, 4, 0, 0, 0, 4, 0, 1, 4, 0, 0, 0 // MOV d,A  !a,A  !a,X  d,Y  !a,Y
+    .byte 0:8, 1, 0, 1, 0, 0, 0, 0, 0 // MOV d,X  MOVW d,YA
+    .byte 0:0x1A, 2, 0, 0, 0, 0, 0 // MOV d,d
 #endif
 
 .text
@@ -677,7 +665,7 @@ emit_jal_encode:
 #ifndef OLD_APU_PORTS
 .pushsection .text.jit_ports, "ax", @progbits
 // A block runs at once and pays at its end, so the CPU would see a value at $F4-$F7
-// up to a whole block too early. An instruction that uses a port starts a new block.
+// up to a whole block too early. An instruction that writes a port starts a new block.
 .align 5
 check_ports:
     srl t0, a0, 6
@@ -686,7 +674,7 @@ check_ports:
     addu t2, t2, a0
     addu t2, t2, t1
     lbu t0, 0(t2)
-    lbu t0, port_operands(t0)
+    lbu t0, port_writes(t0)
     beqz t0, ports_unused
     lbu t1, 1(t2)
     lbu t2, 2(t2)
