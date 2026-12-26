@@ -214,7 +214,8 @@ indir_ready:
     lw s2, 0(t5)
 indir_increment:
     addu t1, s2, t9
-    sw t1, 0(t5)
+    // DAS is a 16-bit address; DASB remains the fixed bank across wrap.
+    sh t1, 2(t5)
 
 hdma_ready:
     andi t0, t7, 0x80
