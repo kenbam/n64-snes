@@ -1,12 +1,12 @@
 # Repeatable builds
 
-## The link order decides the speed
+## The link order depends on the machine
 
 Two people building the same commit can get different programs. `make` lists the source files in the order of the machine's locale. With `LANG=C`, `apu.S` is linked before `apu_alu.S`; with `LANG=en_US.UTF-8` it comes after it. The same happens to other files with an underscore. The functions between them move to other addresses and share the instruction cache with other functions.
 
 One of the author's own tests fails for this reason on a build made with `en_US.UTF-8`: `test_apu_lookup_reset` expects the order of the C locale.
 
-The Makefile now sorts by byte value, which gives the C order everywhere. The original has the same problem and is a likely cause of its [issue 37](https://github.com/Hydr8gon/sodium64/issues/37), where the speed changed between builds. That part is inferred from the addresses. The speed of the two orders has not been measured yet.
+The Makefile now sorts by byte value, which gives the C order everywhere. The original has the same problem. Whether it explains the changed speed in its [issue 37](https://github.com/Hydr8gon/sodium64/issues/37) is a guess: the speed of the two orders has not been measured yet.
 
 The libdragon version, which the issue suspects, does not change the program. The original gives the same ELF with five libdragon commits from October 2024 to September 2026. Only the boot code and the container of the ROM differ.
 
