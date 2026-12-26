@@ -23,6 +23,11 @@ POSITIONS = (0x0000, 0x0001, 0x007E, 0x8000, 0xFF7D, 0xFFFC, 0xFFFE, 0xFFFF)
 DISPLACEMENTS = {1: range(256), 2: (0, 1, 0x7FFF, 0x8000, 0x8001, 0xFFFE, 0xFFFF)}
 
 
+def internal(symbols):
+    # Master clocks of a CPU cycle without a memory access, 0 in a build with the old timing
+    return 6 if "cpu_abx8" in symbols else 0
+
+
 class BranchCPU(CPU):
     def __init__(self, memory, instruction_pc, instruction):
         super().__init__(memory)
@@ -48,7 +53,7 @@ def execute(memory, symbols, opcode, handler, table, flags, pc, operand, taken):
     dispatch = symbols["cpu_execute"]
     entry = symbols["cpu_" + handler]
     cpu.execute(dispatch, stop=entry, max_steps=24)
-    cpu.execute(entry, stop=dispatch, max_steps=40)
+    cpu.execute(entry, stop=dispatch, max_steps=48)
 
     next_pc = pc + 1 + len(operand)
     expected = next_pc
@@ -58,7 +63,7 @@ def execute(memory, symbols, opcode, handler, table, flags, pc, operand, taken):
         # arithmetic must change only the low 16 bits of the post-operand PC.
         expected = (next_pc & ~0xFFFF) | ((next_pc + displacement) & 0xFFFF)
     assert cpu.regs[23] == expected, ("relative destination", handler, pc, operand.hex(), flags)
-    assert cpu.regs[20:23] == [flags, 256 - (1 + len(operand)) * 8, symbols[table]]
+    assert cpu.regs[20:23] == [flags, 256 - (1 + len(operand)) * 8 - taken * internal(symbols), symbols[table]]
     assert cpu.operand_reads == list(range(pc, next_pc))
     assert cpu.memory_writes == [] and cpu.cache_ops == []
     return cpu.steps
@@ -116,9 +121,9 @@ def check_beq_idle(memory, symbols):
         flags = 0x132
         cpu.regs[20:24] = [flags, 256, symbols["opcodes_e"], pc]
         cpu.execute(dispatch, stop=entry, max_steps=24)
-        cpu.execute(entry, stop=dispatch, max_steps=40)
+        cpu.execute(entry, stop=dispatch, max_steps=48)
         assert cpu.regs[23] == pc - 2
-        assert cpu.regs[20:22] == [flags | (0x200 if halted else 0), 0 if halted else 240]
+        assert cpu.regs[20:22] == [flags | (0x200 if halted else 0), 0 if halted else 240 - internal(symbols)]
         reads = [pc, pc + 1, pc + 2]
         if halted:
             reads.append(pc - 2)
@@ -141,7 +146,7 @@ def check_native_poll(memory, symbols):
         cpu.memory_writes.clear()
         table = "opcodes_8" if mode & 0x20 else "opcodes_r8"
         # Start at the taken branch, after its opcode and before its operand.
-        cpu.regs[19:24] = [apu, mode, budget + 8, symbols[table], pc + 2]
+        cpu.regs[19:24] = [apu, mode, budget + 8 + internal(symbols), symbols[table], pc + 2]
         cpu.regs[30] = dp
         cpu.execute(symbols["cpu_beq"], stop=dispatch, max_steps=512)
         # APU checks precede each opcode, PPU checks follow its fetch.
@@ -151,7 +156,7 @@ def check_native_poll(memory, symbols):
             branch = remaining - 8 * (2 + width)
             if branch <= apu or branch <= 8:
                 break
-            remaining = branch - 16
+            remaining = branch - 16 - internal(symbols)
         consumed = remaining != budget
         assert signed(cpu.regs[21], 32) == remaining
         assert cpu.regs[19] == apu and cpu.regs[23] == pc

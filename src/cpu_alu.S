@@ -637,7 +637,7 @@ cpu_inc8: // INC op (8-bit)
     // Increment a value in memory and set flags (8-bit)
     MEM_READ8
     addi a1, v0, 1
-    MEM_WRITE8
+    MEM_WRITE8 internal=1
     j set_nz8
     andi a0, a1, 0xFF
 
@@ -646,13 +646,14 @@ cpu_inc16: // INC op (16-bit)
     // Increment a value in memory and set flags (16-bit)
     MEM_READ16
     addi a1, v0, 1
-    MEM_WRITE16
+    MEM_WRITE16 internal=1
     j set_nz16
     andi a0, a1, 0xFFFF
 
 .align 5
 cpu_inx8: // INX (8-bit)
     // Increment register X and set flags (8-bit)
+    INTERNAL 1
     lbu a0, register_x + 1
     addi a0, a0, 1
     sb a0, register_x + 1
@@ -663,6 +664,7 @@ cpu_inx8: // INX (8-bit)
 .align 5
 cpu_inx16: // INX (16-bit)
     // Increment register X and set flags (16-bit)
+    INTERNAL 1
     lhu a0, register_x
     addi a0, a0, 1
     sh a0, register_x
@@ -673,6 +675,7 @@ cpu_inx16: // INX (16-bit)
 .align 5
 cpu_iny8: // INY (8-bit)
     // Increment register Y and set flags (8-bit)
+    INTERNAL 1
     lbu a0, register_y + 1
     addi a0, a0, 1
     sb a0, register_y + 1
@@ -683,6 +686,7 @@ cpu_iny8: // INY (8-bit)
 .align 5
 cpu_iny16: // INY (16-bit)
     // Increment register Y and set flags (16-bit)
+    INTERNAL 1
     lhu a0, register_y
     addi a0, a0, 1
     sh a0, register_y
@@ -693,6 +697,7 @@ cpu_iny16: // INY (16-bit)
 .align 5
 cpu_ina8: // INA (8-bit)
     // Increment the accumulator and set flags (8-bit)
+    INTERNAL 1
     lbu a0, accumulator + 1
     addi a0, a0, 1
     sb a0, accumulator + 1
@@ -703,6 +708,7 @@ cpu_ina8: // INA (8-bit)
 .align 5
 cpu_ina16: // INA (16-bit)
     // Increment the accumulator and set flags (16-bit)
+    INTERNAL 1
     lhu a0, accumulator
     addi a0, a0, 1
     sh a0, accumulator
@@ -715,7 +721,7 @@ cpu_dec8: // DEC op (8-bit)
     // Decrement a value in memory and set flags (8-bit)
     MEM_READ8
     addi a1, v0, -1
-    MEM_WRITE8
+    MEM_WRITE8 internal=1
     j set_nz8
     andi a0, a1, 0xFF
 
@@ -724,13 +730,14 @@ cpu_dec16: // DEC op (16-bit)
     // Decrement a value in memory and set flags (16-bit)
     MEM_READ16
     addi a1, v0, -1
-    MEM_WRITE16
+    MEM_WRITE16 internal=1
     j set_nz16
     andi a0, a1, 0xFFFF
 
 .align 5
 cpu_dex8: // DEX (8-bit)
     // Decrement register X and set flags (8-bit)
+    INTERNAL 1
     lbu a0, register_x + 1
     addi a0, a0, -1
     sb a0, register_x + 1
@@ -741,6 +748,7 @@ cpu_dex8: // DEX (8-bit)
 .align 5
 cpu_dex16: // DEX (16-bit)
     // Decrement register X and set flags (16-bit)
+    INTERNAL 1
     lhu a0, register_x
     addi a0, a0, -1
     sh a0, register_x
@@ -751,6 +759,7 @@ cpu_dex16: // DEX (16-bit)
 .align 5
 cpu_dey8: // DEY (8-bit)
     // Decrement register Y and set flags (8-bit)
+    INTERNAL 1
     lbu a0, register_y + 1
     addi a0, a0, -1
     sb a0, register_y + 1
@@ -761,6 +770,7 @@ cpu_dey8: // DEY (8-bit)
 .align 5
 cpu_dey16: // DEY (16-bit)
     // Decrement register Y and set flags (16-bit)
+    INTERNAL 1
     lhu a0, register_y
     addi a0, a0, -1
     sh a0, register_y
@@ -771,6 +781,7 @@ cpu_dey16: // DEY (16-bit)
 .align 5
 cpu_dea8: // DEA (8-bit)
     // Decrement the accumulator and set flags (8-bit)
+    INTERNAL 1
     lbu a0, accumulator + 1
     addi a0, a0, -1
     sb a0, accumulator + 1
@@ -781,6 +792,7 @@ cpu_dea8: // DEA (8-bit)
 .align 5
 cpu_dea16: // DEA (16-bit)
     // Decrement the accumulator and set flags (16-bit)
+    INTERNAL 1
     lhu a0, accumulator
     addi a0, a0, -1
     sh a0, accumulator
@@ -803,7 +815,7 @@ cpu_tsb8: // TSB op (8-bit)
 
     // Set bits of the value in memory
     or a1, t0, v0
-    MEM_WRITE8
+    MEM_WRITE8 internal=1
     j cpu_execute
     nop
 
@@ -822,7 +834,7 @@ cpu_tsb16: // TSB op (16-bit)
 
     // Set bits of the value in memory
     or a1, t0, v0
-    MEM_WRITE16
+    MEM_WRITE16 internal=1
     j cpu_execute
     nop
 
@@ -842,7 +854,7 @@ cpu_trb8: // TRB op (8-bit)
     // Clear bits of the value in memory
     not a1, t0
     and a1, a1, v0
-    MEM_WRITE8
+    MEM_WRITE8 internal=1
     j cpu_execute
     nop
 
@@ -862,13 +874,14 @@ cpu_trb16: // TRB op (16-bit)
     // Clear bits of the value in memory
     not a1, t0
     and a1, a1, v0
-    MEM_WRITE16
+    MEM_WRITE16 internal=1
     j cpu_execute
     nop
 
 .align 5
 cpu_asl8: // ASL A (8-bit)
     // Shift the accumulator left and set flags (8-bit)
+    INTERNAL 1
     lbu t0, accumulator + 1
     sll a0, t0, 1
     sb a0, accumulator + 1
@@ -882,6 +895,7 @@ cpu_asl8: // ASL A (8-bit)
 .align 5
 cpu_asl16: // ASL A (16-bit)
     // Shift the accumulator left and set flags (16-bit)
+    INTERNAL 1
     lhu t0, accumulator
     sll a0, t0, 1
     sh a0, accumulator
@@ -900,7 +914,7 @@ cpu_asl8m: // ASL op (8-bit)
     andi s4, s4, 0xFFFE
     srl t0, v0, 7 // C
     or s4, s4, t0
-    MEM_WRITE8
+    MEM_WRITE8 internal=1
     j set_nz8
     andi a0, a1, 0xFF
 
@@ -912,13 +926,14 @@ cpu_asl16m: // ASL op (16-bit)
     andi s4, s4, 0xFFFE
     srl t0, v0, 15 // C
     or s4, s4, t0
-    MEM_WRITE16
+    MEM_WRITE16 internal=1
     j set_nz16
     andi a0, a1, 0xFFFF
 
 .align 5
 cpu_lsr8: // LSR A (8-bit)
     // Shift the accumulator right and set flags (8-bit)
+    INTERNAL 1
     lbu t0, accumulator + 1
     srl a0, t0, 1
     sb a0, accumulator + 1
@@ -931,6 +946,7 @@ cpu_lsr8: // LSR A (8-bit)
 .align 5
 cpu_lsr16: // LSR A (16-bit)
     // Shift the accumulator right and set flags (16-bit)
+    INTERNAL 1
     lhu t0, accumulator
     srl a0, t0, 1
     sh a0, accumulator
@@ -948,7 +964,7 @@ cpu_lsr8m: // LSR op (8-bit)
     andi s4, s4, 0xFFFE
     andi t0, v0, 0x1 // C
     or s4, s4, t0
-    MEM_WRITE8
+    MEM_WRITE8 internal=1
     j set_nz8
     move a0, a1
 
@@ -960,13 +976,14 @@ cpu_lsr16m: // LSR op (16-bit)
     andi s4, s4, 0xFFFE
     andi t0, v0, 0x1 // C
     or s4, s4, t0
-    MEM_WRITE16
+    MEM_WRITE16 internal=1
     j set_nz16
     move a0, a1
 
 .align 5
 cpu_rol8: // ROL A (8-bit)
     // Rotate the accumulator left and set flags (8-bit)
+    INTERNAL 1
     lbu t0, accumulator + 1
     sll a0, t0, 1
     andi t1, s4, 0x1
@@ -982,6 +999,7 @@ cpu_rol8: // ROL A (8-bit)
 .align 5
 cpu_rol16: // ROL A (16-bit)
     // Rotate the accumulator left and set flags (16-bit)
+    INTERNAL 1
     lhu t0, accumulator
     sll a0, t0, 1
     andi t1, s4, 0x1
@@ -1004,7 +1022,7 @@ cpu_rol8m: // ROL op (8-bit)
     andi s4, s4, 0xFFFE
     srl t0, v0, 7 // C
     or s4, s4, t0
-    MEM_WRITE8
+    MEM_WRITE8 internal=1
     j set_nz8
     andi a0, a1, 0xFF
 
@@ -1018,13 +1036,14 @@ cpu_rol16m: // ROL op (16-bit)
     andi s4, s4, 0xFFFE
     srl t0, v0, 15 // C
     or s4, s4, t0
-    MEM_WRITE16
+    MEM_WRITE16 internal=1
     j set_nz16
     andi a0, a1, 0xFFFF
 
 .align 5
 cpu_ror8: // ROR A (8-bit)
     // Rotate the accumulator right and set flags (8-bit)
+    INTERNAL 1
     lbu t0, accumulator + 1
     srl a0, t0, 1
     sll t1, s4, 7
@@ -1040,6 +1059,7 @@ cpu_ror8: // ROR A (8-bit)
 .align 5
 cpu_ror16: // ROR A (16-bit)
     // Rotate the accumulator right and set flags (16-bit)
+    INTERNAL 1
     lhu t0, accumulator
     srl a0, t0, 1
     sll t1, s4, 15
@@ -1062,7 +1082,7 @@ cpu_ror8m: // ROR op (8-bit)
     andi s4, s4, 0xFFFE
     andi t0, v0, 0x1 // C
     or s4, s4, t0
-    MEM_WRITE8
+    MEM_WRITE8 internal=1
     j set_nz8
     andi a0, a1, 0xFF
 
@@ -1076,6 +1096,6 @@ cpu_ror16m: // ROR op (16-bit)
     andi s4, s4, 0xFFFE
     andi t0, v0, 0x1 // C
     or s4, s4, t0
-    MEM_WRITE16
+    MEM_WRITE16 internal=1
     j set_nz16
     andi a0, a1, 0xFFFF

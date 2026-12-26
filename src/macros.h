@@ -19,36 +19,58 @@
 
 #include "defines.h"
 
-.macro MEM_READ8 addr=0(s0), lb=lbu // v0: value
+.macro MEM_READ8 addr=0(s0), lb=lbu, internal=0 // v0: value
     // Read a byte from memory and decrease the cycle count
     \lb v0, \addr
-    addi s5, s5, -RAM_CYCLE
+    addi s5, s5, -RAM_CYCLE - \internal * INTERNAL_CYCLE
 .endm
 
-.macro MEM_READ16 addr=0(s0) // v0: value
+.macro MEM_READ16 addr=0(s0), internal=0 // v0: value
     // Read 2 bytes from memory and form a 16-bit value
     lbu v0, 0 + \addr
-    addi s5, s5, -RAM_CYCLE * 2
+    addi s5, s5, -RAM_CYCLE * 2 - \internal * INTERNAL_CYCLE
     move a2, v0
     lbu v0, 1 + \addr
     sll v0, v0, 8
     or v0, v0, a2
 .endm
 
-.macro MEM_WRITE8 addr=0(s0) // a1: value
+.macro MEM_WRITE8 addr=0(s0), internal=0 // a1: value
     // Write a byte to memory and decrease the cycle count
     sb a1, \addr
-    addi s5, s5, -RAM_CYCLE
+    addi s5, s5, -RAM_CYCLE - \internal * INTERNAL_CYCLE
 .endm
 
-.macro MEM_WRITE16 addr=0(s0) // a1: value
+.macro MEM_WRITE16 addr=0(s0), internal=0 // a1: value
     // Write a 16-bit value to memory as 2 bytes
     move a2, a1
     sb a1, 0 + \addr
-    addi s5, s5, -RAM_CYCLE * 2
+    addi s5, s5, -RAM_CYCLE * 2 - \internal * INTERNAL_CYCLE
     srl a1, a2, 8
     sb a1, 1 + \addr
     move a1, a2
+.endm
+
+.macro INTERNAL count
+    // Spend CPU cycles without a memory access
+#if INTERNAL_CYCLE
+    addi s5, s5, -(\count) * INTERNAL_CYCLE
+#endif
+.endm
+
+.macro SET_DIRECT // a0: value
+    // Set the direct offset, with the cycles that an unaligned one costs per access in the upper half
+#if INTERNAL_CYCLE
+    andi t0, a0, 0xFF
+    sltu t0, zero, t0
+    sll t1, t0, 1
+    sll t0, t0, 2
+    addu t0, t0, t1
+    sll t0, t0, 16
+    or s8, a0, t0
+#else
+    move s8, a0
+#endif
 .endm
 
 .macro EMIT_OP opcode

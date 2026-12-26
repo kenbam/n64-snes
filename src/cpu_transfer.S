@@ -87,6 +87,7 @@
 .align 5
 cpu_tay8: // TAY (8-bit)
     // Transfer the accumulator to register Y and set flags (8-bit)
+    INTERNAL 1
     lbu a0, accumulator + 1
     sb a0, register_y + 1
     j set_nz8
@@ -95,6 +96,7 @@ cpu_tay8: // TAY (8-bit)
 .align 5
 cpu_tay16: // TAY (16-bit)
     // Transfer the accumulator to register Y and set flags (16-bit)
+    INTERNAL 1
     lhu a0, accumulator
     sh a0, register_y
     j set_nz16
@@ -103,6 +105,7 @@ cpu_tay16: // TAY (16-bit)
 .align 5
 cpu_tax8: // TAX (8-bit)
     // Transfer the accumulator to register X and set flags (8-bit)
+    INTERNAL 1
     lbu a0, accumulator + 1
     sb a0, register_x + 1
     j set_nz8
@@ -111,6 +114,7 @@ cpu_tax8: // TAX (8-bit)
 .align 5
 cpu_tax16: // TAX (16-bit)
     // Transfer the accumulator to register X and set flags (16-bit)
+    INTERNAL 1
     lhu a0, accumulator
     sh a0, register_x
     j set_nz16
@@ -119,6 +123,7 @@ cpu_tax16: // TAX (16-bit)
 .align 5
 cpu_tsx8: // TSX (8-bit)
     // Transfer the stack pointer to register X and set flags (8-bit)
+    INTERNAL 1
     lbu a0, stack_ptr + 1
     sb a0, register_x + 1
     j set_nz8
@@ -127,6 +132,7 @@ cpu_tsx8: // TSX (8-bit)
 .align 5
 cpu_tsx16: // TSX (16-bit)
     // Transfer the stack pointer to register X and set flags (16-bit)
+    INTERNAL 1
     lhu a0, stack_ptr
     sh a0, register_x
     j set_nz16
@@ -135,6 +141,7 @@ cpu_tsx16: // TSX (16-bit)
 .align 5
 cpu_tya8: // TYA (8-bit)
     // Transfer register Y to the accumulator and set flags (8-bit)
+    INTERNAL 1
     lbu a0, register_y + 1
     sb a0, accumulator + 1
     j set_nz8
@@ -143,6 +150,7 @@ cpu_tya8: // TYA (8-bit)
 .align 5
 cpu_tya16: // TYA (16-bit)
     // Transfer register Y to the accumulator and set flags (16-bit)
+    INTERNAL 1
     lhu a0, register_y
     sh a0, accumulator
     j set_nz16
@@ -151,6 +159,7 @@ cpu_tya16: // TYA (16-bit)
 .align 5
 cpu_txa8: // TXA (8-bit)
     // Transfer register X to the accumulator and set flags (8-bit)
+    INTERNAL 1
     lbu a0, register_x + 1
     sb a0, accumulator + 1
     j set_nz8
@@ -159,6 +168,7 @@ cpu_txa8: // TXA (8-bit)
 .align 5
 cpu_txa16: // TXA (16-bit)
     // Transfer register X to the accumulator and set flags (16-bit)
+    INTERNAL 1
     lhu a0, register_x
     sh a0, accumulator
     j set_nz16
@@ -167,6 +177,7 @@ cpu_txa16: // TXA (16-bit)
 .align 5
 cpu_txse: // TXS (emulation mode)
     // Transfer register X to the stack pointer (emulation mode)
+    INTERNAL 1
     lbu a0, register_x + 1
     sb a0, stack_ptr + 1
     j cpu_execute
@@ -175,6 +186,7 @@ cpu_txse: // TXS (emulation mode)
 .align 5
 cpu_txs: // TXS
     // Transfer register X to the stack pointer
+    INTERNAL 1
     lhu a0, register_x
     sh a0, stack_ptr
     j cpu_execute
@@ -183,6 +195,7 @@ cpu_txs: // TXS
 .align 5
 cpu_txy8: // TXY (8-bit)
     // Transfer register X to register Y and set flags (8-bit)
+    INTERNAL 1
     lbu a0, register_x + 1
     sb a0, register_y + 1
     j set_nz8
@@ -191,6 +204,7 @@ cpu_txy8: // TXY (8-bit)
 .align 5
 cpu_txy16: // TXY (16-bit)
     // Transfer register X to register Y and set flags (16-bit)
+    INTERNAL 1
     lhu a0, register_x
     sh a0, register_y
     j set_nz16
@@ -199,6 +213,7 @@ cpu_txy16: // TXY (16-bit)
 .align 5
 cpu_tyx8: // TYX (8-bit)
     // Transfer register Y to register X and set flags (8-bit)
+    INTERNAL 1
     lbu a0, register_y + 1
     sb a0, register_x + 1
     j set_nz8
@@ -207,6 +222,7 @@ cpu_tyx8: // TYX (8-bit)
 .align 5
 cpu_tyx16: // TYX (16-bit)
     // Transfer register Y to register X and set flags (16-bit)
+    INTERNAL 1
     lhu a0, register_y
     sh a0, register_x
     j set_nz16
@@ -215,7 +231,8 @@ cpu_tyx16: // TYX (16-bit)
 .align 5
 cpu_tdc: // TDC
     // Transfer the direct offset to the accumulator and set flags
-    move a0, s8
+    INTERNAL 1
+    andi a0, s8, 0xFFFF
     sh a0, accumulator
     j set_nz16
     addi s7, s7, 1
@@ -223,14 +240,16 @@ cpu_tdc: // TDC
 .align 5
 cpu_tcd: // TCD
     // Transfer the accumulator to the direct offset and set flags
+    INTERNAL 1
     lhu a0, accumulator
-    move s8, a0
+    SET_DIRECT
     j set_nz16
     addi s7, s7, 1
 
 .align 5
 cpu_tsc: // TSC
     // Transfer the stack pointer to the accumulator and set flags
+    INTERNAL 1
     lhu a0, stack_ptr
     sh a0, accumulator
     j set_nz16
@@ -239,6 +258,7 @@ cpu_tsc: // TSC
 .align 5
 cpu_tcse: // TCS (emulation mode)
     // Transfer the accumulator to the stack pointer (emulation mode)
+    INTERNAL 1
     lbu a0, accumulator + 1
     sb a0, stack_ptr + 1
     j cpu_execute
@@ -247,6 +267,7 @@ cpu_tcse: // TCS (emulation mode)
 .align 5
 cpu_tcs: // TCS
     // Transfer the accumulator to the stack pointer
+    INTERNAL 1
     lhu a0, accumulator
     sh a0, stack_ptr
     j cpu_execute
@@ -428,7 +449,7 @@ cpu_pha8: // PHA (8-bit)
     lhu s0, stack_ptr
     lbu a1, accumulator + 1
     addi s0, s0, -1
-    MEM_WRITE8 1(s0)
+    MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -439,7 +460,7 @@ cpu_pha16: // PHA (16-bit)
     lhu s0, stack_ptr
     lhu a1, accumulator
     addi s0, s0, -2
-    MEM_WRITE16 1(s0)
+    MEM_WRITE16 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -450,7 +471,7 @@ cpu_phx8: // PHX (8-bit)
     lhu s0, stack_ptr
     lbu a1, register_x + 1
     addi s0, s0, -1
-    MEM_WRITE8 1(s0)
+    MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -461,7 +482,7 @@ cpu_phx16: // PHX (16-bit)
     lhu s0, stack_ptr
     lhu a1, register_x
     addi s0, s0, -2
-    MEM_WRITE16 1(s0)
+    MEM_WRITE16 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -472,7 +493,7 @@ cpu_phy8: // PHY (8-bit)
     lhu s0, stack_ptr
     lbu a1, register_y + 1
     addi s0, s0, -1
-    MEM_WRITE8 1(s0)
+    MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -483,7 +504,7 @@ cpu_phy16: // PHY (16-bit)
     lhu s0, stack_ptr
     lhu a1, register_y
     addi s0, s0, -2
-    MEM_WRITE16 1(s0)
+    MEM_WRITE16 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -494,7 +515,7 @@ cpu_php: // PHP
     lhu s0, stack_ptr
     andi a1, s4, 0xFF
     addi s0, s0, -1
-    MEM_WRITE8 1(s0)
+    MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -505,7 +526,7 @@ cpu_phb: // PHB
     lhu s0, stack_ptr
     lbu a1, data_bank + 1
     addi s0, s0, -1
-    MEM_WRITE8 1(s0)
+    MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -516,7 +537,7 @@ cpu_phk: // PHK
     lhu s0, stack_ptr
     srl a1, s7, 16
     addi s0, s0, -1
-    MEM_WRITE8 1(s0)
+    MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -527,7 +548,7 @@ cpu_phd: // PHD
     lhu s0, stack_ptr
     move a1, s8
     addi s0, s0, -2
-    MEM_WRITE16 1(s0)
+    MEM_WRITE16 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
@@ -536,7 +557,12 @@ cpu_phd: // PHD
 cpu_pei: // PEI nn
     // Get the 8-bit immediate value added to the direct offset as an address
     MEM_READ8 1(s7)
+#if INTERNAL_CYCLE
+    srl t1, s8, 16 // Penalty for an unaligned direct page
+    subu s5, s5, t1
+#endif
     add s0, s8, v0
+    andi s0, s0, 0xFFFF
 
     // Load a 16-bit value from memory and push it to the stack
     MEM_READ16
@@ -569,7 +595,7 @@ cpu_per: // PER disp16
     la s1, stack_ptr
     lhu s0, (s1)
     addi s0, s0, -2
-    MEM_WRITE16 1(s0)
+    MEM_WRITE16 1(s0), internal=1
     j cpu_execute
     sh s0, (s1)
 
@@ -577,7 +603,7 @@ cpu_per: // PER disp16
 cpu_pla8: // PLA (8-bit)
     // Pop the accumulator from the stack and set flags (8-bit)
     lhu s0, stack_ptr
-    MEM_READ8 1(s0)
+    MEM_READ8 1(s0), internal=2
     addi t0, s0, 1
     sh t0, stack_ptr
     move a0, v0
@@ -589,7 +615,7 @@ cpu_pla8: // PLA (8-bit)
 cpu_pla16: // PLA (16-bit)
     // Pop the accumulator from the stack and set flags (16-bit)
     lhu s0, stack_ptr
-    MEM_READ16 1(s0)
+    MEM_READ16 1(s0), internal=2
     addi t0, s0, 2
     sh t0, stack_ptr
     move a0, v0
@@ -601,7 +627,7 @@ cpu_pla16: // PLA (16-bit)
 cpu_plx8: // PLX (8-bit)
     // Pop register X from the stack and set flags (8-bit)
     lhu s0, stack_ptr
-    MEM_READ8 1(s0)
+    MEM_READ8 1(s0), internal=2
     addi t0, s0, 1
     sh t0, stack_ptr
     move a0, v0
@@ -613,7 +639,7 @@ cpu_plx8: // PLX (8-bit)
 cpu_plx16: // PLX (16-bit)
     // Pop register X from the stack and set flags (16-bit)
     lhu s0, stack_ptr
-    MEM_READ16 1(s0)
+    MEM_READ16 1(s0), internal=2
     addi t0, s0, 2
     sh t0, stack_ptr
     move a0, v0
@@ -625,7 +651,7 @@ cpu_plx16: // PLX (16-bit)
 cpu_ply8: // PLY (8-bit)
     // Pop register Y from the stack and set flags (8-bit)
     lhu s0, stack_ptr
-    MEM_READ8 1(s0)
+    MEM_READ8 1(s0), internal=2
     addi t0, s0, 1
     sh t0, stack_ptr
     move a0, v0
@@ -637,7 +663,7 @@ cpu_ply8: // PLY (8-bit)
 cpu_ply16: // PLY (16-bit)
     // Pop register Y from the stack and set flags (16-bit)
     lhu s0, stack_ptr
-    MEM_READ16 1(s0)
+    MEM_READ16 1(s0), internal=2
     addi t0, s0, 2
     sh t0, stack_ptr
     move a0, v0
@@ -649,11 +675,11 @@ cpu_ply16: // PLY (16-bit)
 cpu_pld: // PLD
     // Pop the direct offset from the stack and set flags
     lhu s0, stack_ptr
-    MEM_READ16 1(s0)
+    MEM_READ16 1(s0), internal=2
     addi t0, s0, 2
     sh t0, stack_ptr
     move a0, v0
-    move s8, a0
+    SET_DIRECT
     j set_nz16
     addi s7, s7, 1
 
@@ -661,7 +687,7 @@ cpu_pld: // PLD
 cpu_plb: // PLB
     // Pop the data bank from the stack and set flags
     lhu s0, stack_ptr
-    MEM_READ8 1(s0)
+    MEM_READ8 1(s0), internal=2
     addi t0, s0, 1
     sh t0, stack_ptr
     move a0, v0
@@ -673,7 +699,7 @@ cpu_plb: // PLB
 cpu_plp: // PLP
     // Pop the flags from the stack
     lhu s0, stack_ptr
-    MEM_READ8 1(s0)
+    MEM_READ8 1(s0), internal=2
     addi t0, s0, 1
     sh t0, stack_ptr
     andi s4, s4, 0xFF00
@@ -699,7 +725,7 @@ cpu_mvp8: // MVP ss,dd (8-bit)
     // Transfer an 8-bit value from the source to the destination
     MEM_READ8 0(s1)
     move a1, v0
-    MEM_WRITE8
+    MEM_WRITE8 internal=2
 
     // Decrement the registers (8-bit)
     addi t0, s1, -1
@@ -734,7 +760,7 @@ cpu_mvp16: // MVP ss,dd (16-bit)
     // Transfer an 8-bit value from the source to the destination
     MEM_READ8 0(s1)
     move a1, v0
-    MEM_WRITE8
+    MEM_WRITE8 internal=2
 
     // Decrement the registers (16-bit)
     addi t0, s1, -1
@@ -769,7 +795,7 @@ cpu_mvn8: // MVN ss,dd (8-bit)
     // Transfer an 8-bit value from the source to the destination
     MEM_READ8 0(s1)
     move a1, v0
-    MEM_WRITE8
+    MEM_WRITE8 internal=2
 
     // Increment the registers (8-bit)
     addi t0, s1, 1
@@ -804,7 +830,7 @@ cpu_mvn16: // MVN ss,dd (16-bit)
     // Transfer an 8-bit value from the source to the destination
     MEM_READ8 0(s1)
     move a1, v0
-    MEM_WRITE8
+    MEM_WRITE8 internal=2
 
     // Increment the registers (16-bit)
     addi t0, s1, 1

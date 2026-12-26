@@ -99,6 +99,11 @@ ifeq ($(HW_PROFILE),1)
 N64_ASFLAGS += -DSODIUM64_HW_PROFILE=1 -DHW_PROFILE_WARMUP_SECONDS=$(HW_PROFILE_WARMUP)
 endif
 
+# OLD_CPU_TIME=1 leaves out the CPU cycles without a memory access, as the original does
+ifeq ($(OLD_CPU_TIME),1)
+N64_ASFLAGS += -DOLD_CPU_TIME
+endif
+
 ifneq ($(LAB),0)
 N64_ASFLAGS += -DSODIUM64_LAB=$(LAB) -DLAB_DIRTY=$(LAB_DIRTY)
 N64_ASFLAGS += -DLAB_COMMIT=$(shell echo $(LAB_COMMIT) | sed 's/../,0x&/g; s/,//')

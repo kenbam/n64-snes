@@ -48,7 +48,7 @@ def run(machine, symbols, case):
     machine.execute(symbols['update_mode'], stop=execute, max_steps=1000)
     # The core clears these on entry to emulation mode, the tests use them there
     r[23] = start['pbr'] << 16 | start['pc']
-    r[30] = start['d']
+    r[30] = start['d'] | (6 << 16 if start['d'] & 0xFF else 0)
     machine.write(symbols['data_bank'], start['dbr'] << 16)
     machine.accesses = 0
     # The other view of the same address, so that the first instruction is not taken for the end

@@ -77,7 +77,7 @@ Outside that block:
 | P | MIPS `s4` | low 8 bits, standard order |
 | E | MIPS `s4` | bit 8 |
 | waiting (WAI) | MIPS `s4` | bit 9 |
-| D | MIPS `s8` | low 16 bits |
+| D | MIPS `s8` | low 16 bits. The upper half holds the 6 master cycles that each access costs when D is not a multiple of 256. |
 | A | `accumulator` | 16 bits. In 8-bit mode the high byte is B, as on the SNES. |
 | X, Y, S | `register_x`, `register_y`, `stack_ptr` | 16 bits |
 | DBR | `data_bank` | 32 bits, bank in bits 23 to 16 |
@@ -104,7 +104,7 @@ A lab build writes this record before events 2, 3 and 4. All fields are 32 bits,
 | frame | `vblank_start` | reached at a scanline boundary, line 225 or 240, after the CPU instruction that crossed it. The core works line by line, so the instruction can end some cycles late. |
 | poll by automatic read | first call of `read_joyxl` or `read_joyxh` after `input_flush` | the CPU is inside the reading instruction: PC points at that instruction, and earlier parts of a 16-bit read are done |
 | poll by hand | `write_joywr`, bit 0 going from 1 to 0 | the CPU is inside the writing instruction |
-| vertical blank interrupt | `trigger_nmi` with `a1` = 0 | before the push |
+| vertical blank interrupt | `trigger_nmi` with `a1` = 0 | after the push, at the first instruction of the handler |
 
 `trigger_nmi` with `a1` = 4 is the line interrupt.
 

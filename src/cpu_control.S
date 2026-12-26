@@ -69,7 +69,7 @@
 .align 5
 cpu_bra: // BRA disp8
     // Add the signed 8-bit immediate value to the PC
-    MEM_READ8 1(s7), lb
+    MEM_READ8 1(s7), lb, internal=1
     addi s7, s7, 2
     // Apply only the low 16 bits changed by the displacement.
     add t0, s7, v0
@@ -83,7 +83,7 @@ cpu_bra: // BRA disp8
 .align 5
 cpu_brl: // BRL disp16
     // Add the signed 16-bit immediate value to the PC
-    MEM_READ16 1(s7)
+    MEM_READ16 1(s7), internal=1
     addi s7, s7, 3
     add t0, s7, v0
     xor t0, t0, s7
@@ -133,7 +133,7 @@ cpu_jmpx: // JMP (nnnn,X)
     add s0, t0, t1
 
     // Set the PC to the memory value at the address
-    MEM_READ16
+    MEM_READ16 internal=1
     and s7, s7, s1
     j cpu_execute
     add s7, s7, v0
@@ -162,7 +162,7 @@ cpu_jsr: // JSR nnnn
     MEM_WRITE16 1(s0)
 
     // Set the PC to the 16-bit immediate value
-    MEM_READ16 1(s7)
+    MEM_READ16 1(s7), internal=1
     lui t0, 0xFFFF
     and s7, s7, t0
     j cpu_execute
@@ -203,7 +203,7 @@ cpu_jsl: // JSL nnnnnn
     // Set the PC and bank to the 24-bit immediate value
     MEM_READ16 1(s7)
     move s0, v0
-    MEM_READ8 3(s7)
+    MEM_READ8 3(s7), internal=1
     sll t0, v0, 16
     j cpu_execute
     or s7, s0, t0
@@ -229,7 +229,7 @@ cpu_jsrx: // JSR (nnnn,X)
     add s0, t0, t1
 
     // Set the PC to the memory value at the address
-    MEM_READ16
+    MEM_READ16 internal=1
     and s7, s7, s1
     j cpu_execute
     add s7, s7, v0
@@ -245,7 +245,7 @@ cpu_rtie: // RTI (emulation mode)
     or s4, s4, t0
 
     // Pop the PC from the stack. The bank stays.
-    MEM_READ16 2(s0)
+    MEM_READ16 2(s0), internal=2
     srl s7, s7, 16
     sll s7, s7, 16
     or s7, s7, v0
@@ -267,7 +267,7 @@ cpu_rti: // RTI
     // Pop the PC and bank from the stack
     MEM_READ16 2(s0)
     move s7, v0
-    MEM_READ8 4(s0)
+    MEM_READ8 4(s0), internal=2
     sll t0, v0, 16
     add s7, s7, t0
 
@@ -296,7 +296,7 @@ cpu_rtl: // RTL
     lhu s0, (s1)
     MEM_READ16 1(s0)
     addi s7, v0, 1
-    MEM_READ8 3(s0)
+    MEM_READ8 3(s0), internal=2
     sll t0, v0, 16
     add s7, s7, t0
 
@@ -310,7 +310,7 @@ cpu_rts: // RTS
     // Pop the PC+1 from the stack
     la s1, stack_ptr
     lhu s0, (s1)
-    MEM_READ16 1(s0)
+    MEM_READ16 1(s0), internal=3
     addi t0, v0, 1
     lui t1, 0xFFFF
     and s7, s7, t1
@@ -329,6 +329,7 @@ cpu_bpl: // BPL disp8
     bnez t0, cpu_execute
     addi s7, s7, 2
 
+    INTERNAL 1
     // Add the signed 8-bit immediate value to the PC
     add t0, s7, v0
     xor t0, t0, s7
@@ -344,6 +345,7 @@ cpu_bmi: // BMI disp8
     beqz t0, cpu_execute
     addi s7, s7, 2
 
+    INTERNAL 1
     // Add the signed 8-bit immediate value to the PC
     add t0, s7, v0
     xor t0, t0, s7
@@ -359,6 +361,7 @@ cpu_bvc: // BVC disp8
     bnez t0, cpu_execute
     addi s7, s7, 2
 
+    INTERNAL 1
     // Add the signed 8-bit immediate value to the PC
     add t0, s7, v0
     xor t0, t0, s7
@@ -374,6 +377,7 @@ cpu_bvs: // BVS disp8
     beqz t0, cpu_execute
     addi s7, s7, 2
 
+    INTERNAL 1
     // Add the signed 8-bit immediate value to the PC
     add t0, s7, v0
     xor t0, t0, s7
@@ -389,6 +393,7 @@ cpu_bcc: // BCC disp8
     bnez t0, cpu_execute
     addi s7, s7, 2
 
+    INTERNAL 1
     // Add the signed 8-bit immediate value to the PC
     add t0, s7, v0
     xor t0, t0, s7
@@ -404,6 +409,7 @@ cpu_bcs: // BCS disp8
     beqz t0, cpu_execute
     addi s7, s7, 2
 
+    INTERNAL 1
     // Add the signed 8-bit immediate value to the PC
     add t0, s7, v0
     xor t0, t0, s7
@@ -419,6 +425,7 @@ cpu_bne: // BNE disp8
     bnez t0, cpu_execute
     addi s7, s7, 2
 
+    INTERNAL 1
     // Add the signed 8-bit immediate value to the PC
     add t0, s7, v0
     xor t0, t0, s7
@@ -434,6 +441,7 @@ cpu_beq: // BEQ disp8
     beqz t0, cpu_execute
     addi s7, s7, 2
 
+    INTERNAL 1
     // Add the signed 8-bit immediate value to the PC
     add t0, s7, v0
     andi t0, t0, 0xFFFF
@@ -473,13 +481,17 @@ try_dp_poll:
     bnez t1, cpu_execute
     andi t2, s4, 0x20 // M selects the number of data bytes in LDA
     bnez t2, dp_poll_clock
-    li t3, -5 * RAM_CYCLE
-    li t3, -6 * RAM_CYCLE
+    li t3, -5 * RAM_CYCLE - INTERNAL_CYCLE
+    li t3, -6 * RAM_CYCLE - INTERNAL_CYCLE
 dp_poll_clock:
+#if INTERNAL_CYCLE
+    srl t1, s8, 16 // Direct page penalty
+    subu t3, t3, t1
+#endif
     // At the second dispatch s5 must exceed s3 before the opcode,
     // then still be positive after it. This covers the first dispatch too.
     addu t1, s5, t3
-    addiu t1, t1, 2 * RAM_CYCLE
+    addiu t1, t1, 2 * RAM_CYCLE + INTERNAL_CYCLE
     ble t1, s3, cpu_execute
     slti t1, t1, RAM_CYCLE + 1
     bnez t1, cpu_execute
@@ -517,7 +529,7 @@ dp_poll_flags:
 dp_poll_pair:
     addu s5, s5, t3
     addu t2, s5, t3
-    addiu t2, t2, 2 * RAM_CYCLE
+    addiu t2, t2, 2 * RAM_CYCLE + INTERNAL_CYCLE
     ble t2, s3, cpu_execute
     slti t1, t2, RAM_CYCLE + 1
     beqz t1, dp_poll_pair
@@ -625,6 +637,7 @@ cpu_cop: // COP
 .align 5
 cpu_clc: // CLC
     // Clear the carry flag
+    INTERNAL 1
     andi s4, s4, 0xFFFE
     j cpu_execute
     addi s7, s7, 1
@@ -632,6 +645,7 @@ cpu_clc: // CLC
 .align 5
 cpu_cli: // CLI
     // Clear the interrupt flag
+    INTERNAL 1
     andi s4, s4, 0xFFFB
     j cpu_execute
     addi s7, s7, 1
@@ -639,6 +653,7 @@ cpu_cli: // CLI
 .align 5
 cpu_cld: // CLD
     // Clear the decimal flag
+    INTERNAL 1
     andi s4, s4, 0xFFF7
     j update_mode
     addi s7, s7, 1
@@ -646,6 +661,7 @@ cpu_cld: // CLD
 .align 5
 cpu_clv: // CLV
     // Clear the overflow flag
+    INTERNAL 1
     andi s4, s4, 0xFFBF
     j cpu_execute
     addi s7, s7, 1
@@ -653,6 +669,7 @@ cpu_clv: // CLV
 .align 5
 cpu_sec: // SEC
     // Set the carry flag
+    INTERNAL 1
     ori s4, s4, 0x1
     j cpu_execute
     addi s7, s7, 1
@@ -660,6 +677,7 @@ cpu_sec: // SEC
 .align 5
 cpu_sei: // SEI
     // Set the interrupt flag
+    INTERNAL 1
     ori s4, s4, 0x4
     j cpu_execute
     addi s7, s7, 1
@@ -667,6 +685,7 @@ cpu_sei: // SEI
 .align 5
 cpu_sed: // SED
     // Set the decimal flag
+    INTERNAL 1
     ori s4, s4, 0x8
     j update_mode
     addi s7, s7, 1
@@ -674,7 +693,7 @@ cpu_sed: // SED
 .align 5
 cpu_rep: // REP #nn
     // Clear flags from the 8-bit immediate value
-    MEM_READ8 1(s7)
+    MEM_READ8 1(s7), internal=1
     not v0, v0
     and s4, s4, v0
     j update_mode
@@ -683,7 +702,7 @@ cpu_rep: // REP #nn
 .align 5
 cpu_sep: // SEP #nn
     // Set flags from the 8-bit immediate value
-    MEM_READ8 1(s7)
+    MEM_READ8 1(s7), internal=1
     or s4, s4, v0
     j update_mode
     addi s7, s7, 2
@@ -691,6 +710,7 @@ cpu_sep: // SEP #nn
 .align 5
 cpu_xce: // XCE
     // Swap the carry and emulation flags
+    INTERNAL 1
     sll t0, s4, 8
     srl t1, s4, 8
     or t0, t0, t1
@@ -709,6 +729,7 @@ cpu_stp: // STP
 .align 5
 cpu_xba: // XBA
     // Swap the accumulator bytes and set flags for the low byte
+    INTERNAL 2
     lhu t0, accumulator
     sll t1, t0, 8
     srl t0, t0, 8
@@ -729,11 +750,13 @@ cpu_wai: // WAI
 .align 5
 cpu_wdm: // WDM #nn
     // Do nothing
+    INTERNAL 1
     j cpu_execute
     addi s7, s7, 2
 
 .align 5
 cpu_nop: // NOP
     // Do nothing
+    INTERNAL 1
     j cpu_execute
     addi s7, s7, 1

@@ -46,34 +46,34 @@ stack_ptr: .hword 0x1FF
     .word cpu_dir, cpu_tsb8,  cpu_dir, cpu_ora8,  cpu_dir, cpu_asl8m,  cpu_idl, cpu_ora8 // 0x04-0x07
     .word cpu_php, 0,  cpu_im8, cpu_ora8,  cpu_asl8, 0,  cpu_phd, 0 // 0x08-0x0B
     .word cpu_abs, cpu_tsb8,  cpu_abs, cpu_ora8,  cpu_abs, cpu_asl8m,  cpu_lng, cpu_ora8 // 0x0C-0x0F
-    .word cpu_bpl, 0,  cpu_idy, cpu_ora8,  cpu_ind, cpu_ora8,  cpu_isy, cpu_ora8 // 0x10-0x13
+    .word cpu_bpl, 0,  cpu_idy8, cpu_ora8,  cpu_ind, cpu_ora8,  cpu_isy, cpu_ora8 // 0x10-0x13
     .word cpu_dir, cpu_trb8,  cpu_drx, cpu_ora8,  cpu_drx, cpu_asl8m,  cpu_ily, cpu_ora8 // 0x14-0x17
-    .word cpu_clc, 0,  cpu_aby, cpu_ora8,  cpu_ina8, 0,  cpu_tcse, 0 // 0x18-0x1B
-    .word cpu_abs, cpu_trb8,  cpu_abx, cpu_ora8,  cpu_abx, cpu_asl8m,  cpu_lnx, cpu_ora8 // 0x1C-0x1F
+    .word cpu_clc, 0,  cpu_aby8, cpu_ora8,  cpu_ina8, 0,  cpu_tcse, 0 // 0x18-0x1B
+    .word cpu_abs, cpu_trb8,  cpu_abx8, cpu_ora8,  cpu_abx, cpu_asl8m,  cpu_lnx, cpu_ora8 // 0x1C-0x1F
     .word cpu_jsr, 0,  cpu_idx, cpu_and8,  cpu_jsl, 0,  cpu_drs, cpu_and8 // 0x20-0x23
     .word cpu_dir, cpu_bit8m,  cpu_dir, cpu_and8,  cpu_dir, cpu_rol8m,  cpu_idl, cpu_and8 // 0x24-0x27
     .word cpu_plp, 0,  cpu_im8, cpu_and8,  cpu_rol8, 0,  cpu_pld, 0 // 0x28-0x2B
     .word cpu_abs, cpu_bit8m,  cpu_abs, cpu_and8,  cpu_abs, cpu_rol8m,  cpu_lng, cpu_and8 // 0x2C-0x2F
-    .word cpu_bmi, 0,  cpu_idy, cpu_and8,  cpu_ind, cpu_and8,  cpu_isy, cpu_and8 // 0x30-0x33
+    .word cpu_bmi, 0,  cpu_idy8, cpu_and8,  cpu_ind, cpu_and8,  cpu_isy, cpu_and8 // 0x30-0x33
     .word cpu_drx, cpu_bit8m,  cpu_drx, cpu_and8,  cpu_drx, cpu_rol8m,  cpu_ily, cpu_and8 // 0x34-0x37
-    .word cpu_sec, 0,  cpu_aby, cpu_and8,  cpu_dea8, 0,  cpu_tsc, 0 // 0x38-0x3B
-    .word cpu_abx, cpu_bit8m,  cpu_abx, cpu_and8,  cpu_abx, cpu_rol8m,  cpu_lnx, cpu_and8 // 0x3C-0x3F
+    .word cpu_sec, 0,  cpu_aby8, cpu_and8,  cpu_dea8, 0,  cpu_tsc, 0 // 0x38-0x3B
+    .word cpu_abx8, cpu_bit8m,  cpu_abx8, cpu_and8,  cpu_abx, cpu_rol8m,  cpu_lnx, cpu_and8 // 0x3C-0x3F
     .word cpu_rtie, 0,  cpu_idx, cpu_eor8,  cpu_wdm, 0,  cpu_drs, cpu_eor8 // 0x40-0x43
     .word cpu_mvp8, 0,  cpu_dir, cpu_eor8,  cpu_dir, cpu_lsr8m,  cpu_idl, cpu_eor8 // 0x44-0x47
     .word cpu_pha8, 0,  cpu_im8, cpu_eor8,  cpu_lsr8, 0,  cpu_phk, 0 // 0x48-0x4B
     .word cpu_jmp, 0,  cpu_abs, cpu_eor8,  cpu_abs, cpu_lsr8m,  cpu_lng, cpu_eor8 // 0x4C-0x4F
-    .word cpu_bvc, 0,  cpu_idy, cpu_eor8,  cpu_ind, cpu_eor8,  cpu_isy, cpu_eor8 // 0x50-0x53
+    .word cpu_bvc, 0,  cpu_idy8, cpu_eor8,  cpu_ind, cpu_eor8,  cpu_isy, cpu_eor8 // 0x50-0x53
     .word cpu_mvn8, 0,  cpu_drx, cpu_eor8,  cpu_drx, cpu_lsr8m,  cpu_ily, cpu_eor8 // 0x54-0x57
-    .word cpu_cli, 0,  cpu_aby, cpu_eor8,  cpu_phy8, 0,  cpu_tcd, 0 // 0x58-0x5B
-    .word cpu_jml, 0,  cpu_abx, cpu_eor8,  cpu_abx, cpu_lsr8m,  cpu_lnx, cpu_eor8 // 0x5C-0x5F
+    .word cpu_cli, 0,  cpu_aby8, cpu_eor8,  cpu_phy8, 0,  cpu_tcd, 0 // 0x58-0x5B
+    .word cpu_jml, 0,  cpu_abx8, cpu_eor8,  cpu_abx, cpu_lsr8m,  cpu_lnx, cpu_eor8 // 0x5C-0x5F
     .word cpu_rts, 0,  cpu_idx, cpu_adc8\d,  cpu_per, 0,  cpu_drs, cpu_adc8\d // 0x60-0x63
     .word cpu_dir, cpu_stz8,  cpu_dir, cpu_adc8\d,  cpu_dir, cpu_ror8m,  cpu_idl, cpu_adc8\d // 0x64-0x67
     .word cpu_pla8, 0,  cpu_im8, cpu_adc8\d,  cpu_ror8, 0,  cpu_rtl, 0 // 0x68-0x6B
     .word cpu_jmpi, 0,  cpu_abs, cpu_adc8\d,  cpu_abs, cpu_ror8m,  cpu_lng, cpu_adc8\d // 0x6C-0x6F
-    .word cpu_bvs, 0,  cpu_idy, cpu_adc8\d,  cpu_ind, cpu_adc8\d,  cpu_isy, cpu_adc8\d // 0x70-0x73
+    .word cpu_bvs, 0,  cpu_idy8, cpu_adc8\d,  cpu_ind, cpu_adc8\d,  cpu_isy, cpu_adc8\d // 0x70-0x73
     .word cpu_drx, cpu_stz8,  cpu_drx, cpu_adc8\d,  cpu_drx, cpu_ror8m,  cpu_ily, cpu_adc8\d // 0x74-0x77
-    .word cpu_sei, 0,  cpu_aby, cpu_adc8\d,  cpu_ply8, 0,  cpu_tdc, 0 // 0x78-0x7B
-    .word cpu_jmpx, 0,  cpu_abx, cpu_adc8\d,  cpu_abx, cpu_ror8m,  cpu_lnx, cpu_adc8\d // 0x7C-0x7F
+    .word cpu_sei, 0,  cpu_aby8, cpu_adc8\d,  cpu_ply8, 0,  cpu_tdc, 0 // 0x78-0x7B
+    .word cpu_jmpx, 0,  cpu_abx8, cpu_adc8\d,  cpu_abx, cpu_ror8m,  cpu_lnx, cpu_adc8\d // 0x7C-0x7F
     .word cpu_bra, 0,  cpu_idx, cpu_sta8,  cpu_brl, 0,  cpu_drs, cpu_sta8 // 0x80-0x83
     .word cpu_dir, cpu_sty8,  cpu_dir, cpu_sta8,  cpu_dir, cpu_stx8,  cpu_idl, cpu_sta8 // 0x84-0x87
     .word cpu_dey8, 0,  cpu_bit8, 0,  cpu_txa8, 0,  cpu_phb, 0 // 0x88-0x8B
@@ -86,26 +86,26 @@ stack_ptr: .hword 0x1FF
     .word cpu_dir, cpu_ldy8,  cpu_dir, cpu_lda8,  cpu_dir, cpu_ldx8,  cpu_idl, cpu_lda8 // 0xA4-0xA7
     .word cpu_tay8, 0,  cpu_im8, cpu_lda8,  cpu_tax8, 0,  cpu_plb, 0 // 0xA8-0xAB
     .word cpu_abs, cpu_ldy8,  cpu_abs, cpu_lda8_abs,  cpu_abs, cpu_ldx8,  cpu_lng, cpu_lda8 // 0xAC-0xAF
-    .word cpu_bcs, 0,  cpu_idy, cpu_lda8,  cpu_ind, cpu_lda8,  cpu_isy, cpu_lda8 // 0xB0-0xB3
+    .word cpu_bcs, 0,  cpu_idy8, cpu_lda8,  cpu_ind, cpu_lda8,  cpu_isy, cpu_lda8 // 0xB0-0xB3
     .word cpu_drx, cpu_ldy8,  cpu_drx, cpu_lda8,  cpu_dry, cpu_ldx8,  cpu_ily, cpu_lda8 // 0xB4-0xB7
-    .word cpu_clv, 0,  cpu_aby, cpu_lda8,  cpu_tsx8, 0,  cpu_tyx8, 0 // 0xB8-0xBB
-    .word cpu_abx, cpu_ldy8,  cpu_abx, cpu_lda8,  cpu_aby, cpu_ldx8,  cpu_lnx, cpu_lda8 // 0xBC-0xBF
+    .word cpu_clv, 0,  cpu_aby8, cpu_lda8,  cpu_tsx8, 0,  cpu_tyx8, 0 // 0xB8-0xBB
+    .word cpu_abx8, cpu_ldy8,  cpu_abx8, cpu_lda8,  cpu_aby8, cpu_ldx8,  cpu_lnx, cpu_lda8 // 0xBC-0xBF
     .word cpu_im8, cpu_cpy8,  cpu_idx, cpu_cmp8,  cpu_rep, 0,  cpu_drs, cpu_cmp8 // 0xC0-0xC3
     .word cpu_dir, cpu_cpy8,  cpu_dir, cpu_cmp8,  cpu_dir, cpu_dec8,  cpu_idl, cpu_cmp8 // 0xC4-0xC7
     .word cpu_iny8, 0,  cpu_im8, cpu_cmp8,  cpu_dex8, 0,  cpu_wai, 0 // 0xC8-0xCB
     .word cpu_abs, cpu_cpy8,  cpu_abs, cpu_cmp8,  cpu_abs, cpu_dec8,  cpu_lng, cpu_cmp8 // 0xCC-0xCF
-    .word cpu_bne, 0,  cpu_idy, cpu_cmp8,  cpu_ind, cpu_cmp8,  cpu_isy, cpu_cmp8 // 0xD0-0xD3
+    .word cpu_bne, 0,  cpu_idy8, cpu_cmp8,  cpu_ind, cpu_cmp8,  cpu_isy, cpu_cmp8 // 0xD0-0xD3
     .word cpu_pei, 0,  cpu_drx, cpu_cmp8,  cpu_drx, cpu_dec8,  cpu_ily, cpu_cmp8 // 0xD4-0xD7
-    .word cpu_cld, 0,  cpu_aby, cpu_cmp8,  cpu_phx8, 0,  cpu_stp, 0 // 0xD8-0xDB
-    .word cpu_jmli, 0,  cpu_abx, cpu_cmp8,  cpu_abx, cpu_dec8,  cpu_lnx, cpu_cmp8 // 0xDC-0xDF
+    .word cpu_cld, 0,  cpu_aby8, cpu_cmp8,  cpu_phx8, 0,  cpu_stp, 0 // 0xD8-0xDB
+    .word cpu_jmli, 0,  cpu_abx8, cpu_cmp8,  cpu_abx, cpu_dec8,  cpu_lnx, cpu_cmp8 // 0xDC-0xDF
     .word cpu_im8, cpu_cpx8,  cpu_idx, cpu_sbc8\d,  cpu_sep, 0,  cpu_drs, cpu_sbc8\d // 0xE0-0xE3
     .word cpu_dir, cpu_cpx8,  cpu_dir, cpu_sbc8\d,  cpu_dir, cpu_inc8,  cpu_idl, cpu_sbc8\d // 0xE4-0xE7
     .word cpu_inx8, 0,  cpu_im8, cpu_sbc8\d,  cpu_nop, 0,  cpu_xba, 0 // 0xE8-0xEB
     .word cpu_abs, cpu_cpx8,  cpu_abs, cpu_sbc8\d,  cpu_abs, cpu_inc8,  cpu_lng, cpu_sbc8\d // 0xEC-0xEF
-    .word cpu_beq, 0,  cpu_idy, cpu_sbc8\d,  cpu_ind, cpu_sbc8\d,  cpu_isy, cpu_sbc8\d // 0xF0-0xF3
+    .word cpu_beq, 0,  cpu_idy8, cpu_sbc8\d,  cpu_ind, cpu_sbc8\d,  cpu_isy, cpu_sbc8\d // 0xF0-0xF3
     .word cpu_pea, 0,  cpu_drx, cpu_sbc8\d,  cpu_drx, cpu_inc8,  cpu_ily, cpu_sbc8\d // 0xF4-0xF7
-    .word cpu_sed, 0,  cpu_aby, cpu_sbc8\d,  cpu_plx8, 0,  cpu_xce, 0 // 0xF8-0xFB
-    .word cpu_jsrx, 0,  cpu_abx, cpu_sbc8\d,  cpu_abx, cpu_inc8,  cpu_lnx, cpu_sbc8\d // 0xFC-0xFF
+    .word cpu_sed, 0,  cpu_aby8, cpu_sbc8\d,  cpu_plx8, 0,  cpu_xce, 0 // 0xF8-0xFB
+    .word cpu_jsrx, 0,  cpu_abx8, cpu_sbc8\d,  cpu_abx, cpu_inc8,  cpu_lnx, cpu_sbc8\d // 0xFC-0xFF
 .endm
 
 .macro OPS_8 d // Lookup table for full 8-bit mode
@@ -113,34 +113,34 @@ stack_ptr: .hword 0x1FF
     .word cpu_dir, cpu_tsb8,  cpu_dir, cpu_ora8,  cpu_dir, cpu_asl8m,  cpu_idl, cpu_ora8 // 0x04-0x07
     .word cpu_php, 0,  cpu_im8, cpu_ora8,  cpu_asl8, 0,  cpu_phd, 0 // 0x08-0x0B
     .word cpu_abs, cpu_tsb8,  cpu_abs, cpu_ora8,  cpu_abs, cpu_asl8m,  cpu_lng, cpu_ora8 // 0x0C-0x0F
-    .word cpu_bpl, 0,  cpu_idy, cpu_ora8,  cpu_ind, cpu_ora8,  cpu_isy, cpu_ora8 // 0x10-0x13
+    .word cpu_bpl, 0,  cpu_idy8, cpu_ora8,  cpu_ind, cpu_ora8,  cpu_isy, cpu_ora8 // 0x10-0x13
     .word cpu_dir, cpu_trb8,  cpu_drx, cpu_ora8,  cpu_drx, cpu_asl8m,  cpu_ily, cpu_ora8 // 0x14-0x17
-    .word cpu_clc, 0,  cpu_aby, cpu_ora8,  cpu_ina8, 0,  cpu_tcs, 0 // 0x18-0x1B
-    .word cpu_abs, cpu_trb8,  cpu_abx, cpu_ora8,  cpu_abx, cpu_asl8m,  cpu_lnx, cpu_ora8 // 0x1C-0x1F
+    .word cpu_clc, 0,  cpu_aby8, cpu_ora8,  cpu_ina8, 0,  cpu_tcs, 0 // 0x18-0x1B
+    .word cpu_abs, cpu_trb8,  cpu_abx8, cpu_ora8,  cpu_abx, cpu_asl8m,  cpu_lnx, cpu_ora8 // 0x1C-0x1F
     .word cpu_jsr, 0,  cpu_idx, cpu_and8,  cpu_jsl, 0,  cpu_drs, cpu_and8 // 0x20-0x23
     .word cpu_dir, cpu_bit8m,  cpu_dir, cpu_and8,  cpu_dir, cpu_rol8m,  cpu_idl, cpu_and8 // 0x24-0x27
     .word cpu_plp, 0,  cpu_im8, cpu_and8,  cpu_rol8, 0,  cpu_pld, 0 // 0x28-0x2B
     .word cpu_abs, cpu_bit8m,  cpu_abs, cpu_and8,  cpu_abs, cpu_rol8m,  cpu_lng, cpu_and8 // 0x2C-0x2F
-    .word cpu_bmi, 0,  cpu_idy, cpu_and8,  cpu_ind, cpu_and8,  cpu_isy, cpu_and8 // 0x30-0x33
+    .word cpu_bmi, 0,  cpu_idy8, cpu_and8,  cpu_ind, cpu_and8,  cpu_isy, cpu_and8 // 0x30-0x33
     .word cpu_drx, cpu_bit8m,  cpu_drx, cpu_and8,  cpu_drx, cpu_rol8m,  cpu_ily, cpu_and8 // 0x34-0x37
-    .word cpu_sec, 0,  cpu_aby, cpu_and8,  cpu_dea8, 0,  cpu_tsc, 0 // 0x38-0x3B
-    .word cpu_abx, cpu_bit8m,  cpu_abx, cpu_and8,  cpu_abx, cpu_rol8m,  cpu_lnx, cpu_and8 // 0x3C-0x3F
+    .word cpu_sec, 0,  cpu_aby8, cpu_and8,  cpu_dea8, 0,  cpu_tsc, 0 // 0x38-0x3B
+    .word cpu_abx8, cpu_bit8m,  cpu_abx8, cpu_and8,  cpu_abx, cpu_rol8m,  cpu_lnx, cpu_and8 // 0x3C-0x3F
     .word cpu_rti, 0,  cpu_idx, cpu_eor8,  cpu_wdm, 0,  cpu_drs, cpu_eor8 // 0x40-0x43
     .word cpu_mvp8, 0,  cpu_dir, cpu_eor8,  cpu_dir, cpu_lsr8m,  cpu_idl, cpu_eor8 // 0x44-0x47
     .word cpu_pha8, 0,  cpu_im8, cpu_eor8,  cpu_lsr8, 0,  cpu_phk, 0 // 0x48-0x4B
     .word cpu_jmp, 0,  cpu_abs, cpu_eor8,  cpu_abs, cpu_lsr8m,  cpu_lng, cpu_eor8 // 0x4C-0x4F
-    .word cpu_bvc, 0,  cpu_idy, cpu_eor8,  cpu_ind, cpu_eor8,  cpu_isy, cpu_eor8 // 0x50-0x53
+    .word cpu_bvc, 0,  cpu_idy8, cpu_eor8,  cpu_ind, cpu_eor8,  cpu_isy, cpu_eor8 // 0x50-0x53
     .word cpu_mvn8, 0,  cpu_drx, cpu_eor8,  cpu_drx, cpu_lsr8m,  cpu_ily, cpu_eor8 // 0x54-0x57
-    .word cpu_cli, 0,  cpu_aby, cpu_eor8,  cpu_phy8, 0,  cpu_tcd, 0 // 0x58-0x5B
-    .word cpu_jml, 0,  cpu_abx, cpu_eor8,  cpu_abx, cpu_lsr8m,  cpu_lnx, cpu_eor8 // 0x5C-0x5F
+    .word cpu_cli, 0,  cpu_aby8, cpu_eor8,  cpu_phy8, 0,  cpu_tcd, 0 // 0x58-0x5B
+    .word cpu_jml, 0,  cpu_abx8, cpu_eor8,  cpu_abx, cpu_lsr8m,  cpu_lnx, cpu_eor8 // 0x5C-0x5F
     .word cpu_rts, 0,  cpu_idx, cpu_adc8\d,  cpu_per, 0,  cpu_drs, cpu_adc8\d // 0x60-0x63
     .word cpu_dir, cpu_stz8,  cpu_dir, cpu_adc8\d,  cpu_dir, cpu_ror8m,  cpu_idl, cpu_adc8\d // 0x64-0x67
     .word cpu_pla8, 0,  cpu_im8, cpu_adc8\d,  cpu_ror8, 0,  cpu_rtl, 0 // 0x68-0x6B
     .word cpu_jmpi, 0,  cpu_abs, cpu_adc8\d,  cpu_abs, cpu_ror8m,  cpu_lng, cpu_adc8\d // 0x6C-0x6F
-    .word cpu_bvs, 0,  cpu_idy, cpu_adc8\d,  cpu_ind, cpu_adc8\d,  cpu_isy, cpu_adc8\d // 0x70-0x73
+    .word cpu_bvs, 0,  cpu_idy8, cpu_adc8\d,  cpu_ind, cpu_adc8\d,  cpu_isy, cpu_adc8\d // 0x70-0x73
     .word cpu_drx, cpu_stz8,  cpu_drx, cpu_adc8\d,  cpu_drx, cpu_ror8m,  cpu_ily, cpu_adc8\d // 0x74-0x77
-    .word cpu_sei, 0,  cpu_aby, cpu_adc8\d,  cpu_ply8, 0,  cpu_tdc, 0 // 0x78-0x7B
-    .word cpu_jmpx, 0,  cpu_abx, cpu_adc8\d,  cpu_abx, cpu_ror8m,  cpu_lnx, cpu_adc8\d // 0x7C-0x7F
+    .word cpu_sei, 0,  cpu_aby8, cpu_adc8\d,  cpu_ply8, 0,  cpu_tdc, 0 // 0x78-0x7B
+    .word cpu_jmpx, 0,  cpu_abx8, cpu_adc8\d,  cpu_abx, cpu_ror8m,  cpu_lnx, cpu_adc8\d // 0x7C-0x7F
     .word cpu_bra, 0,  cpu_idx, cpu_sta8,  cpu_brl, 0,  cpu_drs, cpu_sta8 // 0x80-0x83
     .word cpu_dir, cpu_sty8,  cpu_dir, cpu_sta8,  cpu_dir, cpu_stx8,  cpu_idl, cpu_sta8 // 0x84-0x87
     .word cpu_dey8, 0,  cpu_bit8, 0,  cpu_txa8, 0,  cpu_phb, 0 // 0x88-0x8B
@@ -153,26 +153,26 @@ stack_ptr: .hword 0x1FF
     .word cpu_dir, cpu_ldy8,  cpu_dir, cpu_lda8,  cpu_dir, cpu_ldx8,  cpu_idl, cpu_lda8 // 0xA4-0xA7
     .word cpu_tay8, 0,  cpu_im8, cpu_lda8,  cpu_tax8, 0,  cpu_plb, 0 // 0xA8-0xAB
     .word cpu_abs, cpu_ldy8,  cpu_abs, cpu_lda8_abs,  cpu_abs, cpu_ldx8,  cpu_lng, cpu_lda8 // 0xAC-0xAF
-    .word cpu_bcs, 0,  cpu_idy, cpu_lda8,  cpu_ind, cpu_lda8,  cpu_isy, cpu_lda8 // 0xB0-0xB3
+    .word cpu_bcs, 0,  cpu_idy8, cpu_lda8,  cpu_ind, cpu_lda8,  cpu_isy, cpu_lda8 // 0xB0-0xB3
     .word cpu_drx, cpu_ldy8,  cpu_drx, cpu_lda8,  cpu_dry, cpu_ldx8,  cpu_ily, cpu_lda8 // 0xB4-0xB7
-    .word cpu_clv, 0,  cpu_aby, cpu_lda8,  cpu_tsx8, 0,  cpu_tyx8, 0 // 0xB8-0xBB
-    .word cpu_abx, cpu_ldy8,  cpu_abx, cpu_lda8,  cpu_aby, cpu_ldx8,  cpu_lnx, cpu_lda8 // 0xBC-0xBF
+    .word cpu_clv, 0,  cpu_aby8, cpu_lda8,  cpu_tsx8, 0,  cpu_tyx8, 0 // 0xB8-0xBB
+    .word cpu_abx8, cpu_ldy8,  cpu_abx8, cpu_lda8,  cpu_aby8, cpu_ldx8,  cpu_lnx, cpu_lda8 // 0xBC-0xBF
     .word cpu_im8, cpu_cpy8,  cpu_idx, cpu_cmp8,  cpu_rep, 0,  cpu_drs, cpu_cmp8 // 0xC0-0xC3
     .word cpu_dir, cpu_cpy8,  cpu_dir, cpu_cmp8,  cpu_dir, cpu_dec8,  cpu_idl, cpu_cmp8 // 0xC4-0xC7
     .word cpu_iny8, 0,  cpu_im8, cpu_cmp8,  cpu_dex8, 0,  cpu_wai, 0 // 0xC8-0xCB
     .word cpu_abs, cpu_cpy8,  cpu_abs, cpu_cmp8,  cpu_abs, cpu_dec8,  cpu_lng, cpu_cmp8 // 0xCC-0xCF
-    .word cpu_bne, 0,  cpu_idy, cpu_cmp8,  cpu_ind, cpu_cmp8,  cpu_isy, cpu_cmp8 // 0xD0-0xD3
+    .word cpu_bne, 0,  cpu_idy8, cpu_cmp8,  cpu_ind, cpu_cmp8,  cpu_isy, cpu_cmp8 // 0xD0-0xD3
     .word cpu_pei, 0,  cpu_drx, cpu_cmp8,  cpu_drx, cpu_dec8,  cpu_ily, cpu_cmp8 // 0xD4-0xD7
-    .word cpu_cld, 0,  cpu_aby, cpu_cmp8,  cpu_phx8, 0,  cpu_stp, 0 // 0xD8-0xDB
-    .word cpu_jmli, 0,  cpu_abx, cpu_cmp8,  cpu_abx, cpu_dec8,  cpu_lnx, cpu_cmp8 // 0xDC-0xDF
+    .word cpu_cld, 0,  cpu_aby8, cpu_cmp8,  cpu_phx8, 0,  cpu_stp, 0 // 0xD8-0xDB
+    .word cpu_jmli, 0,  cpu_abx8, cpu_cmp8,  cpu_abx, cpu_dec8,  cpu_lnx, cpu_cmp8 // 0xDC-0xDF
     .word cpu_im8, cpu_cpx8,  cpu_idx, cpu_sbc8\d,  cpu_sep, 0,  cpu_drs, cpu_sbc8\d // 0xE0-0xE3
     .word cpu_dir, cpu_cpx8,  cpu_dir, cpu_sbc8\d,  cpu_dir, cpu_inc8,  cpu_idl, cpu_sbc8\d // 0xE4-0xE7
     .word cpu_inx8, 0,  cpu_im8, cpu_sbc8\d,  cpu_nop, 0,  cpu_xba, 0 // 0xE8-0xEB
     .word cpu_abs, cpu_cpx8,  cpu_abs, cpu_sbc8\d,  cpu_abs, cpu_inc8,  cpu_lng, cpu_sbc8\d // 0xEC-0xEF
-    .word cpu_beq, 0,  cpu_idy, cpu_sbc8\d,  cpu_ind, cpu_sbc8\d,  cpu_isy, cpu_sbc8\d // 0xF0-0xF3
+    .word cpu_beq, 0,  cpu_idy8, cpu_sbc8\d,  cpu_ind, cpu_sbc8\d,  cpu_isy, cpu_sbc8\d // 0xF0-0xF3
     .word cpu_pea, 0,  cpu_drx, cpu_sbc8\d,  cpu_drx, cpu_inc8,  cpu_ily, cpu_sbc8\d // 0xF4-0xF7
-    .word cpu_sed, 0,  cpu_aby, cpu_sbc8\d,  cpu_plx8, 0,  cpu_xce, 0 // 0xF8-0xFB
-    .word cpu_jsrx, 0,  cpu_abx, cpu_sbc8\d,  cpu_abx, cpu_inc8,  cpu_lnx, cpu_sbc8\d // 0xFC-0xFF
+    .word cpu_sed, 0,  cpu_aby8, cpu_sbc8\d,  cpu_plx8, 0,  cpu_xce, 0 // 0xF8-0xFB
+    .word cpu_jsrx, 0,  cpu_abx8, cpu_sbc8\d,  cpu_abx, cpu_inc8,  cpu_lnx, cpu_sbc8\d // 0xFC-0xFF
 .endm
 
 .macro OPS_R8 d // Lookup table for 8-bit register mode
@@ -180,34 +180,34 @@ stack_ptr: .hword 0x1FF
     .word cpu_dir, cpu_tsb16,  cpu_dir, cpu_ora16,  cpu_dir, cpu_asl16m,  cpu_idl, cpu_ora16 // 0x04-0x07
     .word cpu_php, 0,  cpu_i16, cpu_ora16,  cpu_asl16, 0,  cpu_phd, 0 // 0x08-0x0B
     .word cpu_abs, cpu_tsb16,  cpu_abs, cpu_ora16,  cpu_abs, cpu_asl16m,  cpu_lng, cpu_ora16 // 0x0C-0x0F
-    .word cpu_bpl, 0,  cpu_idy, cpu_ora16,  cpu_ind, cpu_ora16,  cpu_isy, cpu_ora16 // 0x10-0x13
+    .word cpu_bpl, 0,  cpu_idy8, cpu_ora16,  cpu_ind, cpu_ora16,  cpu_isy, cpu_ora16 // 0x10-0x13
     .word cpu_dir, cpu_trb16,  cpu_drx, cpu_ora16,  cpu_drx, cpu_asl16m,  cpu_ily, cpu_ora16 // 0x14-0x17
-    .word cpu_clc, 0,  cpu_aby, cpu_ora16,  cpu_ina16, 0,  cpu_tcs, 0 // 0x18-0x1B
-    .word cpu_abs, cpu_trb16,  cpu_abx, cpu_ora16,  cpu_abx, cpu_asl16m,  cpu_lnx, cpu_ora16 // 0x1C-0x1F
+    .word cpu_clc, 0,  cpu_aby8, cpu_ora16,  cpu_ina16, 0,  cpu_tcs, 0 // 0x18-0x1B
+    .word cpu_abs, cpu_trb16,  cpu_abx8, cpu_ora16,  cpu_abx, cpu_asl16m,  cpu_lnx, cpu_ora16 // 0x1C-0x1F
     .word cpu_jsr, 0,  cpu_idx, cpu_and16,  cpu_jsl, 0,  cpu_drs, cpu_and16 // 0x20-0x23
     .word cpu_dir, cpu_bit16m,  cpu_dir, cpu_and16,  cpu_dir, cpu_rol16m,  cpu_idl, cpu_and16 // 0x24-0x27
     .word cpu_plp, 0,  cpu_i16, cpu_and16,  cpu_rol16, 0,  cpu_pld, 0 // 0x28-0x2B
     .word cpu_abs, cpu_bit16m,  cpu_abs, cpu_and16,  cpu_abs, cpu_rol16m,  cpu_lng, cpu_and16 // 0x2C-0x2F
-    .word cpu_bmi, 0,  cpu_idy, cpu_and16,  cpu_ind, cpu_and16,  cpu_isy, cpu_and16 // 0x30-0x33
+    .word cpu_bmi, 0,  cpu_idy8, cpu_and16,  cpu_ind, cpu_and16,  cpu_isy, cpu_and16 // 0x30-0x33
     .word cpu_drx, cpu_bit16m,  cpu_drx, cpu_and16,  cpu_drx, cpu_rol16m,  cpu_ily, cpu_and16 // 0x34-0x37
-    .word cpu_sec, 0,  cpu_aby, cpu_and16,  cpu_dea16, 0,  cpu_tsc, 0 // 0x38-0x3B
-    .word cpu_abx, cpu_bit16m,  cpu_abx, cpu_and16,  cpu_abx, cpu_rol16m,  cpu_lnx, cpu_and16 // 0x3C-0x3F
+    .word cpu_sec, 0,  cpu_aby8, cpu_and16,  cpu_dea16, 0,  cpu_tsc, 0 // 0x38-0x3B
+    .word cpu_abx8, cpu_bit16m,  cpu_abx8, cpu_and16,  cpu_abx, cpu_rol16m,  cpu_lnx, cpu_and16 // 0x3C-0x3F
     .word cpu_rti, 0,  cpu_idx, cpu_eor16,  cpu_wdm, 0,  cpu_drs, cpu_eor16 // 0x40-0x43
     .word cpu_mvp8, 0,  cpu_dir, cpu_eor16,  cpu_dir, cpu_lsr16m,  cpu_idl, cpu_eor16 // 0x44-0x47
     .word cpu_pha16, 0,  cpu_i16, cpu_eor16,  cpu_lsr16, 0,  cpu_phk, 0 // 0x48-0x4B
     .word cpu_jmp, 0,  cpu_abs, cpu_eor16,  cpu_abs, cpu_lsr16m,  cpu_lng, cpu_eor16 // 0x4C-0x4F
-    .word cpu_bvc, 0,  cpu_idy, cpu_eor16,  cpu_ind, cpu_eor16,  cpu_isy, cpu_eor16 // 0x50-0x53
+    .word cpu_bvc, 0,  cpu_idy8, cpu_eor16,  cpu_ind, cpu_eor16,  cpu_isy, cpu_eor16 // 0x50-0x53
     .word cpu_mvn8, 0,  cpu_drx, cpu_eor16,  cpu_drx, cpu_lsr16m,  cpu_ily, cpu_eor16 // 0x54-0x57
-    .word cpu_cli, 0,  cpu_aby, cpu_eor16,  cpu_phy8, 0,  cpu_tcd, 0 // 0x58-0x5B
-    .word cpu_jml, 0,  cpu_abx, cpu_eor16,  cpu_abx, cpu_lsr16m,  cpu_lnx, cpu_eor16 // 0x5C-0x5F
+    .word cpu_cli, 0,  cpu_aby8, cpu_eor16,  cpu_phy8, 0,  cpu_tcd, 0 // 0x58-0x5B
+    .word cpu_jml, 0,  cpu_abx8, cpu_eor16,  cpu_abx, cpu_lsr16m,  cpu_lnx, cpu_eor16 // 0x5C-0x5F
     .word cpu_rts, 0,  cpu_idx, cpu_adc16\d,  cpu_per, 0,  cpu_drs, cpu_adc16\d // 0x60-0x63
     .word cpu_dir, cpu_stz16,  cpu_dir, cpu_adc16\d,  cpu_dir, cpu_ror16m,  cpu_idl, cpu_adc16\d // 0x64-0x67
     .word cpu_pla16, 0,  cpu_i16, cpu_adc16\d,  cpu_ror16, 0,  cpu_rtl, 0 // 0x68-0x6B
     .word cpu_jmpi, 0,  cpu_abs, cpu_adc16\d,  cpu_abs, cpu_ror16m,  cpu_lng, cpu_adc16\d // 0x6C-0x6F
-    .word cpu_bvs, 0,  cpu_idy, cpu_adc16\d,  cpu_ind, cpu_adc16\d,  cpu_isy, cpu_adc16\d // 0x70-0x73
+    .word cpu_bvs, 0,  cpu_idy8, cpu_adc16\d,  cpu_ind, cpu_adc16\d,  cpu_isy, cpu_adc16\d // 0x70-0x73
     .word cpu_drx, cpu_stz16,  cpu_drx, cpu_adc16\d,  cpu_drx, cpu_ror16m,  cpu_ily, cpu_adc16\d // 0x74-0x77
-    .word cpu_sei, 0,  cpu_aby, cpu_adc16\d,  cpu_ply8, 0,  cpu_tdc, 0 // 0x78-0x7B
-    .word cpu_jmpx, 0,  cpu_abx, cpu_adc16\d,  cpu_abx, cpu_ror16m,  cpu_lnx, cpu_adc16\d // 0x7C-0x7F
+    .word cpu_sei, 0,  cpu_aby8, cpu_adc16\d,  cpu_ply8, 0,  cpu_tdc, 0 // 0x78-0x7B
+    .word cpu_jmpx, 0,  cpu_abx8, cpu_adc16\d,  cpu_abx, cpu_ror16m,  cpu_lnx, cpu_adc16\d // 0x7C-0x7F
     .word cpu_bra, 0,  cpu_idx, cpu_sta16,  cpu_brl, 0,  cpu_drs, cpu_sta16 // 0x80-0x83
     .word cpu_dir, cpu_sty8,  cpu_dir, cpu_sta16,  cpu_dir, cpu_stx8,  cpu_idl, cpu_sta16 // 0x84-0x87
     .word cpu_dey8, 0,  cpu_bit16, 0,  cpu_txa16, 0,  cpu_phb, 0 // 0x88-0x8B
@@ -220,26 +220,26 @@ stack_ptr: .hword 0x1FF
     .word cpu_dir, cpu_ldy8,  cpu_dir, cpu_lda16,  cpu_dir, cpu_ldx8,  cpu_idl, cpu_lda16 // 0xA4-0xA7
     .word cpu_tay8, 0,  cpu_i16, cpu_lda16,  cpu_tax8, 0,  cpu_plb, 0 // 0xA8-0xAB
     .word cpu_abs, cpu_ldy8,  cpu_abs, cpu_lda16_abs,  cpu_abs, cpu_ldx8,  cpu_lng, cpu_lda16 // 0xAC-0xAF
-    .word cpu_bcs, 0,  cpu_idy, cpu_lda16,  cpu_ind, cpu_lda16,  cpu_isy, cpu_lda16 // 0xB0-0xB3
+    .word cpu_bcs, 0,  cpu_idy8, cpu_lda16,  cpu_ind, cpu_lda16,  cpu_isy, cpu_lda16 // 0xB0-0xB3
     .word cpu_drx, cpu_ldy8,  cpu_drx, cpu_lda16,  cpu_dry, cpu_ldx8,  cpu_ily, cpu_lda16 // 0xB4-0xB7
-    .word cpu_clv, 0,  cpu_aby, cpu_lda16,  cpu_tsx8, 0,  cpu_tyx8, 0 // 0xB8-0xBB
-    .word cpu_abx, cpu_ldy8,  cpu_abx, cpu_lda16,  cpu_aby, cpu_ldx8,  cpu_lnx, cpu_lda16 // 0xBC-0xBF
+    .word cpu_clv, 0,  cpu_aby8, cpu_lda16,  cpu_tsx8, 0,  cpu_tyx8, 0 // 0xB8-0xBB
+    .word cpu_abx8, cpu_ldy8,  cpu_abx8, cpu_lda16,  cpu_aby8, cpu_ldx8,  cpu_lnx, cpu_lda16 // 0xBC-0xBF
     .word cpu_im8, cpu_cpy8,  cpu_idx, cpu_cmp16,  cpu_rep, 0,  cpu_drs, cpu_cmp16 // 0xC0-0xC3
     .word cpu_dir, cpu_cpy8,  cpu_dir, cpu_cmp16,  cpu_dir, cpu_dec16,  cpu_idl, cpu_cmp16 // 0xC4-0xC7
     .word cpu_iny8, 0,  cpu_i16, cpu_cmp16,  cpu_dex8, 0,  cpu_wai, 0 // 0xC8-0xCB
     .word cpu_abs, cpu_cpy8,  cpu_abs, cpu_cmp16,  cpu_abs, cpu_dec16,  cpu_lng, cpu_cmp16 // 0xCC-0xCF
-    .word cpu_bne, 0,  cpu_idy, cpu_cmp16,  cpu_ind, cpu_cmp16,  cpu_isy, cpu_cmp16 // 0xD0-0xD3
+    .word cpu_bne, 0,  cpu_idy8, cpu_cmp16,  cpu_ind, cpu_cmp16,  cpu_isy, cpu_cmp16 // 0xD0-0xD3
     .word cpu_pei, 0,  cpu_drx, cpu_cmp16,  cpu_drx, cpu_dec16,  cpu_ily, cpu_cmp16 // 0xD4-0xD7
-    .word cpu_cld, 0,  cpu_aby, cpu_cmp16,  cpu_phx8, 0,  cpu_stp, 0 // 0xD8-0xDB
-    .word cpu_jmli, 0,  cpu_abx, cpu_cmp16,  cpu_abx, cpu_dec16,  cpu_lnx, cpu_cmp16 // 0xDC-0xDF
+    .word cpu_cld, 0,  cpu_aby8, cpu_cmp16,  cpu_phx8, 0,  cpu_stp, 0 // 0xD8-0xDB
+    .word cpu_jmli, 0,  cpu_abx8, cpu_cmp16,  cpu_abx, cpu_dec16,  cpu_lnx, cpu_cmp16 // 0xDC-0xDF
     .word cpu_im8, cpu_cpx8,  cpu_idx, cpu_sbc16\d,  cpu_sep, 0,  cpu_drs, cpu_sbc16\d // 0xE0-0xE3
     .word cpu_dir, cpu_cpx8,  cpu_dir, cpu_sbc16\d,  cpu_dir, cpu_inc16,  cpu_idl, cpu_sbc16\d // 0xE4-0xE7
     .word cpu_inx8, 0,  cpu_i16, cpu_sbc16\d,  cpu_nop, 0,  cpu_xba, 0 // 0xE8-0xEB
     .word cpu_abs, cpu_cpx8,  cpu_abs, cpu_sbc16\d,  cpu_abs, cpu_inc16,  cpu_lng, cpu_sbc16\d // 0xEC-0xEF
-    .word cpu_beq, 0,  cpu_idy, cpu_sbc16\d,  cpu_ind, cpu_sbc16\d,  cpu_isy, cpu_sbc16\d // 0xF0-0xF3
+    .word cpu_beq, 0,  cpu_idy8, cpu_sbc16\d,  cpu_ind, cpu_sbc16\d,  cpu_isy, cpu_sbc16\d // 0xF0-0xF3
     .word cpu_pea, 0,  cpu_drx, cpu_sbc16\d,  cpu_drx, cpu_inc16,  cpu_ily, cpu_sbc16\d // 0xF4-0xF7
-    .word cpu_sed, 0,  cpu_aby, cpu_sbc16\d,  cpu_plx8, 0,  cpu_xce, 0 // 0xF8-0xFB
-    .word cpu_jsrx, 0,  cpu_abx, cpu_sbc16\d,  cpu_abx, cpu_inc16,  cpu_lnx, cpu_sbc16\d // 0xFC-0xFF
+    .word cpu_sed, 0,  cpu_aby8, cpu_sbc16\d,  cpu_plx8, 0,  cpu_xce, 0 // 0xF8-0xFB
+    .word cpu_jsrx, 0,  cpu_abx8, cpu_sbc16\d,  cpu_abx, cpu_inc16,  cpu_lnx, cpu_sbc16\d // 0xFC-0xFF
 .endm
 
 .macro OPS_A8 d // Lookup table for 8-bit accumulator mode
@@ -486,7 +486,7 @@ nmi_cont:
     andi s4, s4, 0xFFF7 // Clear D
 
     // Jump to the NMI vector
-    MEM_READ16
+    MEM_READ16 internal=2
     jr s2
     move s7, v0
 

@@ -23,6 +23,16 @@
 #define RAM_CYCLE 8
 #define IO_CYCLE 6
 
+// Master cycles for a CPU cycle without a memory access. The old timing left them out.
+#ifdef OLD_CPU_TIME
+#define INTERNAL_CYCLE 0
+#define cpu_abx8 cpu_abx
+#define cpu_aby8 cpu_aby
+#define cpu_idy8 cpu_idy
+#else
+#define INTERNAL_CYCLE 6
+#endif
+
 // Approximate master cycle counts for APU components
 #define APU_CYCLE 21 // 21477000Hz / 1024000Hz = 20.973632812
 #define APU_TIMER1 2688 // 21477000Hz / 8000Hz = 2684.625
