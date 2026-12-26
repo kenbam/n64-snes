@@ -762,6 +762,7 @@ bg_dirty_address:
     lhu t0, CACHE_BASES(s2)
     sll t1, s8, s4
     add t3, t0, t1
+    andi t3, t3, 0xFFFF // Tile data wraps at the end of VRAM
     srl t0, t3, 6
     lbu t2, VRAM_TABLE(t0)
     and t4, t2, a3
@@ -771,8 +772,7 @@ bg_dirty_address:
     xori t1, a3, 0x1F
     and t2, t2, t1
     sb t2, VRAM_TABLE(t0)
-    andi t1, s8, 0x3
-    sub t1, s8, t1
+    andi t1, s8, 0x3FC
     sw zero, TILE_TABLE(t1)
 
 check_cache:
