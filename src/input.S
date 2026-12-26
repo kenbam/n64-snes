@@ -18,8 +18,11 @@
 */
 
 #include "defines.h"
-#ifdef SODIUM64_REMOTE
+#if defined(SODIUM64_REMOTE) || defined(SODIUM64_LAB)
 .globl joyxlh
+#endif
+#ifdef SODIUM64_LAB
+.globl joy_shifts
 #endif
 
 .globl input_init

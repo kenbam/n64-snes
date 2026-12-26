@@ -237,7 +237,11 @@ pi_wait1:
     nop
     jal memory_init
     nop
+#ifdef SODIUM64_LAB
+    jal lab_init
+#else
     jal section_init
+#endif
     nop
     jal cpu_init
     nop
@@ -287,7 +291,11 @@ pi_wait1:
 #else
     li t0, 0x00000401 // Enable interrupts
 #endif
+#ifdef SODIUM64_LAB
+    j lab_start
+#else
     j cpu_execute
+#endif
     mtc0 t0, $12 // Status
 
 .align 5
@@ -461,7 +469,11 @@ set_buffer:
     la k0, frame_count
     lbu k1, (k0)
     addi k1, k1, -1
+#ifdef SODIUM64_LAB
+    j lab_shown
+#else
     j input_update
+#endif
     sb k1, (k0)
 
 .align 5

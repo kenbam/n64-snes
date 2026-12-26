@@ -92,6 +92,19 @@
 .globl write_coldata
 .globl write_setini
 .globl nmitimen
+#ifdef SODIUM64_LAB
+.globl cur_line
+.globl hvbjoy
+.globl fb_border
+.globl vram
+.globl cgram
+.globl oam
+.globl bghofs
+.globl vcount_check
+.globl rsp_wait
+.globl frame_wait
+.globl half_install
+#endif
 .globl write_nmitimen
 .globl write_vtimel
 .globl write_vtimeh
@@ -313,7 +326,11 @@ vblank_start:
     sb t0, hvbjoy
 
     // Flush input state to registers every frame
+#ifdef SODIUM64_LAB
+    jal lab_frame
+#else
     jal input_flush
+#endif
     nop
 
     // Skip handling the frame if it was already done
@@ -337,7 +354,11 @@ skip_frame:
     beqz t0, vcount_check
     li a1, 0
     andi s4, s4, 0xFDFF // Unhalt CPU
+#ifdef SODIUM64_LAB
+    la ra, lab_nmi
+#else
     la ra, vcount_check
+#endif
     j trigger_nmi
     nop
 
@@ -536,12 +557,21 @@ hcomp_cgram_base_loop:
 // Check HALT immediately. Only on a miss, leave a short CPU-only interval
 // between SP_STATUS reads while the RSP finishes the previous frame.
 rsp_wait_retry:
+#ifdef SODIUM64_LAB
+    j lab_rsp_wait
+    nop
+frame_wait_retry:
+    j lab_frame_wait
+    nop
+    nop
+#else
     li t0, 64
 1:
     bnez t0, 1b
     addiu t0, t0, -1
     b rsp_wait
     nop
+#endif
 
 .align 5
 update_frame:
@@ -731,7 +761,11 @@ rsp_wait:
 
     // Update the software-rendered UI
     lw a0, DMEM(FRAMEBUFFER)(t6)
+#if defined(SODIUM64_LAB) && SODIUM64_LAB == 2
+    j lab_picture
+#else
     j half_install
+#endif
     nop
 
 menu_return:
@@ -792,12 +826,20 @@ set_buffer:
 frame_wait:
     // Wait for a framebuffer to be available
     lbu t0, frame_count
+#ifdef SODIUM64_LAB
+    beq t0, 2, frame_wait_retry
+#else
     beq t0, 2, frame_wait
+#endif
 
     // Unhalt the RSP so it can render the next frame
     li t0, 0x1 // Clear halt
     lui t1, 0xA404
+#ifdef SODIUM64_LAB
+    j lab_handed
+#else
     jr t4
+#endif
     sw t0, 0x0010(t1) // SP_STATUS
 
 ignore_frame:

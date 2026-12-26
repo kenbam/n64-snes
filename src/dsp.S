@@ -18,6 +18,9 @@
 */
 
 #include "defines.h"
+#ifdef SODIUM64_LAB
+.globl dsp_regs
+#endif
 #ifdef SODIUM64_REMOTE
 .globl dsp_buffer, dsp_regs, dsp_pointer, enabled
 #endif

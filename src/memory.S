@@ -28,6 +28,11 @@
 
 .globl memory_init
 .globl tlbl_exception
+#ifdef SODIUM64_LAB
+.globl rom_pointer
+.globl tlbl_set
+.globl wram
+#endif
 .globl tlbs_exception
 .globl tlbm_exception
 
@@ -92,8 +97,13 @@ read_iomap_high:
     .word read_unk:(0x420F - 0x4017) // 0x4018-0x420F
     .word read_rdnmi, read_timeup, read_hvbjoy, read_unk // 0x4210-0x4213
     .word read_rddivl, read_rddivh, read_rdmpyl, read_rdmpyh // 0x4214-0x4217
+#ifdef SODIUM64_LAB
+    .word lab_joyxl, lab_joyxh, lab_joyxl, lab_joyxh // 0x4218-0x421B
+    .word lab_joyxl, lab_joyxh, lab_joyxl, lab_joyxh // 0x421C-0x421F
+#else
     .word read_joyxl, read_joyxh, read_joyxl, read_joyxh // 0x4218-0x421B
     .word read_joyxl, read_joyxh, read_joyxl, read_joyxh // 0x421C-0x421F
+#endif
     .word read_unk:(0x42FF - 0x421F) // 0x4220-0x42FF
     .word read_dmapx, read_bbadx, read_a1txl, read_a1txh // 0x4300-0x4303
     .word read_a1bx, read_dasxl, read_dasxh, read_dasbx // 0x4304-0x4307
@@ -164,7 +174,11 @@ write_iomap:
     .word write_unk:(0x27FF - 0x2183)
 write_iomap_high:
     .word write_unk:0x14 // 0x4000-0x4013
+#ifdef SODIUM64_LAB
+    .word write_unk, write_unk, lab_joywr, write_unk // 0x4014-0x4017
+#else
     .word write_unk, write_unk, write_joywr, write_unk // 0x4014-0x4017
+#endif
     .word write_unk:(0x41FF - 0x4017) // 0x4018-0x41FF
     .word write_nmitimen, write_unk, write_wrmpya, write_wrmpyb // 0x4200-0x4203
     .word write_wrdivl, write_wrdivh, write_wrdivb, write_unk // 0x4204-0x4207
@@ -607,9 +621,15 @@ pi_wait:
     // Wait for the DMA to complete
     lw k0, 0xA4600010 // PI_STATUS
     andi k0, k0, 0x1 // DMA busy
+#ifdef SODIUM64_LAB
+    beqz k0, tlbl_set
+    nop
+    j lab_pi_wait
+#else
     bnez k0, pi_wait
     nop
     b tlbl_set
+#endif
     nop
 
 .align 5

@@ -8,6 +8,10 @@ PROFILE ?= 0
 HW_PROFILE ?= 0
 HW_PROFILE_WARMUP ?= 2
 REMOTE ?= 0
+# 1 or 2: a build for n64-emulab, see src/lab.S
+LAB ?= 0
+LAB_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo 0000000000000000000000000000000000000000)
+LAB_DIRTY ?= $(shell test -z "$$(git status --porcelain -uno 2>&1)"; echo $$?)
 ifeq ($(REMOTE),1)
 ifneq ($(PROFILE)$(HW_PROFILE),00)
 $(error REMOTE is a separate retired-frame bench, not a PROFILE/HW_PROFILE build)
@@ -36,6 +40,12 @@ MEM_OBJ := $(BUILD_DIR)/src/memory.o
 OFILES := $(subst $(MEM_OBJ),$(CLIP_OBJ) $(MEM_OBJ),$(filter-out $(CLIP_OBJ),$(OFILES)))
 ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
+endif
+# The lab code comes last, so that the core keeps its addresses.
+OFILES := $(filter-out $(BUILD_DIR)/src/lab.o,$(OFILES))
+ifneq ($(LAB),0)
+OFILES += $(BUILD_DIR)/src/lab.o
+$(PROJ_NAME).z64: $(BUILD_DIR)/lab.dfs
 endif
 
 N64_ROM_TITLE = "$(PROJ_NAME)"
@@ -87,6 +97,11 @@ N64_LDFLAGS += -Tsrc/profile_memory.ld
 endif
 ifeq ($(HW_PROFILE),1)
 N64_ASFLAGS += -DSODIUM64_HW_PROFILE=1 -DHW_PROFILE_WARMUP_SECONDS=$(HW_PROFILE_WARMUP)
+endif
+
+ifneq ($(LAB),0)
+N64_ASFLAGS += -DSODIUM64_LAB=$(LAB) -DLAB_DIRTY=$(LAB_DIRTY)
+N64_ASFLAGS += -DLAB_COMMIT=$(shell echo $(LAB_COMMIT) | sed 's/../,0x&/g; s/,//')
 endif
 
 COMMA := ,
@@ -175,6 +190,11 @@ all: $(PROJ_NAME).z64
 $(BUILD_DIR)/$(PROJ_NAME).elf: $(OFILES)
 
 $(OFILES): $(HFILES)
+
+# Tells the tools where the block is: address and size with 8 MB, then with 4 MB
+$(BUILD_DIR)/lab.dfs: src/lab_block.inc
+	@mkdir -p $(dir $@)
+	printf 'N64ELAB1\200\174\0\0\0\004\0\0\200\077\200\0\0\0\200\0' > $@
 
 clean:
 	rm -rf $(BUILD_DIR) $(PROJ_NAME).z64
