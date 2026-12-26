@@ -4,6 +4,11 @@ import sys
 from linked_cpu_regression import CPU, load_elf
 
 
+def fixed_time(symbols, channels):
+    # Master clocks of a DMA besides its bytes, 0 in a build with the old timing
+    return 16 + 8 * channels if "cpu_abx8" in symbols and "dma_time_done" in symbols else 0
+
+
 def sample(address):
     return (address * 47 + (address >> 8) + (address >> 16)) & 255
 
@@ -77,7 +82,7 @@ def test(elf):
         final = (source & ~65535) | ((source + length) & 65535)
         assert c.read(s['a1tbx'] + channel * 4) == final
         assert c.read(s['dastbx'] + channel * 4) == 0x5a0000 and c.read(s['io_disable'], 1) == 0
-        assert c.regs[21] & 0xffffffff == (0x800 - length * 8) & 0xffffffff
+        assert c.regs[21] & 0xffffffff == (0x800 - length * 8 - fixed_time(s, 1)) & 0xffffffff
         assert c.regs[5] == 1 << channel
         result = c.blob(s['oam'] + pos, length), c.read(s['oam_lsb'], 1)
         expected = bytes(sample(source + (i ^ 1 if pos + i < 512 else i)) for i in range(length))
@@ -112,7 +117,7 @@ def test(elf):
     assert c.reads == list(range(0x200, 0x420)) + [0x7e1000, 0x7e1001, 0x7e1002]
     assert c.blob(s['oam'], 4) == bytes(map(sample, (0x7e1001, 0x7e1000, 0x203, 0x202)))
     assert c.read(s['oam_lsb'], 1) == sample(0x7e1002) and c.read(s['oam_addr'], 2) == 3
-    assert c.regs[5] == 0x81 and c.regs[21] & 0xffffffff == (0x800 - 547 * 8) & 0xffffffff
+    assert c.regs[5] == 0x81 and c.regs[21] & 0xffffffff == (0x800 - 547 * 8 - fixed_time(s, 2)) & 0xffffffff
     assert c.read(s['io_disable'], 1) == 0
 
     for kw in [dict(port=5), dict(pos=544), dict(pos=1, length=2), dict(pos=3, length=4),

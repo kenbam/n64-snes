@@ -7,6 +7,11 @@ from linked_cpu_regression import CPU, load_elf
 SEM = 0x0404001c
 
 
+def fixed_time(symbols, channels):
+    # Master clocks of a DMA besides its bytes, 0 in a build with the old timing
+    return 16 + 8 * channels if "cpu_abx8" in symbols and "dma_time_done" in symbols else 0
+
+
 class Bus(CPU):
     def read(self, address, size=4):
         addr = address & 0x1fffffff
@@ -66,7 +71,7 @@ def test(elf):
         assert c.reads == list(range(source, source + length))
         assert c.polls == busy + (1 if mode != 5 else length) and not c.held
         assert c.pairs == (0 if mode == 5 else length // 2)
-        assert c.regs[21] & 0xffffffff == (0x3000 - 8 * length) & 0xffffffff
+        assert c.regs[21] & 0xffffffff == (0x3000 - 8 * length - fixed_time(s, 1)) & 0xffffffff
         assert c.read(s['vmadd'], 2) == (pos + length // 2) & 0x7fff
         final_source = (source & ~65535) | ((source + length) & 65535)
         assert c.read(s['a1tbx'] + 4 * channel) == final_source
@@ -109,7 +114,7 @@ def test(elf):
     assert c.pairs == 16 and c.polls == 3 + 1 + 8
     assert c.reads == list(range(0x7e1ff0, 0x7e2010)) + list(range(0x7f00a0, 0x7f00a8))
     assert c.read(s['vmadd'], 2) == 12 and c.read(s['io_disable'], 1) == 0
-    assert c.regs[5] == 0x81 and c.regs[21] == 0x3000 - 40 * 8
+    assert c.regs[5] == 0x81 and c.regs[21] == 0x3000 - 40 * 8 - fixed_time(s, 2)
 
     for kw in [dict(port=0x19), dict(source=0x7fffff), dict(source=0x7ffff0),
                dict(source=0x7d0000), dict(source=0x800000), dict(source=0x7e0011),

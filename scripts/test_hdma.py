@@ -11,6 +11,11 @@ OFFSETS = ((0,), (0, 1), (0, 0), (0, 0, 1, 1), (0, 1, 2, 3),
            (0, 1, 0, 1), (0, 0), (0, 0, 1, 1))
 
 
+def fixed_time(symbols, channels):
+    # Master clocks of a DMA besides its bytes, 0 in a build with the old timing
+    return 16 + 8 * channels if "cpu_abx8" in symbols and "dma_time_done" in symbols else 0
+
+
 class ChannelBus(CPU):
     def write(self, address, value, size=4):
         if 0x7E0000 <= address <= 0x800010:
@@ -98,9 +103,12 @@ def check(elf):
                     mpy = signed(matrix[0], 16) * signed(matrix[1] >> 8, 8) & 0xFFFFFFFF
 
         cpu.memory_writes.clear()
+        cpu.write(s['hdmaen'], bit, 1)
         cpu.execute(s['trigger_hdma'], max_steps=480)
         assert cpu.reads == list(cpu.source)
-        assert cpu.regs[21] == 200 - 8 * len(cpu.reads)
+        # The read of a new line counter is part of the fixed time
+        fixed = fixed_time(s, 1)
+        assert cpu.regs[21] == 200 - 8 * (len(cpu.reads) - (first and fixed > 0)) - fixed
         assert cpu.read(s['io_disable'], 1) == 0
         assert cpu.read(s['hdma_mask'], 1) == (bit if enabled else 0)
         assert cpu.read(s['end_mask'], 1) == (0 if enabled else bit)
@@ -128,6 +136,7 @@ def check(elf):
             cpu.reads, cpu.writes = [], []
             cpu.source = {0x7E0020: 0x81, 0x7E0021: 0x7F}
             cpu.write(s['hdma_mask'], 0x81, 1)
+            cpu.write(s['hdmaen'], 0x81, 1)
             cpu.write(s['mpy'], 0xFAC3, 4)
             cpu.write(s['m7a'], 0x8000, 2)
             cpu.write(s['m7b'], 0xFF20, 2)
@@ -140,7 +149,7 @@ def check(elf):
             byte = {0x1B: 0x7F, 0x1C: 0}.get(port, 0xC3)
             assert cpu.reads == [0x7E0020, 0x7E0021]
             assert cpu.writes == [(0x7E0090, byte), (0x7E0091, byte)]
-            assert cpu.regs[21] == 96 and cpu.read(s['io_disable'], 1) == 0
+            assert cpu.regs[21] == 96 - fixed_time(s, 2) and cpu.read(s['io_disable'], 1) == 0
             total += 1
     print(f"HDMA PASS, {total} channel cases")
 

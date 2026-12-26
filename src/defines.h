@@ -27,12 +27,16 @@
 #ifdef OLD_CPU_TIME
 #define INTERNAL_CYCLE 0
 #define REFRESH_CYCLES 0
+#define DMA_START 0
+#define DMA_CHANNEL 0
 #define cpu_abx8 cpu_abx
 #define cpu_aby8 cpu_aby
 #define cpu_idy8 cpu_idy
 #else
 #define INTERNAL_CYCLE 6
 #define REFRESH_CYCLES 40 // The CPU stands still for this long in every line
+#define DMA_START 16 // One cycle of 8 and two waits for the clock, about 4 each on average
+#define DMA_CHANNEL 8
 #endif
 
 // Approximate master cycle counts for APU components
