@@ -314,7 +314,7 @@ adc16_end:
     sgt t1, a0, 0xFFFF // C
     or s4, s4, t1
     slti t0, a1, -0x8000
-    sgt t1, a1, 0x7F00
+    sgt t1, a1, 0x7FFF
     or t1, t1, t0
     sll t1, t1, 6 // V
     or s4, s4, t1
