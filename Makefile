@@ -25,7 +25,9 @@ ifeq ($(HW_PROFILE),1)
 PROFILE := 1
 endif
 
-SFILES := $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.S))
+# Sort by byte value. The order of plain wildcard depends on the locale of the
+# machine, and the link order decides where the code lands in the cache.
+SFILES := $(sort $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.S)))
 HFILES := $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.h))
 OFILES := $(patsubst %.S,$(BUILD_DIR)/%.o,$(SFILES))
 # Link the 8-byte-aligned overlay into padding before page-aligned SRAM.
