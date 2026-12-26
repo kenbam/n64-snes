@@ -123,10 +123,11 @@ cpu_jmpi: // JMP (nnnn)
 
 .align 5
 cpu_jmpx: // JMP (nnnn,X)
-    // Get the 16-bit immediate value plus register X added to the program bank as an address
+    // Get the 16-bit immediate value plus register X, wrapped, in the program bank as an address
     MEM_READ16 1(s7)
     lhu t0, register_x
     add t0, t0, v0
+    andi t0, t0, 0xFFFF
     lui s1, 0xFFFF
     and t1, s7, s1
     add s0, t0, t1
@@ -218,10 +219,11 @@ cpu_jsrx: // JSR (nnnn,X)
     addi a1, s7, 2
     MEM_WRITE16 1(s0)
 
-    // Get the 16-bit immediate value plus register X added to the program bank as an address
+    // Get the 16-bit immediate value plus register X, wrapped, in the program bank as an address
     MEM_READ16 1(s7)
     lhu t0, register_x
     add t0, t0, v0
+    andi t0, t0, 0xFFFF
     lui s1, 0xFFFF
     and t1, s7, s1
     add s0, t0, t1
@@ -238,13 +240,15 @@ cpu_rtie: // RTI (emulation mode)
     la s1, stack_ptr
     lhu s0, (s1)
     MEM_READ8 1(s0)
-    andi t0, v0, 0xFFEF // Clear B
+    ori t0, v0, 0x30 // Always set in emulation mode
     andi s4, s4, 0xFF00
     or s4, s4, t0
 
-    // Pop the PC from the stack
+    // Pop the PC from the stack. The bank stays.
     MEM_READ16 2(s0)
-    move s7, v0
+    srl s7, s7, 16
+    sll s7, s7, 16
+    or s7, s7, v0
 
     // Update the stack pointer
     addi t0, s0, 3

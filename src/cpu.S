@@ -50,7 +50,7 @@ stack_ptr: .hword 0x1FF
     .word cpu_dir, cpu_trb8,  cpu_drx, cpu_ora8,  cpu_drx, cpu_asl8m,  cpu_ily, cpu_ora8 // 0x14-0x17
     .word cpu_clc, 0,  cpu_aby, cpu_ora8,  cpu_ina8, 0,  cpu_tcse, 0 // 0x18-0x1B
     .word cpu_abs, cpu_trb8,  cpu_abx, cpu_ora8,  cpu_abx, cpu_asl8m,  cpu_lnx, cpu_ora8 // 0x1C-0x1F
-    .word cpu_jsr, 0,  cpu_idx, cpu_and8,  cpu_jsle, 0,  cpu_drs, cpu_and8 // 0x20-0x23
+    .word cpu_jsr, 0,  cpu_idx, cpu_and8,  cpu_jsl, 0,  cpu_drs, cpu_and8 // 0x20-0x23
     .word cpu_dir, cpu_bit8m,  cpu_dir, cpu_and8,  cpu_dir, cpu_rol8m,  cpu_idl, cpu_and8 // 0x24-0x27
     .word cpu_plp, 0,  cpu_im8, cpu_and8,  cpu_rol8, 0,  cpu_pld, 0 // 0x28-0x2B
     .word cpu_abs, cpu_bit8m,  cpu_abs, cpu_and8,  cpu_abs, cpu_rol8m,  cpu_lng, cpu_and8 // 0x2C-0x2F
@@ -68,7 +68,7 @@ stack_ptr: .hword 0x1FF
     .word cpu_jml, 0,  cpu_abx, cpu_eor8,  cpu_abx, cpu_lsr8m,  cpu_lnx, cpu_eor8 // 0x5C-0x5F
     .word cpu_rts, 0,  cpu_idx, cpu_adc8\d,  cpu_per, 0,  cpu_drs, cpu_adc8\d // 0x60-0x63
     .word cpu_dir, cpu_stz8,  cpu_dir, cpu_adc8\d,  cpu_dir, cpu_ror8m,  cpu_idl, cpu_adc8\d // 0x64-0x67
-    .word cpu_pla8, 0,  cpu_im8, cpu_adc8\d,  cpu_ror8, 0,  cpu_rtle, 0 // 0x68-0x6B
+    .word cpu_pla8, 0,  cpu_im8, cpu_adc8\d,  cpu_ror8, 0,  cpu_rtl, 0 // 0x68-0x6B
     .word cpu_jmpi, 0,  cpu_abs, cpu_adc8\d,  cpu_abs, cpu_ror8m,  cpu_lng, cpu_adc8\d // 0x6C-0x6F
     .word cpu_bvs, 0,  cpu_idy, cpu_adc8\d,  cpu_ind, cpu_adc8\d,  cpu_isy, cpu_adc8\d // 0x70-0x73
     .word cpu_drx, cpu_stz8,  cpu_drx, cpu_adc8\d,  cpu_drx, cpu_ror8m,  cpu_ily, cpu_adc8\d // 0x74-0x77
@@ -499,13 +499,14 @@ update_mode:
     // Switch to emulation mode
     li t0, 0x1
     la s6, opcodes_e
-    andi s7, s7, 0xFFFF // Clear PC bank
+    ori s4, s4, 0x30 // Both 8-bit flags are always set
     sb t0, stack_ptr // Reset SP bank
     sb zero, register_x // Clear high byte
     sb zero, register_y // Clear high byte
-    sb zero, data_bank + 1
     b check_bcd
-    move s8, zero // Clear direct offset
+    nop
+    // Keep the following routines at their existing cache-line addresses.
+    .space 8
 
 not_emu:
     // Check if both 8-bit flags are set
