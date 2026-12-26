@@ -391,7 +391,7 @@ map_lonone:
     add t0, t0, t2
     ble t0, t1, build_lomap
     nop
-    jr ra
+    j rom_memory
     nop
 
 .align 5
@@ -519,7 +519,7 @@ map_hinone:
     add t0, t0, t2
     ble t0, t1, build_himap
     nop
-    jr ra
+    j rom_memory
     nop
 
 .align 5

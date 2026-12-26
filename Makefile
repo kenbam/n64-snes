@@ -41,8 +41,8 @@ OFILES := $(subst $(MEM_OBJ),$(CLIP_OBJ) $(MEM_OBJ),$(filter-out $(CLIP_OBJ),$(O
 ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
-# The lab code comes last, so that the core keeps its addresses.
-OFILES := $(filter-out $(BUILD_DIR)/src/lab.o,$(OFILES))
+# New code comes last, so that the core keeps its addresses.
+OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rom_memory.o,$(OFILES)) $(BUILD_DIR)/src/rom_memory.o
 ifneq ($(LAB),0)
 OFILES += $(BUILD_DIR)/src/lab.o
 $(PROJ_NAME).z64: $(BUILD_DIR)/lab.dfs

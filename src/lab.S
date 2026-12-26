@@ -169,6 +169,8 @@ lab_init: // In place of section_init. t8: address of the game in the cartridge
     lw t4, 0x7FD8(t2) // Save size
     lui t5, 0x1020
     beq t0, t5, 1f
+    li t5, ((ROM_BUFFER & 0x1FFFFFFF) >> 6) | 0x1B
+    beq t0, t5, 1f // The same page in memory
     nop
     lui t2, 0xB021
     lw t3, 0xFFD4 - 0x10000(t2)
