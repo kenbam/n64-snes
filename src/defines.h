@@ -26,11 +26,13 @@
 // Master cycles for a CPU cycle without a memory access. The old timing left them out.
 #ifdef OLD_CPU_TIME
 #define INTERNAL_CYCLE 0
+#define REFRESH_CYCLES 0
 #define cpu_abx8 cpu_abx
 #define cpu_aby8 cpu_aby
 #define cpu_idy8 cpu_idy
 #else
 #define INTERNAL_CYCLE 6
+#define REFRESH_CYCLES 40 // The CPU stands still for this long in every line
 #endif
 
 // Approximate master cycle counts for APU components

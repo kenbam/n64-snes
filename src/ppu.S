@@ -288,7 +288,7 @@ skip_section:
 next_line:
     // Offset all cycle counts for the next event
     li a0, 341 * 4
-    add s5, s5, a0 // CPU
+    addi s5, s5, 341 * 4 - REFRESH_CYCLES // CPU
     add s3, s3, a0 // APU
     jal offset_timers
     add a3, a3, a0 // DSP
