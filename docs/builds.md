@@ -1,0 +1,32 @@
+# Repeatable builds
+
+## The link order decides the speed
+
+Two people building the same commit can get different programs. `make` lists the source files in the order of the machine's locale. With `LANG=C`, `apu.S` is linked before `apu_alu.S`; with `LANG=en_US.UTF-8` it comes after it. The same happens to other files with an underscore. The functions between them move to other addresses and share the instruction cache with other functions.
+
+One of the author's own tests fails for this reason on a build made with `en_US.UTF-8`: `test_apu_lookup_reset` expects the order of the C locale.
+
+The Makefile now sorts by byte value, which gives the C order everywhere. The original has the same problem and is a likely cause of its [issue 37](https://github.com/Hydr8gon/sodium64/issues/37), where the speed changed between builds. That part is inferred from the addresses. The speed of the two orders has not been measured yet.
+
+The libdragon version, which the issue suspects, does not change the program. The original gives the same ELF with five libdragon commits from October 2024 to September 2026. Only the boot code and the container of the ROM differ.
+
+## Tools
+
+GCC 14.2.0 and binutils 2.44, both built from source for `mips64-elf`. libdragon at `39d0d6096130836a65710da6730290701d060272`.
+
+    tools/repro/sdk.sh LIBDRAGON_REPO COMMIT TOOLCHAIN OUT
+    tools/repro/build.sh SOURCE SDK OUT
+    tools/repro/check.sh SOURCE BUILD
+
+`build.sh` builds twice in folders with different names and fails if one byte differs. Run it without network and without access to your home folder.
+
+## Results
+
+SHA-256, C locale. Each was built twice with identical results.
+
+| Version | ELF | ROM |
+|---|---|---|
+| Hydr8gon `a4c75d38` | `41e0325aa5fa0ed2694b1ccf6faafbdb5e18e53db57e4b955a57e63d7738f6e4` | `3b0fba66f10174a98b2e942dd23dcae48fe68ae92e4d5800999ebbd363a0300f` |
+| Iron Angelo `1c52fc08` | `5dd64afa4bf555aa37dd493e15e5e16e1f9d0e254cd0c8badcd3091d4386663e` | `79295f5171aec7b32defa486c2e31ae631206a18be975c856b2624cc924890b4` |
+| Iron Angelo `ed21d60a`, and this repository before its first change to the core | `a96a61b5270c3b8c59181b87443023d7f46f7c993712edd5b796a9dedc2e49a1` | `5e383950345675e76e2402b95d98b92f6228f33eb6a0ea53785927f84290508f` |
+| lithium64 `d7c1bfdb` | `8a3afb8cc63ca13ba37839276e7ac9c0cf9aac5c1ee4c176b7a530303ae2d818` | `32b54a42f1a2774557222dd1a511253526502fbf328d506e121300d6e14aa658` |
