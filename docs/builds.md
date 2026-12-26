@@ -6,7 +6,7 @@ Two people building the same commit can get different programs. `make` lists the
 
 One of the author's own tests fails for this reason on a build made with `en_US.UTF-8`: `test_apu_lookup_reset` expects the order of the C locale.
 
-The Makefile now sorts by byte value, which gives the C order everywhere. The original has the same problem. Whether it explains the changed speed in its [issue 37](https://github.com/Hydr8gon/sodium64/issues/37) is a guess: the speed of the two orders has not been measured yet.
+The Makefile now sorts by byte value, which gives the C order everywhere. The original has the same problem. Whether it explains the changed speed in its [issue 37](https://github.com/Hydr8gon/sodium64/issues/37) is a guess. In an emulator with a model of the caches (gopher64), the order of the `en_US.UTF-8` locale takes 1.0 % more time per frame in F-Zero's demo race (`ed21d60a`, frames 1500 to 2990). Nothing has been measured on a console.
 
 The libdragon version, which the issue suspects, does not change the program. The original gives the same ELF with five libdragon commits from October 2024 to September 2026. Only the boot code and the container of the ROM differ.
 
