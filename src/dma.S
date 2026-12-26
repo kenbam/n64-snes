@@ -516,17 +516,15 @@ dma_block_done:
 .popsection
 
 write_hdmaen: // a1: value
-    // Write to the HDMAEN register and update the HDMA mask
+    // Write to the HDMAEN register. A cleared bit stops its channel at once.
     // The three bytes share a single aligned 16-byte header.
 .set push
 .set noat
     lui $1, %hi(hdmaen)
     sb a1, %lo(hdmaen)($1)
-    lbu t0, %lo(hdma_mask)($1)
     lbu t1, %lo(end_mask)($1)
-    or t0, t0, a1
     xori t1, t1, 0xFF
-    and t0, t0, t1
+    and t0, a1, t1
     jr ra
     sb t0, %lo(hdma_mask)($1)
 .set pop

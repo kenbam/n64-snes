@@ -53,7 +53,7 @@ def test(elf):
             c.write(s['end_mask'], end, 1)
             c.execute(s['write_hdmaen'])
             assert c.read(s['hdmaen'], 1) == value
-            assert c.read(s['hdma_mask'], 1) == (mask | value) & ~end
+            assert c.read(s['hdma_mask'], 1) == value & ~end
             assert c.read(s['end_mask'], 1) == end
 
     def setup(mode=0, channel=0, pos=0, source=0x200, length=544, port=4):

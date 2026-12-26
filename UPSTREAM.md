@@ -31,6 +31,7 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/cpu_alu.S` | Overflow flag of 16-bit decimal ADC. |
 | `src/cpu*.S`, `dma.S`, `macros.h`, `defines.h`, `ppu.S`, `memory.S` | The CPU takes the time that it takes on a SNES: internal cycles, memory refresh, fast ROM, the fixed part of DMA and HDMA (`code_speed.S`, new file). `OLD_CPU_TIME=1` builds the old timing. |
 | `src/apu_emitter.S` | An audio CPU store to a port starts a new block. `OLD_APU_PORTS=1` builds the old way. |
+| `src/dma.S` | Clearing a bit of `$420C` in the middle of a picture stops the channel. `scripts/test_oam_dma.py` expects that. |
 | `src/rsp_main.S` | Tile data of backgrounds wraps at the end of video memory. |
 | `scripts/test_cpu_relative_branches.py`, `test_hdma.py`, `test_oam_dma.py`, `test_vram_dma.py` | Accept both CPU timings. |
 
