@@ -638,6 +638,7 @@ draw_row:
 
     // Apply the vertical base offset if past the bounds of the first screen
     add t1, s5, s1
+    srl t1, t1, t5 // A screen of 16x16 tiles is 512 pixels high
     andi t0, t1, 0x100
     beqz t0, load_screen
     andi t0, t2, 0x3
@@ -647,7 +648,6 @@ draw_row:
 
 load_screen:
     // Load a row of BG entries from the first horizontal screen
-    srl t1, t1, t5
     andi t0, t1, 0xF8
     sll t0, t0, 3
     add a1, a1, t0
@@ -754,10 +754,10 @@ next_tile:
     beqz t5, not_large
     andi t6, t4, 0x1FF
 
-    // Get the BG entry for the current 16x16 tile
-    srl t6, t6, 3
+    // Get the BG entry for the current 16x16 tile. A screen is 512 pixels wide
+    srl t6, t4, 3
     andi t4, t6, 0x1
-    sub t6, t6, t4
+    andi t6, t6, 0x7E
     lhu t6, SCRN_DATA(t6)
 
     // Adjust the tile number based on X-coordinate within the tile
