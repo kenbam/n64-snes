@@ -48,7 +48,7 @@ rdp_frame:
     // RDP commands that run at the start of a frame
     .dword 0x3F10011700000000 // Set Color Image
     .dword 0x3D10000000000000 // Set Texture Image (palette)
-    .dword 0x3300000000400000 // Load Block (palette)
+    .dword 0x33000000003FF000 // Load Block (palette)
 
 rdp_fill:
     // RDP commands that run when filling the backdrop
