@@ -139,7 +139,7 @@ def main():
                 assert accesses(cpu) == {
                     ((symbols['jit_tags']+12)&0x1fffffff,4), ((symbols['apu_ram']+0xf3)&0x1fffffff,1),
                     ((regs+register)&0x1fffffff,1), ((cache+offset+(1-byte))&0x1fffffff,1)}
-        for register in (offset+4,offset+6,offset+7,offset+8):
+        for register in (offset+4,offset+6,offset+8):
             cpu.write(addr,register,1)
             cpu.pattern()
             cpu.regs[5] = 0xa5
@@ -148,6 +148,23 @@ def main():
             cpu.execute(symbols['write_dspdata'])
             assert accesses(cpu) == {((regs+register)&0x1fffffff,1)}
             assert all(cpu.regs[i] == before[i] for i in range(32) if i not in (1,8,9)), 'ordinary write GPRs'
+        # GAIN changes the state of a voice only if it plays without ADSR.
+        mode, step = symbols['mode_funcs']+offset, symbols['next_steps']+offset
+        volumes = symbols['cached_vols']+offset
+        for adsr, state in ((0x80,'attack_mode'), (0,'release_mode'), (0,'gain_mode'), (0,'attack_mode')):
+            cpu.write(regs+offset+5,adsr,1)
+            cpu.write(mode,symbols[state])
+            cpu.write(addr,offset+7,1)
+            cpu.pattern()
+            cpu.regs[5] = 0xa5
+            before = cpu.regs.copy()
+            cpu.memory_writes.clear()
+            cpu.execute(symbols['write_dspdata'])
+            taken = not adsr and state != 'release_mode'
+            assert accesses(cpu) == {((regs+offset+7)&0x1fffffff,1)} | (
+                {(mode&0x1fffffff,4), (step&0x1fffffff,2), (volumes&0x1fffffff,2), ((volumes+2)&0x1fffffff,2)} if taken else set()), state
+            assert cpu.read(mode) == symbols['gain_mode' if taken else state]
+            assert all(cpu.regs[i] == before[i] for i in range(32) if i not in (1,4,8,9,10,11,12,14)), 'GAIN write GPRs'
         write(voice,0,0xfe,0,0x8f,0x8ffe)
         write(voice,1,0xff,0xfe,0x8f,0xfffe)
         cpu.write(addr,offset+3|0x80,1)
@@ -215,7 +232,7 @@ def main():
 
     report={'passed':True,'compiled_write_cases':131072,'compiled_load_cases':524288,
             'reference_cases':reference_cases,'apu_port_cases':32,'invalid_write_cases':128,
-            'ordinary_write_cases':32,'mixed_cold_writes':128,'cold_load_cases':8,'mirrored_read_cases':8,'emitted_faults_rejected':4,
+            'ordinary_write_cases': 24, 'gain_write_cases': 32,'mixed_cold_writes':128,'cold_load_cases':8,'mirrored_read_cases':8,'emitted_faults_rejected':4,
             'pitch_load_instructions':load_instructions,'maximum_pitch_write_instructions':maximum}
     if args.json_output:
         args.json_output.write_text(json.dumps(report,indent=2)+'\n')

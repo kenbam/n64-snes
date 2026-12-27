@@ -26,7 +26,7 @@
 #endif
 
 .globl dsp_regs, enabled, envelopes, counters, cur_samples, noise_sample // For voice_state.S
-.globl voice_loops, end_voice, write_kon, attack_added
+.globl voice_loops, end_voice, write_kon, attack_added, mode_funcs, release_mode, use_gain
 .globl dsp_sample
 .globl read_dspaddr
 .globl read_dspdata
@@ -70,31 +70,31 @@ gain_jumps: .word linear_dec, expon_dec, linear_inc, bent_inc
 .align 4
 write_iomap:
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x00-0x03
-    .word write_reg, write_adsr, write_reg, write_reg // 0x04-0x07
+    .word write_reg, write_adsr, write_reg, write_gain // 0x04-0x07
     .word write_reg:(0x0F - 0x07) // 0x08-0x0F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x10-0x13
-    .word write_reg, write_adsr, write_reg, write_reg // 0x14-0x17
+    .word write_reg, write_adsr, write_reg, write_gain // 0x14-0x17
     .word write_reg:(0x1F - 0x17) // 0x18-0x1F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x20-0x23
-    .word write_reg, write_adsr, write_reg, write_reg // 0x24-0x27
+    .word write_reg, write_adsr, write_reg, write_gain // 0x24-0x27
     .word write_reg:(0x2F - 0x27) // 0x28-0x2F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x30-0x33
-    .word write_reg, write_adsr, write_reg, write_reg // 0x34-0x37
+    .word write_reg, write_adsr, write_reg, write_gain // 0x34-0x37
     .word write_reg:(0x3F - 0x37) // 0x38-0x3F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x40-0x43
-    .word write_reg, write_adsr, write_reg, write_reg // 0x44-0x47
+    .word write_reg, write_adsr, write_reg, write_gain // 0x44-0x47
     .word write_reg:(0x4B - 0x47) // 0x48-0x4B
     .word start_voices, write_reg, write_reg, write_reg // 0x4C-0x4F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x50-0x53
-    .word write_reg, write_adsr, write_reg, write_reg // 0x54-0x57
+    .word write_reg, write_adsr, write_reg, write_gain // 0x54-0x57
     .word write_reg:(0x5B - 0x57) // 0x58-0x5B
     .word write_koff, write_reg, write_reg, write_reg // 0x5C-0x5F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x60-0x63
-    .word write_reg, write_adsr, write_reg, write_reg // 0x64-0x67
+    .word write_reg, write_adsr, write_reg, write_gain // 0x64-0x67
     .word write_reg:(0x6B - 0x67) // 0x68-0x6B
     .word time_noise, write_reg, write_reg, write_reg // 0x6C-0x6F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x70-0x73
-    .word write_reg, write_adsr, write_reg, write_reg // 0x74-0x77
+    .word write_reg, write_adsr, write_reg, write_gain // 0x74-0x77
     .word write_reg:4, clear_endx, write_reg:3 // 0x78-0x7F
 
 .align 4

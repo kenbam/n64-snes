@@ -14,6 +14,7 @@
 .globl start_voices
 .globl clear_endx
 .globl attack_step
+.globl write_gain
 
 .equ NON, 0x3D
 .equ ENDX, 0x7C
@@ -123,4 +124,20 @@ attack_step: // t8: offset - t0: envelope. From attack_mode
     addu t0, t0, t2
     sh t0, envelopes(t8)
     j attack_added
+    nop
+
+.align 5
+write_gain: // t0: address. A voice that plays with GAIN takes the new value at once
+    lbu t1, dsp_regs - 2(t0) // VxADSR1
+    andi t1, t1, 0x80
+    bnez t1, 1f
+    andi t4, t0, 0xF0
+    lw t1, mode_funcs(t4)
+    la t2, release_mode
+    beq t1, t2, 1f
+    srl t6, t0, 4
+    j use_gain
+    nop
+1:
+    jr ra
     nop
