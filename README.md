@@ -11,7 +11,22 @@ What differs from Iron Angelo's version, and how new work is taken over, is in [
 
 ## Speed
 
-No game has been timed on a console yet, so there is no promise of full speed. What was measured where is in [docs/drawing-time.md](docs/drawing-time.md).
+Measured on a console with 8 MB (commit `b9739f64`, first 50 seconds of each game without input):
+
+| Game | Speed | CPU time per picture, median | 95 % of the pictures take at most |
+|---|---|---|---|
+| Super Mario World | 99.9 % | 13.0 ms | 16.0 ms |
+| Zelda: A Link to the Past | 99.8 % | 9.6 ms | 14.1 ms |
+| Super Metroid | 99.6 % | 13.4 ms | 16.8 ms |
+| Donkey Kong Country | 94.5 % | 9.8 ms | 29.0 ms |
+| F-Zero | 89.7 % | 18.9 ms | 21.1 ms |
+
+A picture has 16.6 ms. Newer commits are faster in an emulator, but haven't been timed on a console yet. How long the RSP takes to draw is in [docs/drawing-time.md](docs/drawing-time.md).
+
+## Tested on
+
+- An original N64 with 8 MB and a SummerCart64: the games above.
+- An Analogue 3D: four homebrew programs, played by a person who watched the frame counter. A platform game never showed less than 59, a Mode 7 racing demo stayed at 60, a Mode 7 perspective demo showed 37 once and 60 otherwise. Saving and loading works.
 
 ## Build
 
