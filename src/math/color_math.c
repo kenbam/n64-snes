@@ -159,8 +159,18 @@ static uint32_t operation(const struct section *s, int in) {
 }
 
 static void fill(struct record *r, const struct section *s) {
-    // The operation can only change where a window begins or behind its end
     r->parts = r->screen = 0;
+    r->color = s->fixed >> 1;
+    r->n64_color = s->fixed | 1;
+    if (!(s->obj_windows & 0xA0)) {         // No window is on, so the whole line has one operation
+        const uint32_t o = operation(s, 0);
+        if (o == KEEP) return;
+        r->part[0] = (struct part){0, 255, o, 0};
+        r->parts = 1;
+        r->screen = o >= WITH_SCREEN;
+        return;
+    }
+    // The operation can only change where a window begins or behind its end
     for (uint32_t x = 0; x < 256;) {
         uint32_t next = 256;
         for (int i = 0; i < 4; i++) {
@@ -175,8 +185,6 @@ static void fill(struct record *r, const struct section *s) {
         else p->first = x, p->last = next - 1, p->operation = o, p->zero = 0, r->parts++;
         x = next;
     }
-    r->color = s->fixed >> 1;
-    r->n64_color = s->fixed | 1;
 }
 
 static int same(const struct record *a, const struct record *b) {
@@ -198,37 +206,39 @@ static int equal(const struct section *a, const struct section *b) {
 #define LINES 0x1F
 
 // A list of sections for the renderer. Lines that only had different math become one section
-struct list { uint32_t to; struct section last; int kept; uint32_t drawn; };
+struct list { struct section *to, *last; uint32_t drawn; };
 
-static void add(struct list *l, struct section s) {
-    if (!(s.status & LINES)) l->drawn = 0;
-    else if (s.fixed && l->kept && l->last.status & DEFERRED) {
-        l->last.status &= 0xFF ^ DEFERRED;
-        *(volatile uint8_t *)UNCACHED(l->to - 2) = l->last.status;
-        l->drawn = s.status & LINES;
+// The list is written into the data cache, see write_back. Changes s
+static void add(struct list *l, struct section *s) {
+    struct section *last = l->last;
+    if (!(s->status & LINES)) l->drawn = 0;
+    else if (s->fixed && last && last->status & DEFERRED) {
+        last->status &= 0xFF ^ DEFERRED;
+        l->drawn = s->status & LINES;
     }
-    s.status -= l->drawn;
-    const uint32_t mode = s.mode & 0xF, end = s.end;
-    if (l->kept && !s.fixed && s.status == (l->last.status & (0xFF ^ NEW_SPRITES)) && !(s.status & 0x3F) && mode != 2 && mode != 4) {
-        s.status = l->last.status;
-        s.end = l->last.end;
-        s.fixed = l->last.fixed;
-        if (equal(&s, &l->last)) {
-            l->last.end = end;
-            *(volatile uint8_t *)UNCACHED(l->to - 1) = end;
+    s->status -= l->drawn;
+    const uint32_t mode = s->mode & 0xF, end = s->end;
+    if (last && !s->fixed && s->status == (last->status & (0xFF ^ NEW_SPRITES)) && !(s->status & 0x3F) && mode != 2 && mode != 4) {
+        s->status = last->status;
+        s->end = last->end;
+        s->fixed = last->fixed;
+        if (equal(s, last)) {
+            last->end = end;
             return;
         }
-        s.status &= 0xFF ^ NEW_SPRITES;
-        s.fixed = 0;
-        s.end = end;
+        s->status &= 0xFF ^ NEW_SPRITES;
+        s->fixed = 0;
+        s->end = end;
     }
-    l->last = s;
-    l->kept = 1;
-    volatile two_words *p = (volatile two_words *)UNCACHED(l->to);
-    const two_words *from = (const two_words *)&s;
-    for (int i = 0; i < 8; i++) p[i] = from[i];
-    l->to += sizeof s;
+    l->last = l->to++;
+    *l->last = *s;
 }
+
+static void write_back(uint32_t from, uint32_t to) {
+    for (; from < to; from += 16) __asm__ volatile("cache 0x15, 0(%0)" :: "r"(from));
+}
+
+static void no_window(struct section *s) { s->window[0] = s->window[1] = s->window[2] = s->window[3] = 0; }
 
 static uint32_t shade(uint32_t c) { // As the core does it for the palette
     const uint32_t b = brightness;
@@ -327,9 +337,11 @@ void math_prepare(uint32_t queue) {
     const uint32_t picture = PHYSICAL(DMEM(FRAMEBUFFER + queue)) + (DMEM(FB_OFFSET + queue) - 8) * SCREEN_WIDTH * 2 + 24;
     struct list first, second;
     struct record *r = math_list;
-    first.to = address;
-    second.to = SCREEN_SECTIONS;
-    first.kept = second.kept = 0;
+    const uint32_t start = PHYSICAL(address) | 0x80000000u;
+    first.to = (struct section *)start;     // Never in front of the section that is read next
+    second.to = (struct section *)SCREEN_SECTIONS;
+    first.last = second.last = 0;
+    first.drawn = second.drawn = 0;
     start_colors(queue);
     for (int i = 0; i < 240; i++, address += sizeof(struct section)) {
         struct section s = *cached(address);
@@ -347,23 +359,27 @@ void math_prepare(uint32_t queue) {
         line = s.end;
 
         // For the renderer: one screen without color windows, and marks instead of color math
-        struct section t = s;
+        if (math_frame & 2) {
+            struct section t = s;
+            t.backdrop = both ? t.fixed & 0xFFFE : 0;
+            t.math = 0x40 | ALL_LAYERS;         // Marks every layer and all sprites
+            t.main = both ? t.sub : 0;
+            t.main_windows = t.sub_windows;
+            t.select = t.sub = t.sub_windows = 0;
+            t.fixed = block;
+            t.obj_windows &= 0x0F;
+            t.obj_logic &= 0x03;
+            if (!(t.main & t.main_windows)) no_window(&t);
+            add(&second, &t);
+        }
         s.backdrop = (s.backdrop & 0xFFFE) | (math && s.math & 0x20);
         s.math = math ? s.math & ALL_LAYERS : 0;
-        t.backdrop = both ? t.fixed & 0xFFFE : 0;
-        t.math = 0x40 | ALL_LAYERS;             // Marks every layer and all sprites
-        t.main = both ? t.sub : 0;
-        t.main_windows = t.sub_windows;
-        s.select = s.sub = s.sub_windows = t.select = t.sub = t.sub_windows = 0;
-        s.fixed = t.fixed = block;
+        s.select = s.sub = s.sub_windows = 0;
+        s.fixed = block;
         s.obj_windows &= 0x0F;
-        t.obj_windows &= 0x0F;
         s.obj_logic &= 0x03;
-        t.obj_logic &= 0x03;
-        if (!(s.main & s.main_windows)) *(word *)s.window = 0;
-        if (!(t.main & t.main_windows)) *(word *)t.window = 0;
-        add(&first, s);
-        if (math_frame & 2) add(&second, t);
+        if (!(s.main & s.main_windows)) no_window(&s);
+        add(&first, &s);
         if (line == end) break;
     }
     math_records = r - math_list;
@@ -371,6 +387,8 @@ void math_prepare(uint32_t queue) {
         p->next = p + 1 < r ? p[1].line : 0;
         p->next_screen = p[1].screen;
     }
+    write_back(start, (uint32_t)first.to);
+    write_back(SCREEN_SECTIONS, (uint32_t)second.to);
     DMEM(EVENT_CURSOR) = PHYSICAL(BLOCKS);
     math_screen = 0;
     for (uint32_t a = (uint32_t)math_list; a < (uint32_t)r; a += 16) __asm__ volatile("cache 0x19, 0(%0)" :: "r"(a));
