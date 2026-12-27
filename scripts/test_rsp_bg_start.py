@@ -163,7 +163,7 @@ def check_palette_offset(cpu, sym, mode, layer, kind, ordinal, palette):
 
 def check_dirty_address(cpu, sym, mode, layer, kind, base, char, dirty):
     shift, tag = kind+3, kind+3-(mode == 0)
-    physical = base*8192+(char << shift)
+    physical = (base*8192+(char << shift)) & 0xFFFF  # Wraps at the end of video memory
     tagged = physical | tag
     assert tagged&~7 == physical and tagged>>6 == physical>>6
     cpu.regs[18], cpu.regs[20], cpu.regs[30], cpu.regs[7] = (

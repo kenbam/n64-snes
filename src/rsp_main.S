@@ -731,7 +731,6 @@ next_tile:
     andi t0, t6, 0x4000 // X-flip
     srl t0, t0, 14
     xor t4, t4, t0
-    add t6, t6, t4
 
     // Adjust the tile number based on Y-coordinate within the tile
     add t1, s5, s1
@@ -739,8 +738,14 @@ next_tile:
     xor t1, t1, t6 // Y-flip
     srl t1, t1, 11
     andi t1, t1, 0x10
+
+    // Tile numbers wrap at 1024 and leave the palette alone
+    or t1, t1, t4
+    add t0, t6, t1
+    xor t0, t0, t6
+    andi t0, t0, 0x3FF
     b skip_small
-    add t6, t6, t1
+    xor t6, t6, t0
 
 not_large:
     // Get the BG entry for the current 8x8 tile
@@ -869,6 +874,7 @@ draw_tile:
     // Update texture address and run the RDP to draw a tile
     sw a1, RDP_TILE + 4
     li a0, RDP_TILE
+send_tile:
     jal rdp_send
     li a1, RDP_TILE7
 
@@ -905,17 +911,14 @@ finish_row:
     lw a1, CACHE_PTRS + 8
     sll t0, s2, 9
     add a1, a1, t0
-    jal dma_write
+    addiu ra, zero, %lo(next_layer)
+    b dma_write
     li a2, 0x3FF
-    b next_layer
 
 skip_upload:
     // Run the RDP to draw a tile, skipping texture upload
+    b send_tile
     li a0, RDP_TILE + 24
-    jal rdp_send
-    li a1, RDP_TILE7
-    b finish_tile
-    nop
 
 skip_priority:
     // Track that a tile was skipped due to priority
