@@ -370,7 +370,7 @@ def rows(main_path, rsp_path):
     cpu = CPU(memory)
     cpu.allow_rcp_writes = True
     cpu.enforce_hilo_spacing = True
-    assert s['__bss_end'] <= 0x800b5200 and s['m7a'] % 8 == s['m7_saved'] % 8 == 0
+    assert s['__bss_end'] <= 0x800b5300 and s['m7a'] % 8 == s['m7_saved'] % 8 == 0
     imem, r = load_elf(rsp_path)
     rsp = CPU(imem)
     assert rsp.blob(0x4000f58, 8) == bytes.fromhex('2900000000000000')
@@ -431,7 +431,7 @@ def rows(main_path, rsp_path):
         cpu.memory_writes.clear()
         cached = cpu.read(s['m7_cached'])
         cpu.execute(s['m7_latch'], s['m7_latched'], 100)
-        span, record = s['m7_span'] & 0x1fffffff, 0xb5200 + 16 * y
+        span, record = s['m7_span'] & 0x1fffffff, 0xb5300 + 16 * y
         ranges = [(s[k] & 0x1fffffff, 4) for k in ('m7_affine', 'm7_affine_sel', 'm7_flip', 'm7_flip_sel')]
         for addr, size, value in cpu.memory_writes:
             if addr == (s['m7_cached'] & 0x1fffffff):

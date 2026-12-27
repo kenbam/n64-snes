@@ -44,6 +44,9 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/rsp_main.S` | The state of the sprite tiles is loaded and stored only when it is needed. |
 | `src/rsp_main.S`, `rsp_mode7.S`, `ppu.S` | Only the changed blocks of video memory are copied for a picture. |
 | `src/dsp.S` | Reads of `VxENVX`, `VxOUTX` and `ENDX` return the state of the voices (`voice_state.S`, new file). It was what the game last wrote, mostly 0. |
+| `src/dsp.S` | The fastest attack (rate 15) adds 1024 per sample. It added 32. |
+| `src/dsp.S` | A write to `VxGAIN` counts for a voice that already plays. |
+| `src/scale_rows.inc`, `mode7_memory.ld`, `scripts/test_mode7_rows.py` | The Mode 7 row records lie 256 bytes higher, to leave room for more code. |
 | `tools/sound/` | A test program for these registers and its comparison with snes_spc, which is in n64-snes-audio (new files). |
 | `tools/lab/interrupts.py` | Checks in the finished program that interrupts bring every register back with 64 bits (new file). |
 | `tools/draw/` | Simulator for the drawing time (new files). `rsp.cpp` and `rsp.h` come from [n64-snes-audio](https://github.com/kenbam/n64-snes-audio) `2dc576fb7235db25af6bff86a8c384031fe3faa4` with additions. |
