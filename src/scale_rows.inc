@@ -9,6 +9,11 @@
 #if (RUN_RECORDS + 240 * 16 > RUN_PIXELS - 0x20000000) || (RUN_PIXELS - 0x20000000 + RUN_LIMIT * 256 > RUN_TAGS) || (RUN_TAGS + 240 * 16 > HCOMP_CGRAM_BASE_QUEUE1 - 0x20000000)
 #error "Overlapping Mode 7 row data"
 #endif
+// For src/mode7_memory.ld, which checks them in every build
+.globl m7_rows_start, m7_rows_end, m7_rows_limit
+.equ m7_rows_start, RUN_RECORDS
+.equ m7_rows_end, RUN_TAGS + 240 * 16
+.equ m7_rows_limit, HCOMP_CGRAM_BASE_QUEUE1 - 0x20000000
 #define RUN_MAX_PACKET_BYTES (64 * ((RUN_LIMIT + 7) / 8))
 #define M7_COLOR_BYTES 32
 #if RUN_MAX_PACKET_BYTES + M7_COLOR_BYTES > VRAM_TABLE || (RUN_LIST + 64 * RUN_LIMIT) > FRAMEBUFFER1
