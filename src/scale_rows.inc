@@ -22,7 +22,16 @@
 .balign 16
 m7_span: .word 0
 m7_cached: .word 0
+// In the optional USB build, keep the register spill area on the
+// zero-initialized side of the page-aligned guest RAM allocation.
+#ifdef SODIUM64_REMOTE
+.pushsection .bss.m7_saved,"aw",@nobits
+.balign 8
+#endif
 m7_saved: .space 144
+#ifdef SODIUM64_REMOTE
+.popsection
+#endif
 m7_affine: .word 0
 m7_flip: .word 0 // Adjacent so the existing frame reset clears both.
 m7_affine_sel: .word 0
@@ -785,18 +794,19 @@ m7_color:
     xori t0, t0, 16
     bnez t0, m7_uncolored
     nop
-    // Fixed operand, no clipping. One non-inverted full-width window.
+    // Fixed operand and no main clipping. Preserve the ordinary full-width
+    // packet. Short sections may also have one or two visible color spans.
     lw t0, 52(s2)
     lui t1, 0xf000
     ori t1, t1, 255
     and t0, t0, t1
     lui t1, 0x2000
     ori t1, t1, 0x10
-    bne t0, t1, m7_uncolored
-    nop
+    bne t0, t1, m7_window_pair
+    move s8, zero
     lhu t0, 46(s2)
     xori t0, t0, 0xff
-    bnez t0, m7_uncolored
+    bnez t0, m7_window
     subu t0, s1, t4
     // Reserve a worst-case packet per remaining line and retain the
     // maximum section guard on the final line. Never displace a packet.
@@ -806,6 +816,7 @@ m7_color:
     sltu t0, t1, t0
     bnez t0, m7_uncolored
     andi t0, a0, 0xF800
+m7_pack_env:
     sll t0, t0, 16
     andi t1, a0, 0x7C0
     sll t1, t1, 13
@@ -839,41 +850,145 @@ m7_uncolored:
     b m7_packet
     move a0, zero
 m7_restore_texture:
+    jal m7_plain_combiner
+    nop
+    b m7_commit
+    addiu t0, t0, 16
+m7_plain_combiner:
     dli t1, 0x2700000000000000
     sd t1, 0(t6)
     dli t1, 0x3C080E10001C8241
     sd t1, 8(t6)
+    jr ra
     addiu t6, t6, 16
-    b m7_commit
-    addiu t0, t0, 16
+
+// Each partial section fits a single eight-row CI8 load. Keep both
+// windows as [left,right) pairs. Reject unsupported logic, inversions,
+// overlapping or unordered windows and any existing clip.
+m7_window_pair:
+    lui t1, 0xa000
+    ori t1, t1, 0x10
+    bne t0, t1, m7_uncolored
+    lbu t0, 54(s2)
+    andi t0, t0, 0x0c // Color window OR
+    bnez t0, m7_uncolored
+    lbu t0, 48(s2)
+    lbu t1, 49(s2)
+    sltu a1, t1, t0
+    bnez a1, m7_window // Empty second window
+    sll t0, t0, 16
+    addiu t1, t1, 1
+    or s8, t0, t1
+m7_window:
+    bnez v1, m7_uncolored
+    sltiu t0, t7, 9
+    beqz t0, m7_uncolored
+    nop
+    lbu t0, layer_set
+    bnez t0, m7_uncolored
+    lbu t0, 46(s2)
+    lbu t1, 47(s2)
+    sltu a1, t1, t0
+    bnez a1, m7_uncolored
+    sll t0, t0, 16
+    addiu t1, t1, 1
+    or t9, t0, t1
+    beqz s8, m7_window_space
+    srl t0, s8, 16
+    sltu t0, t0, t1
+    bnez t0, m7_uncolored
+    nop
+m7_window_space:
+    // At most 48 B setup + 5 rectangles + 32 B color/restore.
+    // Leave 96 B per remaining row and the existing packet guard.
+    subu t0, s1, t5
+    sll t1, t0, 6
+    sll t0, t0, 5
+    addu t0, t0, t1
+    addiu t0, t0, 160 + RUN_MAX_PACKET_BYTES + M7_COLOR_BYTES
+    subu t1, s6, s3
+    sltu t0, t1, t0
+    bnez t0, m7_uncolored
+    andi t0, a0, 0xF800
+    b m7_pack_env
+    li v1, -1
 
 // A clipped packet retains its full 256-wide CI8 texel ownership. Change
 // only rectangle X and initial S, never texture DMA or packet length.
 m7_clipped_rect:
-    srl t1, v1, 16
+    bltz v1, m7_draw_windows
+    addiu t6, t6, 48
+    jal m7_rect
+    move a3, v1
+    addu t3, t3, t8
+    b m7_packet_next
+    addiu t6, t6, -64
+
+// Draw the colored spans, restore the ordinary combiner, and draw their
+// complement. The rectangles never overlap, including at the endpoints.
+m7_draw_windows:
+    jal m7_rect
+    move a3, t9
+    beqz s8, 1f
+    nop
+    jal m7_rect
+    move a3, s8
+1:
+    jal m7_plain_combiner
+    nop
+    srl a3, t9, 16
+    beqz a3, 2f
+    nop
+    jal m7_rect
+    nop
+2:
+    beqz s8, 3f
+    sll a3, t9, 16
+    srl t0, s8, 16
+    srl t1, a3, 16
+    beq t1, t0, 3f
+    move t9, s8
+    jal m7_rect
+    or a3, a3, t0
+3:
+    andi t0, t9, 0xffff
+    li t1, 256
+    beq t0, t1, 4f
+    sll a3, t0, 16
+    jal m7_rect
+    ori a3, a3, 256
+4:
+    move v1, zero
+    b m7_commit
+    subu t0, t6, s3
+
+// a3 packs the exclusive span. All rectangles use the same texture origin.
+m7_rect:
+    srl t1, a3, 16
     addiu t1, t1, 12
     sll t1, t1, 14
     sll t0, t3, 2
     or a1, t0, t1
     lui t1, 0x0400
     or a1, a1, t1
-    addu t3, t3, t8
-    andi t1, v1, 0xffff
+    addu t0, t3, t8
+    sll t0, t0, 2
+    andi t1, a3, 0xffff
     addiu t1, t1, 12
     sll t1, t1, 14
-    sll t0, t3, 2
     or t0, t0, t1
     lui t1, 0x2400
     or t0, t0, t1
     dsll32 t0, t0, 0
     or t0, t0, a1
-    sd t0, 48(t6)
-    srl t1, v1, 16
+    sd t0, 0(t6)
+    srl t1, a3, 16
     sll t1, t1, 21 // S = left * 32, T = 0.
-    sw t1, 56(t6)
+    sw t1, 8(t6)
     li t0, 0x04000400
-    b m7_packet_next
-    sw t0, 60(t6)
+    sw t0, 12(t6)
+    jr ra
+    addiu t6, t6, 16
 
 // A subtract-white color window makes every selected BG1/backdrop pixel
 // black. It is equivalent to omitting BG1 there ONLY when every other
