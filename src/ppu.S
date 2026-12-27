@@ -117,7 +117,7 @@
 vram: .hword 0:0x8000
 cgram: .hword 0:0x100
 oam: .byte 0:0x220
-vram_table: .byte 0x1F:0x400 // The first frame copies everything
+vram_table: .byte 0:0x400
 
 .align 4
 section_ptr: .word SECTION_QUEUE1

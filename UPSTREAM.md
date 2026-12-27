@@ -39,7 +39,6 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/rsp_main.S` | Tile data of backgrounds wraps at the end of video memory. |
 | `src/rsp_zrows.S` | The loop for the Mode 7 ground has a new order without waits. The results are the same. |
 | `src/rsp_main.S` | The state of the sprite tiles is loaded and stored only when it is needed. |
-| `src/rsp_main.S`, `rsp_mode7.S`, `ppu.S` | Only the changed blocks of video memory are copied for a picture. |
 | `tools/draw/` | Simulator for the drawing time (new files). `rsp.cpp` and `rsp.h` come from [n64-snes-audio](https://github.com/kenbam/n64-snes-audio) `2dc576fb7235db25af6bff86a8c384031fe3faa4` with additions. |
 | `scripts/test_cpu_relative_branches.py`, `test_hdma.py`, `test_oam_dma.py`, `test_vram_dma.py` | Accept both CPU timings. |
 

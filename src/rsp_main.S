@@ -200,20 +200,19 @@ main:
 draw_frame:
     // Set initial values for copying VRAM
     li a0, TILE_TABLE
-    lw t2, DIRTY_PTR(sp)
+    li a2, 0x3FF
     lw t4, VRAM_ADDRS + 4
     lw t3, VRAM_ADDRS
     li t1, 0xFC00
 
 vram_loop:
-    // Load the dirty table's 16 bytes for the next 1 KB of VRAM
-    srl a1, t1, 6
-    add a1, a1, t2
+    // Copy VRAM for the current frame using RSP DMA for speed
     jal dma_read
-    li a2, 0xF
-    b vram_block
-    lqv $v00, 0, 0, a0
-vram_done:
+    add a1, t4, t1
+    jal dma_write
+    add a1, t3, t1
+    bnez t1, vram_loop
+    addi t1, t1, -0x400
     lw t4, AFFINE_COUNT
     bnez t4, draw_bg + 8
     mtc0 zero, COP0_SEMAPHORE
@@ -1700,23 +1699,37 @@ window_selected_done:
     xor t4, t4, t8
 
     // Find the next transition coordinate > current start, using 256 as end.
-    // A left bound counts from its own pixel, a right one (odd address) from the next.
+    lbu t8, WHX + 0
+    sltu t2, t0, t8
+    beqz t2, window_next_w1r
     li t1, 256
-    li t2, WHX
-window_next:
-    lbu t8, 0(t2)
-    andi t3, t2, 0x1
-    add t8, t8, t3
-    sltu t3, t0, t8
-    beqz t3, 1f
-    sltu t3, t8, t1
-    beqz t3, 1f
+    move t1, t8
+window_next_w1r:
+    lbu t8, WHX + 1
+    addi t8, t8, 1
+    sltu t2, t0, t8
+    beqz t2, window_next_w2l
+    sltu t2, t8, t1
+    beqz t2, window_next_w2l
     nop
     move t1, t8
-1:
-    li t3, WHX + 3
-    bne t2, t3, window_next
-    addi t2, t2, 1
+window_next_w2l:
+    lbu t8, WHX + 2
+    sltu t2, t0, t8
+    beqz t2, window_next_w2r
+    sltu t2, t8, t1
+    beqz t2, window_next_w2r
+    nop
+    move t1, t8
+window_next_w2r:
+    lbu t8, WHX + 3
+    addi t8, t8, 1
+    sltu t2, t0, t8
+    beqz t2, window_emit
+    sltu t2, t8, t1
+    beqz t2, window_emit
+    nop
+    move t1, t8
 
 window_emit:
     beqz t4, window_advance
@@ -1746,25 +1759,6 @@ window_advance:
 window_spans_done:
     jr ra
     sb t7, WIN_COUNT
-
-
-vram_block:
-    // Copy the block for this frame if something in it changed
-    vne $v00, $v00, $v31, 0
-    cfc2 t0, COP2_CTRL_VCC
-    beqz t0, 1f
-    li a2, 0x3FF
-    jal dma_read
-    add a1, t4, t1
-    jal dma_write
-    add a1, t3, t1
-1:
-    bnez t1, vram_loop
-    addi t1, t1, -0x400
-    b vram_done
-    nop
-    // Keep the addresses that follow
-    .word 0, 0
 
 
 multiply: // a0: multiplicand, a1: multiplier - v0: product
