@@ -10,7 +10,8 @@ for t in test_cpu_relative_branches test_apu_lookup_reset test_spc_address_wrap 
          test_dsp_gain_owner test_dsp_brr_accuracy test_dsp_pitch_cache test_dsp1_vector_hilo \
          test_dsp1_inverse_hilo test_dsp1_projection_hilo test_io_ranges test_cpu_lda16_io test_cpu_abs_io \
          test_cpu_mul_div_io test_ntsc_cadence test_vram_dma test_hdma test_oam_dma test_rsp_wait \
-         test_joy_auto_read test_dsp_koff_release test_mode7_dual test_mode7_mask; do
+         test_joy_auto_read test_dsp_koff_release test_mode7_dual test_mode7_mask test_dsp1_op02_clip \
+         test_vram_writeback test_vram_copy; do
     run $t.py "$elf"
 done
 run check_rsp_branch_delay_slots.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf" "$rsp/rsp_zrows.elf" "$rsp/rsp_hires.elf" "$rsp/rsp_black.elf" "$rsp/rsp_columns.elf"
