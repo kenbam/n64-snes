@@ -304,6 +304,7 @@ cpu_rtl: // RTL
     lhu s0, (s1)
     MEM_READ16 1(s0)
     addi s7, v0, 1
+    andi s7, s7, 0xFFFF
     MEM_READ8 3(s0), internal=2
     sll t0, v0, 16
     add s7, s7, t0
