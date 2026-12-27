@@ -532,6 +532,13 @@ next_layer:
     // Fixed renderer overlay begins on a 64-bit DMA boundary.
     .align 3
 draw_bg:
+#ifdef HIRES
+    // This version of the slot only draws modes 5 and 6
+    addi t1, s3, -0x50
+    sltiu t1, t1, 0x20
+    beqz t1, overlay_load_main
+    move v0, t0
+#endif
     // Skip the layer if the BG is disabled
     lbu a3, SHIFT_TABLE(t3) // Mask
     and t1, s7, a3
@@ -561,9 +568,14 @@ bg_palette_base_tag:
     // character-DMA alignment and 64-byte dirty-block indexing. Regular
     // types retain their historic tags 4/5/6; Mode 0 is always 2bpp and
     // uses unique nonzero tag 3. A mode-bank change invalidates this BG.
+#ifdef HIRES
+    addi t1, s4, 0x2 // No other mode has these tags on the same BG
+    or t0, t0, t1
+#else
     sltiu t1, s3, 16
     subu t1, s4, t1
     or t0, t0, t1
+#endif
 bg_palette_base_compare:
     lhu t1, CACHE_BASES(s2)
     beq t0, t1, load_cache
@@ -571,7 +583,11 @@ bg_palette_base_compare:
 
     // Reset the tile cache if something changed
     j clear_cache
+#ifdef HIRES
+    addiu ra, zero, %lo(get_offsets) // The data has the address in rsp_main.S
+#else
     lw ra, CACHE_RETS + 0
+#endif
 
 load_cache:
     // Load the previous cache status if it's still valid
@@ -716,6 +732,20 @@ next_tile:
     sdv $v15, 0, 0x00, v0
     vadd $v15, $v15, $v23, 0
 
+#ifdef HIRES
+    // An entry is always 16 half pixels wide. The size bit only makes it higher.
+    add t4, s6, s0
+    andi t6, t4, 0x1FF
+    srl t6, t6, 2
+    lhu t6, SCRN_DATA(t6)
+    add t1, s5, s1
+    sll t1, t1, 12
+    xor t1, t1, t6 // Y-flip
+    srl t1, t1, 11
+    sll t0, t5, 4
+    and t1, t1, t0
+    add t6, t6, t1
+#else
     // Get the X-coordinate and check tile size
     add t4, s6, s0
     beqz t5, not_large
@@ -751,6 +781,7 @@ not_large:
     // Get the BG entry for the current 8x8 tile
     srl t6, t6, 2
     lhu t6, SCRN_DATA(t6)
+#endif
 
 skip_small:
     // Skip the tile if its priority doesn't match the layer
@@ -783,7 +814,9 @@ bg_dirty_address:
 check_cache:
     // Skip drawing if the tile was marked as empty
     lbu t1, TILE_TABLE(s8)
+#ifndef HIRES
     beq t1, 0xFF, finish_tile
+#endif
 
     // Skip uploading if the last tile's number and palette were the same
     andi t0, t6, 0x1FFF
@@ -806,6 +839,54 @@ bg_palette_cache_branch:
     jal dma_read
     li a2, 0x3F
 
+#ifdef HIRES
+decode_tile4: // Only named in the data, which is not loaded
+decode_tile16:
+decode_tile256:
+    // Set the palette offset for 4-color or 16-color tiles
+    lw t4, SHARED_JUMPS - 4(t9)
+    andi t1, t9, 0x4
+    bnez t1, set_palette
+    sll t0, t2, 5
+    sll t0, t0, 2
+set_palette:
+    jal shared_decode
+    mtc2 t0, $v05, 0
+
+    // Two characters lie side by side, each 4 pixels wide on this screen. The main
+    // screen shows the odd pixels. Keep those of each line, 4 bytes per character.
+    li t2, CHAR_DATA + 0x40
+halve_tile:
+    li t0, 1
+halve_lines:
+    lhv $v06, 0, 0x00, t0
+    addi t0, t0, 0x10
+    andi t1, t0, 0x40
+    suv $v06, 0, 0x00, t2
+    beqz t1, halve_lines
+    addi t2, t2, 0x8
+    li t0, CHAR_DATA + 0x80
+    beq t0, t2, join_lines
+
+    // Decode the second character
+    li t0, 1
+    sllv t1, t0, s4
+    addi t1, t1, CHAR_DATA + 0xE
+    addiu ra, zero, %lo(halve_tile)
+    jr t4
+    li t7, 0x40
+
+join_lines:
+    // Put both halves of each line together
+    lw t0, -0x40(t2)
+    lw t1, -0x20(t2)
+    addi t2, t2, 0x4
+    sw t0, 0(t7)
+    addi t7, t7, 0x8
+    andi t0, t7, 0x40
+    beqz t0, join_lines
+    sw t1, -4(t7)
+#else
     // Look up function jumps for the tile type
     lw t0, TILE_JUMPS - 4(t9)
     jr t0
@@ -847,6 +928,7 @@ empty_loop:
     addi t0, t0, -4
     b finish_tile
     sb t2, TILE_TABLE(s8)
+#endif
 
 not_empty:
     // A character may be drawn twice in succession with different palettes.
@@ -928,10 +1010,25 @@ skip_priority:
 
     // Keep the inactive Mode 7 entry at an invariant, DMA-aligned offset.
     .align 3
+#ifdef HIRES
+    // The CPU puts this in front of modes 5 and 6 to load this version. Any other
+    // mode means that another version is needed.
+hires_token:
+    bnez t1, next_layer
+    nop
+    b overlay_load_mode7
+    nop
+    .org draw_bg - main + 0x3E0
+#endif
 draw_mode7_entry:
+#ifdef HIRES
+    b hires_token
+    sltiu t1, s3, 0x70
+#else
     // Fault stub: request the real Mode7 renderer only when dispatch needs it.
     b overlay_load_mode7
     nop
+#endif
 
 
 draw_obj:

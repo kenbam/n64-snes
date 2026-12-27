@@ -13,7 +13,7 @@ for t in test_cpu_relative_branches test_apu_lookup_reset test_spc_address_wrap 
          test_joy_auto_read test_dsp_koff_release test_mode7_dual test_mode7_mask; do
     run $t.py "$elf"
 done
-run check_rsp_branch_delay_slots.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf" "$rsp/rsp_zrows.elf"
+run check_rsp_branch_delay_slots.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf" "$rsp/rsp_zrows.elf" "$rsp/rsp_hires.elf"
 run test_window_linked.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf"
 run test_rsp_bg_start.py "$rsp/rsp_main.elf"
 run test_mode7_scale.py "$elf" "$rsp/rsp_mode7.elf"

@@ -22,6 +22,7 @@ Our own changes stay small and apart, in new files where that is possible, so th
 
 | File | Change |
 |---|---|
+| `src/rsp_main.S`, `rsp_hires.S`, `hires.S` | Modes 5 and 6 draw both characters of a tile at half width. The renderer has a second version of its background part for them (new files). |
 | `Makefile` | New code is linked last, see `docs/builds.md`. |
 | `Makefile` | The link order no longer depends on the locale of the machine. |
 | `Makefile` | `LAB=1` and `LAB=2` builds, `OLD_CPU_TIME=1`, and the link position of `lab.o` and `rom_memory.o` behind all other data. |

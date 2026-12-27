@@ -141,7 +141,7 @@ read_iomap_high:
 .align 4
 write_iomap:
     .word write_inidisp, write_obsel, write_oamaddl, write_oamaddh // 0x2100-0x2103
-    .word write_oamdata, write_bgmode, write_unk, write_bg1sc // 0x2104-0x2107
+    .word write_oamdata, write_mode, write_unk, write_bg1sc // 0x2104-0x2107
     .word write_bg2sc, write_bg3sc, write_bg4sc, write_bg12nba // 0x2108-0x210B
     .word write_bg34nba, write_bg1hofs, write_bg1vofs, write_bg2hofs // 0x210C-0x210F
     .word write_bg2vofs, write_bg3hofs, write_bg3vofs, write_bg4hofs // 0x2110-0x2113

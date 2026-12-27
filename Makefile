@@ -42,8 +42,8 @@ ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
 # New code comes last, so that the core keeps its addresses.
-LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o
-OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
+LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o
+OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rsp_hires.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
 ifneq ($(LAB),0)
 OFILES += $(BUILD_DIR)/src/lab.o
 $(PROJ_NAME).z64: $(BUILD_DIR)/lab.dfs
@@ -152,6 +152,16 @@ COMMA := ,
 # using the prefix of the filename: if it starts with "rsp", it is RSP ucode, otherwise
 # it's a standard MIPS assembly file.
 $(BUILD_DIR)/src/rsp_clip.o: Makefile
+# Only the 1000 bytes that take the place of draw_bg. They lie where rsp_mode7.o has a
+# copy of the RSP data that is never loaded, so the image does not grow.
+SLOTS := $(BUILD_DIR)/src/rsp_hires.bin
+$(BUILD_DIR)/src/rsp_mode7.o: $(SLOTS)
+$(BUILD_DIR)/src/rsp_%.bin: src/rsp_%.S src/rsp_main.S src/defines.h Makefile
+	@mkdir -p $(dir $@)
+	@echo "    [RSP] $<"
+	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -o $(basename $@).elf $<
+	$(N64_OBJCOPY) -O binary -j .text $(basename $@).elf $(basename $@).text
+	tail -c +937 $(basename $@).text | head -c 1000 > $@
 # Append the affine overlay after the original DSP and PPU data.
 $(BUILD_DIR)/src/rsp_zrows.o: Makefile
 $(BUILD_DIR)/src/ppu.o: src/scale_rows.inc src/mode7_memory.ld
@@ -169,6 +179,7 @@ $(BUILD_DIR)/%.o: %.S
 		mv "$@" $$BINARY; \
 		$(N64_OBJCOPY) -O binary -j .text $$BINARY $$TEXTSECTION.bin; \
 		$(N64_OBJCOPY) -O binary -j .data $$BINARY $$DATASECTION.bin; \
+		if [ "$$FILENAME" = "rsp_mode7" ]; then cat $(SLOTS) > $$DATASECTION.bin; truncate -s 4096 $$DATASECTION.bin; fi; \
 		$(N64_OBJCOPY) -I binary -O elf32-bigmips -B mips4300 \
 				--redefine-sym _binary_$${SYMPREFIX}_text_bin_start=$${FILENAME}_text_start \
 				--redefine-sym _binary_$${SYMPREFIX}_text_bin_end=$${FILENAME}_text_end \

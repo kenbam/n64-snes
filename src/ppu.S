@@ -44,6 +44,8 @@
 .globl write_oamaddh
 .globl write_oamdata
 .globl write_bgmode
+.globl submitted_height
+.globl sect_queues
 .globl write_bg1sc
 .globl write_bg2sc
 .globl write_bg3sc
@@ -791,7 +793,7 @@ frame_mask:
     // Update/reset values for the next frame
     lbu t0, layer_set
     lbu t1, fb_border
-    jal submitted_height
+    jal hires_frame // Goes on to submitted_height
     nop
     lw t3, sect_queues(t5)
     lw t7, oam_queues(t5)
