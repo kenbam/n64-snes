@@ -43,6 +43,7 @@
 .equ PICTURES, 0x2BC    // Address of the picture ring
 .equ SYNC, 0x2C0
 .equ SAVED, 0x2D0
+.equ SAVED_INTERRUPT, 0x300
 .equ INPUTS, 0x1000
 .equ FRAMES, 0x2000
 
@@ -622,14 +623,14 @@ lab_handed: // t4: return address, t5: queue. The RSP has started on a frame
 .align 5
 lab_shown: // In the VI interrupt, a new framebuffer is set. Goes on to input_update
     lw k0, lab_base
-    sw t0, SAVED + 0x28(k0)
+    sd t0, SAVED_INTERRUPT(k0) // All 64 bits, scale_rows.inc needs them
     lw t0, framebuffer
     srl t0, t0, 15
     andi t0, t0, 0xC
     addu t0, t0, k0
     lw k1, DRAWN(t0)
     lw t0, LAB_OFFSET_SHOWN(k0)
-    sw t1, SAVED + 0x2C(k0)
+    sd t1, SAVED_INTERRUPT + 8(k0)
     addiu t1, t0, 1
     sw t1, LAB_OFFSET_SHOWN(k0)
     lw t1, PICTURE_MASK(k0)
@@ -640,9 +641,9 @@ lab_shown: // In the VI interrupt, a new framebuffer is set. Goes on to input_up
     sw k1, 4(t0)
     mfc0 k1, $9
     sw k1, 0(t0)
-    lw t0, SAVED + 0x28(k0)
+    ld t0, SAVED_INTERRUPT(k0)
     j input_update
-    lw t1, SAVED + 0x2C(k0)
+    ld t1, SAVED_INTERRUPT + 8(k0)
 
 .align 5
 lab_pi_wait: // A ROM page is on its way from the cartridge. May change t0 to t3 and k0
