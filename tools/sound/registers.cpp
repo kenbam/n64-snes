@@ -16,9 +16,9 @@ int main(int, char **a) {
     size_t e = 0;
     for (; events[e] == 255; e += 3) { dsp.run(32); dsp.write(events[e + 1], events[e + 2]); }
     dsp.run(32 * 64);
-    for (int tick = 0; tick < 250; tick++)                      // 64 samples per tick, which starts with its writes
+    for (int tick = 0; tick < 250; tick++)                      // 64 samples per tick. The writes follow the reads
         for (int sample = 0; sample < 64; sample++) {
-            if (sample == 0) for (; e < events.size() && events[e] == tick; e += 3) dsp.write(events[e + 1], events[e + 2]);
+            if (sample == 16) for (; e < events.size() && events[e] == tick; e += 3) dsp.write(events[e + 1], events[e + 2]);
             dsp.run(32);
             unsigned char r[17];
             for (int v = 0; v < 8; v++) r[v] = dsp.read(v * 16 + 8), r[8 + v] = dsp.read(v * 16 + 9);

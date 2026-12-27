@@ -3,7 +3,9 @@
 
 registers.py rom EMULAB OUT.sfc             builds the test ROM. EMULAB is a copy of n64-emulab, whose assembler is used
 registers.py files MEMORY EVENTS            the same sounds for registers.cpp
-registers.py compare STATE.bin SAMPLES.bin  STATE.bin: the lab's memories at frame 120, SAMPLES.bin: from registers.cpp
+registers.py compare STATE.bin SAMPLES.bin [NEAR]
+    STATE.bin: the lab's memories at frame 120, SAMPLES.bin: from registers.cpp. A change may come NEAR samples (4) earlier
+    or later. MesenCE needs no more than that. The core starts a voice at once and ends it late, so it needs 16.
 
 A program for the audio CPU reads all of them 250 times, 64 samples apart, and changes voices in between."""
 import pathlib
@@ -145,7 +147,7 @@ def main():
         compare(*args)
 
 
-def compare(state, samples):
+def compare(state, samples, near=4):
     data, i = pathlib.Path(state).read_bytes(), 0
     while i < len(data):
         kind, size = struct.unpack_from('<2I', data, i)
@@ -153,12 +155,13 @@ def compare(state, samples):
             audio = data[i + 8:i + 8 + size]
         i += 8 + size
     want = pathlib.Path(samples).read_bytes()
-    near = 12                                               # samples that a change may come earlier or later
+    near = int(near)
+    first = [min(t for t, reg, x in EVENTS if reg == 0x4C and x >> v & 1) for v in range(8)]
     for part, name, allowed in ((range(8), 'ENVX', 1), (range(8, 16), 'OUTX', 2), ((16,), 'ENDX', 0)):
         wrong, zero = [], 0
         for tick in range(1, TICKS):                        # The reads of a tick come before its writes
-            at = tick * 64
             for r in part:
+                at = tick * 64 + (r * 29 + 12) // 32  # One read takes 29 cycles of 32 per sample
                 have = audio[RESULT + tick * 17 + r]
                 around = [want[s * 17 + r] for s in range(max(0, at - near), min(TICKS * 64, at + near))]
                 zero += not have
@@ -166,7 +169,7 @@ def compare(state, samples):
                     have, around = (have ^ 128) - 128, [(x ^ 128) - 128 for x in around]
                 ok = have in around if not allowed else min(around) - allowed <= have <= max(around) + allowed
                 if name == 'ENDX' and not ok:               # Each bit for itself
-                    ok = all(any((x ^ have) >> b & 1 == 0 for x in around) for b in range(8))
+                    ok = all(tick <= first[b] or any((x ^ have) >> b & 1 == 0 for x in around) for b in range(8))
                 if not ok:
                     wrong.append((tick, r, have, min(around), max(around)))
         print(f'{name}: {len(wrong)} of {(TICKS - 1) * len(part)} reads differ, {zero} are 0')
