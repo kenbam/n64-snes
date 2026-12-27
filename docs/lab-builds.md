@@ -20,3 +20,10 @@ What the numbers mean:
 
 With a job, the core switches on the SC64's setting for writes to cartridge memory, because the results go there. It is the only command a lab build sends. The cartridge does not keep it, and the card and the flash memory are not touched.
 
+## Interrupts in these builds
+
+The core works with 64-bit values while it builds the lists for Mode 7. So an interrupt has to bring back every register it changes with all 64 bits (`sd` and `ld`), except `k0` and `k1`. Until `ac708813`, `lab_shown` saved `t0` and `t1` with 32 bits. When the interrupt came at the wrong moment, a texture command for the RDP turned into a color image command with a wrong width, and the picture was drawn over other memory. F-Zero stopped at frame 914. Release builds do not contain this code.
+
+    python3 tools/lab/interrupts.py build/sodium64.elf
+
+follows all paths of the interrupts in the finished program and names every register that is changed, shortened or not restored.
