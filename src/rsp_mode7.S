@@ -560,6 +560,17 @@ draw_mode7_impl:
     lh s6, M7D
     sub t0, t0, t2
     sub t1, t1, t3
+
+    // Clip each difference to its sign and ten low bits.
+    srl a0, t0, 3
+    andi a0, a0, 1024
+    andi t0, t0, 1023
+    sub t0, t0, a0
+    srl a0, t1, 3
+    andi a0, a0, 1024
+    andi t1, t1, 1023
+    sub t1, t1, a0
+
     sll t3, t3, 8
     addi t4, s1, 1
 
@@ -577,19 +588,10 @@ draw_mode7_impl:
     bnez t5, mode7_origin
     li t6, -1
 
-    // Independent axes: clip each difference to its sign and ten low bits.
-    srl a0, t0, 3
-    andi a0, a0, 1024
-    andi t0, t0, 1023
-    sub t0, t0, a0
-    srl a0, t1, 3
-    andi a0, a0, 1024
-    andi t1, t1, 1023
-    sub a0, t1, a0
-
     // Drop the six low bits of each scroll product separately. The
     // remaining vertical term can advance at full precision because
     // the other terms in that coordinate are multiples of 64.
+    move a0, t1
     jal multiply
     move a1, s6
     li t6, -64

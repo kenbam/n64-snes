@@ -45,12 +45,12 @@ def origins(path):
         for i, word in enumerate((h, v, a, b, c, d, x, y)):
             cpu.write(0xb94 + i * 2, word, 2)
         cpu.execute(symbols['draw_mode7_entry'], stop=stop, max_steps=96)
+        def clip(delta):
+            return delta % 1024 - (1024 if delta < 0 else 0)
         if b or c or 7 * max(abs(a), abs(d)) > 24 * 256:
-            u = a * (h - x) + b * (v - y + row + 1)
-            w = c * (h - x) + d * (v - y + row + 1)
+            u = a * clip(h - x) + b * (clip(v - y) + row + 1)
+            w = c * clip(h - x) + d * (clip(v - y) + row + 1)
         else:
-            def clip(delta):
-                return delta % 1024 - (1024 if delta < 0 else 0)
             u = (a * clip(h - x)) // 64 * 64
             w = (d * clip(v - y)) // 64 * 64 + d * (row + 1)
         assert cpu.regs[24] & 0xffffffff == (u + 256 * x) & 0xffffffff
