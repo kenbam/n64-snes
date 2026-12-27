@@ -5,7 +5,7 @@ registers.py rom EMULAB OUT.sfc             builds the test ROM. EMULAB is a cop
 registers.py files MEMORY EVENTS            the same sounds for registers.cpp
 registers.py compare STATE.bin SAMPLES.bin [NEAR]
     STATE.bin: the lab's memories at frame 120, SAMPLES.bin: from registers.cpp. A change may come NEAR samples (4) earlier
-    or later. MesenCE needs no more than that. The core starts a voice at once and ends it late, so it needs 16.
+    or later. MesenCE needs no more than that. The core starts a voice at once and ends it late, so it needs 28.
 
 A program for the audio CPU reads all of them 250 times, 64 samples apart, and changes voices in between."""
 import pathlib
@@ -158,7 +158,7 @@ def compare(state, samples, near=4):
     near = int(near)
     first = [min(t for t, reg, x in EVENTS if reg == 0x4C and x >> v & 1) for v in range(8)]
     for part, name, allowed in ((range(8), 'ENVX', 1), (range(8, 16), 'OUTX', 2), ((16,), 'ENDX', 0)):
-        wrong, zero = [], 0
+        wrong, zero, stopped = [], 0, 0
         for tick in range(1, TICKS):                        # The reads of a tick come before its writes
             for r in part:
                 at = tick * 64 + (r * 29 + 12) // 32  # One read takes 29 cycles of 32 per sample
@@ -169,10 +169,12 @@ def compare(state, samples, near=4):
                     have, around = (have ^ 128) - 128, [(x ^ 128) - 128 for x in around]
                 ok = have in around if not allowed else min(around) - allowed <= have <= max(around) + allowed
                 if name == 'ENDX' and not ok:               # Each bit for itself
-                    ok = all(tick <= first[b] or any((x ^ have) >> b & 1 == 0 for x in around) for b in range(8))
+                    bits = [b for b in range(8) if tick > first[b] and all((x ^ have) >> b & 1 for x in around)]
+                    silent = [b for b in bits if not have >> b & 1 and not want[at * 17 + b]]
+                    ok, stopped = bits == silent, stopped + bool(silent)
                 if not ok:
                     wrong.append((tick, r, have, min(around), max(around)))
-        print(f'{name}: {len(wrong)} of {(TICKS - 1) * len(part)} reads differ, {zero} are 0')
+        print(f'{name}: {len(wrong)} of {(TICKS - 1) * len(part)} reads differ, {zero} are 0' + (f', {stopped} only lack voices that are silent' if stopped else ''))
         for tick, r, have, low, high in wrong[:12]:
             print(f'    tick {tick} ' + (f'voice {r % 8}: ' if r < 16 else '') + f'{have}, snes_spc {low} to {high}')
 
