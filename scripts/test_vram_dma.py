@@ -120,12 +120,14 @@ def test(elf):
                dict(source=0x7d0000), dict(source=0x800000), dict(source=0x7e0011),
                dict(high=32), dict(high=128), dict(low=1), dict(remap=s['vram_trans8']),
                *(dict(length=n) for n in (0, 1, 8, 12, 15, 17, 18, 19, 65535)),
-               *(dict(mode=n) for n in (0, 2, 3, 4, 5, 6, 7, 9, 17, 25, 129))]:
+               *(dict(mode=n) for n in (2, 3, 4, 5, 6, 7, 9, 17, 25, 129))]:
         setup(**kw)
         goal = 'io_cpu' if kw.get('mode', 1) & 128 else 'cpu_io'
         c.execute(s.get('start_dma', s['write_mdmaen']), stop=s[goal], max_steps=120)
         assert not c.reads and not c.polls and not c.pairs
     print('PASS', cases, 'paired/scalar comparisons and fallback guards')
+    from test_vram_fixed_dma import test as check_fixed
+    check_fixed(elf)
 
 
 if __name__ == '__main__':
