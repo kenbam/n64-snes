@@ -41,6 +41,18 @@
     .endif
 .endm
 
+// $v13 = 0 for a pixel in the same map entry as the one before, and the offset with bit 15 set for the others.
+// The offsets go to A50 in memory, behind the last one of the eight pixels before, to shift them by a pixel.
+.macro compare_lanes
+    sqv $v05, 0, 16, s7
+    vor $v17, $v05, $v15, 15
+    lqv $v12, 0, 0, s5
+    lrv $v12, 0, 16, s5
+    ssv $v05, 14, 0, s5
+    veq $v12, $v05, $v12, 0
+    vmrg $v13, $v14, $v17, 0
+.endm
+
 .data
 .word 0,0
 .text
@@ -71,7 +83,8 @@ clear_tags:
     addiu t1, t1, 16
     bne t1, t2, clear_tags
     sw t0, -4(t1)
-    li s5, 0xffff
+    li s7, 0xa40
+    li s5, 0xa4e
     li a3, -1
     // Read length minus one for map blocks and full characters.
     li t8, 7
@@ -122,7 +135,7 @@ line:
     vadd  $v01, $v01, $v16, 8
     vaddc $v02, $v02, $v16, 11
     vadd  $v03, $v03, $v16, 10
-    // Interleaved map byte offset. The sign bit selects the exterior.
+    // Interleaved map byte offset, or an odd number outside of the map.
     .irp n,0,1,2,3,4,5,6,7
     affine_op (2*\n)
     .if \n == 6
@@ -130,29 +143,96 @@ line:
     .endif
     affine_op (2*\n+1)
     .endr
-    vmrg $v05, $v05, $v15, 15
-group:
+    vmrg $v05, $v05, $v15, 11
+    sh a2, 0(s5) // 15 is no map offset, so the line's first pixel asks for its entry
+    compare_lanes
+    sqv $v13, 0, 0, s0
     sqv $v07, 0, 16, s0
-    sqv $v05, 0, 0, s0
-    .irp n,0,1,2,3,4,5,6,7
-    lh t1, 0xa20+2*\n
-    affine_op (2*\n)
-    .if \n
-    sb t4, (255+\n)(gp)
-    .endif
-    .if \n == 6
-    vmudn $v05, $v05, $v15, 10
-    .endif
-    lhu t2, 0xa30+2*\n
-    affine_op (2*\n+1)
-    beq t1, s5, 1f
+    lh t1, 0xa20
+    lhu t2, 0xa30
+group:
+    // Six cycles for each pixel. The vector unit works on the next eight.
+    affine_op 0
+    bltzal t1, fetch
     addu t3, s6, t2
-    .word 0x0c000000 + ((0x13a8 + fetch - slot) >> 2)
-    move s5, t1
-1:
+    affine_op 1
+    lh t1, 0xa22
+    affine_op 2
+    lhu t2, 0xa32
+    affine_op 3
     lbu t4, 0(t3)
-    .endr
-    vmrg $v05, $v05, $v15, 15
+
+    affine_op 4
+    bltzal t1, fetch
+    addu t3, s6, t2
+    affine_op 5
+    sb t4, 256(gp)
+    affine_op 6
+    lh t1, 0xa24
+    affine_op 7
+    lhu t2, 0xa34
+    affine_op 8
+    lbu t4, 0(t3)
+
+    affine_op 9
+    bltzal t1, fetch
+    addu t3, s6, t2
+    affine_op 10
+    sb t4, 257(gp)
+    affine_op 11
+    lh t1, 0xa26
+    affine_op 12
+    lhu t2, 0xa36
+    vmudn $v05, $v05, $v15, 10
+    lbu t4, 0(t3)
+
+    affine_op 13
+    bltzal t1, fetch
+    addu t3, s6, t2
+    affine_op 14
+    sb t4, 258(gp)
+    affine_op 15
+    lh t1, 0xa28
+    vmrg $v05, $v05, $v15, 11
+    lhu t2, 0xa38
+    lbu t4, 0(t3)
+
+    bltzal t1, fetch
+    addu t3, s6, t2
+    vor $v17, $v05, $v15, 15
+    sb t4, 259(gp)
+    sqv $v05, 0, 16, s7
+    lh t1, 0xa2a
+    lhu t2, 0xa3a
+    lbu t4, 0(t3)
+
+    bltzal t1, fetch
+    addu t3, s6, t2
+    sb t4, 260(gp)
+    lqv $v12, 0, 0, s5
+    lrv $v12, 0, 16, s5
+    lh t1, 0xa2c
+    lhu t2, 0xa3c
+    lbu t4, 0(t3)
+
+    veq $v12, $v05, $v12, 0
+    bltzal t1, fetch
+    addu t3, s6, t2
+    vmrg $v13, $v14, $v17, 0
+    sb t4, 261(gp)
+    ssv $v05, 14, 0, s5
+    lh t1, 0xa2e
+    lhu t2, 0xa3e
+    lbu t4, 0(t3)
+
+    bltzal t1, fetch
+    addu t3, s6, t2
+    sb t4, 262(gp)
+    sqv $v13, 0, 0, s0
+    sqv $v07, 0, 16, s0
+    lh t1, 0xa20
+    lhu t2, 0xa30
+    lbu t4, 0(t3)
     addiu gp, gp, 8
     bnez gp, group
     sb t4, 255(gp)
@@ -172,22 +252,23 @@ group:
     .word 0x0800041d // j resume_dirty
     li a2, 1023
 
-fetch:
-    // Keep the lane return in ra. No other transfer is outstanding.
-    bltz t1, exterior
+fetch: // t1: map offset with bit 15 set, or an odd number for the exterior
+    // Returns the address of the pixel t2 in t3. No other transfer is outstanding.
+    andi t6, t1, 1
+    bnez t6, exterior
     srl t6, t1, 5
     // Each pair of tag bytes covers eight cached map bytes.
     xor t6, t6, t1
     andi t6, t6, 0x3f8
     srl t5, t6, 2
     lhu t0, 0x900(t5)
-    srl t7, t1, 3
-    beq t0, t7, map_hit
+    andi t7, t1, 0x7ff8
     andi t3, t1, 6
+    beq t0, t7, map_hit
+    addu t3, t3, t6
     addiu a0, t6, 0x500
-    andi a1, t1, 0x7ff8
     mtc0 a0, COP0_DMA_SPADDR
-    addu a1, s4, a1
+    addu a1, s4, t7
     mtc0 a1, COP0_DMA_RAMADDR
     mtc0 t8, COP0_DMA_READ
     sh t7, 0x900(t5)
@@ -196,21 +277,23 @@ fetch:
     bnez t0, 1b
     nop
 map_hit:
-    addu t3, t3, t6
     lbu t7, 0x501(t3)
 character:
     // Neighboring map entries often reference the same character. Only
     // this path can replace a character, so s6 still addresses the last one.
-    beq t7, a3, return_texel
+    bne t7, a3, 2f
     move a3, t7
+    jr ra
+    addu t3, s6, t2
+2:
     srl t6, t7, 2
     xor t6, t6, t7
     andi t6, t6, 7
     sll t6, t6, 1
     lhu t0, 0xa00(t6)
     sll s6, t6, 6
-    beq t0, t7, return_texel
     addiu s6, s6, 0x100
+    beq t0, t7, return_texel
     sll a1, t7, 7
     mtc0 s6, COP0_DMA_SPADDR
     addu a1, s4, a1
