@@ -182,7 +182,7 @@ write_iomap_high:
     .word write_unk:(0x41FF - 0x4017) // 0x4018-0x41FF
     .word write_nmitimen, write_unk, write_wrmpya, write_wrmpyb // 0x4200-0x4203
     .word write_wrdivl, write_wrdivh, write_wrdivb, write_unk // 0x4204-0x4207
-    .word write_unk, write_vtimel, write_vtimeh, write_mdmaen // 0x4208-0x420B
+    .word write_unk, write_vtimel, write_vtimeh, start_dma // 0x4208-0x420B
 #if INTERNAL_CYCLE
     .word write_hdmaen, write_memsel, write_unk, write_unk // 0x420C-0x420F
 #else

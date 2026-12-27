@@ -22,6 +22,8 @@
 .globl reload_hdma
 .globl trigger_hdma
 .globl write_mdmaen
+.globl hdmaen
+.globl hdma_mask
 .globl read_dmapx
 .globl read_bbadx
 .globl read_a1txl
@@ -97,16 +99,11 @@ reload_hdma:
     li t1, 0
     sb t0, hdma_mask
     sb zero, end_mask
-    beqz t0, reload_start
-    nop
-    addi s5, s5, -DMA_START
 
 reload_start:
     // Check if the current HDMA channel is enabled
     andi t2, t0, 0x1
     beqz t2, reload_end
-    nop
-    addi s5, s5, -DMA_CHANNEL
 
     // Reload the channel's table address and line counter
     sll t2, t1, 2
@@ -137,13 +134,7 @@ dma_oam_byte:
 .align 5
 trigger_hdma:
     // Set initial HDMA values and check if any channels are enabled
-    // The fixed time is due as long as $420C is not 0, even when all channels are done
-    lbu t0, hdmaen
     lbu s0, hdma_mask // Mask
-    beqz t0, hdma_time_done
-    nop
-    addi s5, s5, -DMA_START
-hdma_time_done:
     move s1, zero // Index
     bnez s0, hdma_start
     move gp, ra
@@ -164,8 +155,6 @@ hdma_next:
     beqz t0, hdma_end
     sll t1, s1, 2
 
-    addi s5, s5, -DMA_CHANNEL // The next table byte is read in every line
-
     // Cache the channel's byte and word bases. TLB refills can clobber
     // a0 and t0-t3, so keep these live in t4/t5 until the transfer.
     la t4, dmapx
@@ -179,9 +168,13 @@ hdma_next:
     bnez t1, same_entry
     lw s2, %lo(HDMA_DIRECT)(t5)
 
-    // Reload the line counter for the next table entry. Its time is in DMA_CHANNEL.
+    // Reload the line counter for the next table entry. dma_time.S counts its time.
+#if INTERNAL_CYCLE
+    lbu v0, 0(s2)
+    nop
+#else
     MEM_READ8 0(s2)
-    addi s5, s5, DMA_CHANNEL
+#endif
     sb v0, %lo(HDMA_LINES)(t4)
     addiu s2, s2, 1
     sw s2, %lo(HDMA_DIRECT)(t5)
@@ -329,10 +322,7 @@ write_mdmaen: // a1: value
     move gp, ra
     sh a1, dma_stack
     andi t8, a1, 0xFF // Mask
-    beqz t8, dma_time_done
     move t9, zero // Index
-    addi s5, s5, -DMA_START
-dma_time_done:
 
     // Disable TLB-mapped I/O registers during DMA
     li t0, 0x1
@@ -343,7 +333,6 @@ dma_next:
     andi t0, t8, 0x1
     beqz t0, dma_end
     nop
-    addi s5, s5, -DMA_CHANNEL
     lbu t0, dmapx(t9)
 
     // Get the channel's CPU address step (s2)
@@ -527,6 +516,7 @@ write_hdmaen: // a1: value
     and t0, a1, t1
     jr ra
     sb t0, %lo(hdma_mask)($1)
+    .space 8 // Keep the code that follows at its address
 .set pop
 
 // Batch whole low-table pairs, optionally followed by the 32-byte high

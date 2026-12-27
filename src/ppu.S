@@ -282,7 +282,7 @@ m7_latched:
 skip_section:
     // Update the section status and trigger HDMA
     sh t0, sect_status
-    jal trigger_hdma
+    jal hdma_line
     nop
 
 next_line:
@@ -381,7 +381,7 @@ vblank_end:
     la t0, stat_flags
     lbu t1, (t0)
     ori t1, t1, 0x40 // OAM dirty
-    jal reload_hdma
+    jal hdma_frame
     sb t1, (t0)
 
     // Start the typed CGRAM producer for this frame's queue slot.

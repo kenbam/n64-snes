@@ -300,8 +300,8 @@ cpu_rtle: // RTL (emulation mode)
 .align 5
 cpu_rtl: // RTL
     // Pop the PC+1 and bank from the stack
-    la s1, stack_ptr
-    lhu s0, (s1)
+    lui s1, %hi(stack_ptr)
+    lhu s0, %lo(stack_ptr)(s1)
     MEM_READ16 1(s0)
     addi s7, v0, 1
     andi s7, s7, 0xFFFF
@@ -312,7 +312,7 @@ cpu_rtl: // RTL
     // Update the stack pointer
     addi t0, s0, 3
     CHECK_CODE_SPEED
-    sh t0, (s1)
+    sh t0, %lo(stack_ptr)(s1)
     j cpu_execute
     nop
 
@@ -323,10 +323,9 @@ cpu_rts: // RTS
     lhu s0, (s1)
     MEM_READ16 1(s0), internal=3
     addi t0, v0, 1
+    xor t0, t0, s7
     andi t0, t0, 0xFFFF
-    lui t1, 0xFFFF
-    and s7, s7, t1
-    add s7, s7, t0
+    xor s7, s7, t0
 
     // Update the stack pointer
     addi t0, s0, 2

@@ -22,6 +22,7 @@ Our own changes stay small and apart, in new files where that is possible, so th
 
 | File | Change |
 |---|---|
+| `Makefile` | New code is linked last, see `docs/builds.md`. |
 | `Makefile` | The link order no longer depends on the locale of the machine. |
 | `Makefile` | `LAB=1` and `LAB=2` builds, `OLD_CPU_TIME=1`, and the link position of `lab.o` and `rom_memory.o` behind all other data. |
 | `README.md` | Moved to `docs/README-ironangelo.md`. |
@@ -29,8 +30,8 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/memory.S` | `memory_init` ends with a jump to `rom_memory` (new file), which reads the whole game into an 8 MB console. |
 | `src/cpu.S`, `cpu_control.S` | JSL, RTL, RTI and mode changes in 6502 mode; `(nnnn,X)` jumps wrap within the bank. |
 | `src/cpu_alu.S` | Overflow flag of 16-bit decimal ADC. |
-| `src/cpu*.S`, `dma.S`, `macros.h`, `defines.h`, `ppu.S`, `memory.S` | The CPU takes the time that it takes on a SNES: internal cycles, memory refresh, fast ROM, the fixed part of DMA and HDMA (`code_speed.S`, new file). `OLD_CPU_TIME=1` builds the old timing. |
-| `src/apu_emitter.S` | An audio CPU store to a port starts a new block. `OLD_APU_PORTS=1` builds the old way. |
+| `src/cpu*.S`, `dma.S`, `macros.h`, `defines.h`, `ppu.S`, `memory.S` | The CPU takes the time that it takes on a SNES: internal cycles, memory refresh, fast ROM, the fixed part of DMA and HDMA (`code_speed.S` and `dma_time.S`, new files). `OLD_CPU_TIME=1` builds the old timing. |
+| `src/apu_emitter.S` | An audio CPU store to a port starts a new block (`audio_ports.S`, new file). `OLD_APU_PORTS=1` builds the old way. |
 | `src/dma.S` | Clearing a bit of `$420C` in the middle of a picture stops the channel. `scripts/test_oam_dma.py` expects that. |
 | `src/rsp_main.S` | Tile data of backgrounds wraps at the end of video memory. |
 | `scripts/test_cpu_relative_branches.py`, `test_hdma.py`, `test_oam_dma.py`, `test_vram_dma.py` | Accept both CPU timings. |

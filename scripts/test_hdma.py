@@ -13,7 +13,7 @@ OFFSETS = ((0,), (0, 1), (0, 0), (0, 0, 1, 1), (0, 1, 2, 3),
 
 def fixed_time(symbols, channels):
     # Master clocks of a DMA besides its bytes, 0 in a build with the old timing
-    return 16 + 8 * channels if "cpu_abx8" in symbols and "dma_time_done" in symbols else 0
+    return 16 + 8 * channels if "cpu_abx8" in symbols and "start_dma" in symbols else 0
 
 
 class ChannelBus(CPU):
@@ -104,7 +104,7 @@ def check(elf):
 
         cpu.memory_writes.clear()
         cpu.write(s['hdmaen'], bit, 1)
-        cpu.execute(s['trigger_hdma'], max_steps=480)
+        cpu.execute(s.get('hdma_line', s['trigger_hdma']), max_steps=480)
         assert cpu.reads == list(cpu.source)
         # The read of a new line counter is part of the fixed time
         fixed = fixed_time(s, 1)
@@ -145,7 +145,7 @@ def check(elf):
                 cpu.write(s['dmapx'] + channel, flags, 1)
                 cpu.write(s['bbadx'] + channel, dest, 1)
                 cpu.write(s['a2abx'] + 4 * channel, 0x7E0020 + channel * 16)
-            cpu.execute(s['trigger_hdma'], max_steps=480)
+            cpu.execute(s.get('hdma_line', s['trigger_hdma']), max_steps=480)
             byte = {0x1B: 0x7F, 0x1C: 0}.get(port, 0xC3)
             assert cpu.reads == [0x7E0020, 0x7E0021]
             assert cpu.writes == [(0x7E0090, byte), (0x7E0091, byte)]

@@ -17,7 +17,7 @@ Fast ROM costs nothing per instruction. The assembler lists every constant that 
 
 ## The audio CPU's ports
 
-The audio CPU's code is translated in blocks of about 20 cycles. A block runs at once, so a value it wrote to `$F4` to `$F7` reached the main CPU up to a whole block too early. Uploads to the audio CPU wait for such an answer after every byte. In Donkey Kong Country one byte took about 50 audio cycles where MesenCE needs 66, and the scenes after an upload began dozens of frames too soon. A store to a port with a direct or absolute address now starts a new block. Reads do not, because splitting there as well made F-Zero 6 % slower in gopher64 and changed nothing in its picture. `make OLD_APU_PORTS=1` builds the original way.
+The audio CPU's code is translated in blocks of about 20 cycles. A block runs at once, so a value it wrote to `$F4` to `$F7` reached the main CPU up to a whole block too early. Uploads to the audio CPU wait for such an answer after every byte. In Donkey Kong Country one byte took about 50 audio cycles where MesenCE needs 66, and the scenes after an upload began dozens of frames too soon. A store to a port with a direct or absolute address now starts a new block. Reads do not: with a new block at reads too, Donkey Kong Country had the video memory of MesenCE in 1,069 of 3,000 frames, without them in 2,987. `make OLD_APU_PORTS=1` builds the original way.
 
 Timers and sound registers are still read and written at the start of the block they are in. So are port reads, and ports reached through an index or a pointer.
 

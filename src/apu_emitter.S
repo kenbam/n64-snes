@@ -28,6 +28,8 @@
 .globl compile_block
 .globl finish_opcode
 .globl finish_block
+.globl next_opcode
+.globl jit_block_cycles
 .globl load_reg_x
 .globl load_reg_y
 .globl load_accum
@@ -114,16 +116,6 @@ jit_opcodes: // Lookup table for addressing and operation functions
 
 // Each flag covers 128 lookup entries. A clear flag guarantees an all-zero group.
 jit_lookup_live_groups: .byte 0:512
-
-#ifndef OLD_APU_PORTS
-// Opcodes that store to an address: 1 direct page in the first operand byte,
-// 2 direct page in the second one, 4 absolute
-port_writes:
-    .byte 0:0x8F, 2 // MOV d,#n
-    .byte 0:0x34, 1, 4, 0, 0, 0, 4, 0, 1, 4, 0, 0, 0 // MOV d,A  !a,A  !a,X  d,Y  !a,Y
-    .byte 0:8, 1, 0, 1, 0, 0, 0, 0, 0 // MOV d,X  MOVW d,YA
-    .byte 0:0x1A, 2, 0, 0, 0, 0, 0 // MOV d,d
-#endif
 
 .text
 .set noreorder
@@ -237,15 +229,15 @@ finish_opcode:
     // the block to at most one 32-cycle DSP period.
     bge a0, t9, finish_block
     nop
-    lw t0, jit_block_cycles
-    bgt t0, 20, finish_block
-    nop
 #ifdef OLD_APU_PORTS
-    b next_opcode
+    lw t0, jit_block_cycles
+    ble t0, 20, next_opcode
     nop
 #else
+    // Goes on at next_opcode or finish_block. The code after this stays at its address.
     j check_ports
-    nop
+    lui t0, %hi(jit_block_cycles)
+    .space 12
 #endif
 
 finish_block:
@@ -661,48 +653,6 @@ emit_jal_encode:
     lui t1, 0x0C00
     j emit_op
     or t0, t0, t1
-
-#ifndef OLD_APU_PORTS
-.pushsection .text.jit_ports, "ax", @progbits
-// A block runs at once and pays at its end, so the CPU would see a value at $F4-$F7
-// up to a whole block too early. An instruction that writes a port starts a new block.
-.align 5
-check_ports:
-    srl t0, a0, 6
-    lbu t1, apu_map(t0)
-    la t2, apu_ram
-    addu t2, t2, a0
-    addu t2, t2, t1
-    lbu t0, 0(t2)
-    lbu t0, port_writes(t0)
-    beqz t0, ports_unused
-    lbu t1, 1(t2)
-    lbu t2, 2(t2)
-    andi t1, t1, 0xFC
-    andi t3, t0, 4
-    bnez t3, check_absolute
-    xori t1, t1, 0xF4
-    andi t3, t0, 1
-    beqz t3, check_second
-    andi t2, t2, 0xFC
-    beqz t1, ports_used
-check_second:
-    andi t3, t0, 2
-    beqz t3, ports_unused
-    xori t1, t2, 0xF4
-    move t2, zero
-check_absolute:
-    or t1, t1, t2
-    bnez t1, ports_unused
-    nop
-ports_used:
-    j finish_block
-    nop
-ports_unused:
-    j next_opcode
-    nop
-.popsection
-#endif
 
 .pushsection .text.jit_poll, "ax", @progbits
 // Recognize only a complete same-page absolute timer read and its

@@ -9,7 +9,7 @@ SEM = 0x0404001c
 
 def fixed_time(symbols, channels):
     # Master clocks of a DMA besides its bytes, 0 in a build with the old timing
-    return 16 + 8 * channels if "cpu_abx8" in symbols and "dma_time_done" in symbols else 0
+    return 16 + 8 * channels if "cpu_abx8" in symbols and "start_dma" in symbols else 0
 
 
 class Bus(CPU):
@@ -67,7 +67,7 @@ def test(elf):
 
     def run(mode, channel, pos, source, length, busy):
         setup(mode, channel, pos, source, length, busy=busy)
-        c.execute(s['write_mdmaen'], max_steps=length * 120 + 500)
+        c.execute(s.get('start_dma', s['write_mdmaen']), max_steps=length * 120 + 500)
         assert c.reads == list(range(source, source + length))
         assert c.polls == busy + (1 if mode != 5 else length) and not c.held
         assert c.pairs == (0 if mode == 5 else length // 2)
@@ -110,7 +110,7 @@ def test(elf):
     c.write(s['bbadx'] + 7, 0x18, 1)
     c.write(s['a1tbx'] + 28, 0x7f00a0)
     c.write(s['dastbx'] + 28, 8)
-    c.execute(s['write_mdmaen'], max_steps=4000)
+    c.execute(s.get('start_dma', s['write_mdmaen']), max_steps=4000)
     assert c.pairs == 16 and c.polls == 3 + 1 + 8
     assert c.reads == list(range(0x7e1ff0, 0x7e2010)) + list(range(0x7f00a0, 0x7f00a8))
     assert c.read(s['vmadd'], 2) == 12 and c.read(s['io_disable'], 1) == 0
@@ -123,7 +123,7 @@ def test(elf):
                *(dict(mode=n) for n in (0, 2, 3, 4, 5, 6, 7, 9, 17, 25, 129))]:
         setup(**kw)
         goal = 'io_cpu' if kw.get('mode', 1) & 128 else 'cpu_io'
-        c.execute(s['write_mdmaen'], stop=s[goal], max_steps=120)
+        c.execute(s.get('start_dma', s['write_mdmaen']), stop=s[goal], max_steps=120)
         assert not c.reads and not c.polls and not c.pairs
     print('PASS', cases, 'paired/scalar comparisons and fallback guards')
 

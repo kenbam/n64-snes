@@ -6,7 +6,7 @@ from linked_cpu_regression import CPU, load_elf
 
 def fixed_time(symbols, channels):
     # Master clocks of a DMA besides its bytes, 0 in a build with the old timing
-    return 16 + 8 * channels if "cpu_abx8" in symbols and "dma_time_done" in symbols else 0
+    return 16 + 8 * channels if "cpu_abx8" in symbols and "start_dma" in symbols else 0
 
 
 def sample(address):
@@ -75,7 +75,7 @@ def test(elf):
         c.before_instruction.clear()
         visited = []
         c.before_instruction[s['dma_oam_pair']] = lambda bus: visited.append(True)
-        c.execute(s['write_mdmaen'], max_steps=70000)
+        c.execute(s.get('start_dma', s['write_mdmaen']), max_steps=70000)
         assert bool(visited) == (mode != 6)
         assert c.reads == list(range(source, source + length))
         assert c.read(s['oam_addr'], 2) == pos + length and c.read(s['stat_flags'], 1) == 0xd5
@@ -113,7 +113,7 @@ def test(elf):
     c.write(s['bbadx'] + 7, 4, 1)
     c.write(s['a1tbx'] + 28, 0x7e1000)
     c.write(s['dastbx'] + 28, 3)
-    c.execute(s['write_mdmaen'], max_steps=5000)
+    c.execute(s.get('start_dma', s['write_mdmaen']), max_steps=5000)
     assert c.reads == list(range(0x200, 0x420)) + [0x7e1000, 0x7e1001, 0x7e1002]
     assert c.blob(s['oam'], 4) == bytes(map(sample, (0x7e1001, 0x7e1000, 0x203, 0x202)))
     assert c.read(s['oam_lsb'], 1) == sample(0x7e1002) and c.read(s['oam_addr'], 2) == 3
@@ -128,7 +128,7 @@ def test(elf):
                *(dict(mode=n) for n in (1, 3, 4, 5, 6, 7, 8, 16, 24, 128))]:
         setup(**kw)
         goal = 'io_cpu' if kw.get('mode', 0) & 128 else 'cpu_io'
-        c.execute(s['write_mdmaen'], stop=s[goal], max_steps=120)
+        c.execute(s.get('start_dma', s['write_mdmaen']), stop=s[goal], max_steps=120)
         assert not c.reads
     print('PASS 96 DMA register pairs, 1024 HDMA masks, 29 OAM triples, mixed channels and fallback guards')
 
