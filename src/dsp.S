@@ -25,6 +25,7 @@
 .globl dsp_buffer, dsp_regs, dsp_pointer, enabled
 #endif
 
+.globl dsp_regs, enabled, envelopes // For voice_state.S
 .globl dsp_sample
 .globl read_dspaddr
 .globl read_dspdata
@@ -724,10 +725,8 @@ read_dspaddr: // v0: value
 read_dspdata: // v0: value
     // Read a value from a DSP register
     lbu t0, dsp_addr
+    j read_voice_state
     andi t0, t0, 0x7F // Mirror
-    lbu v0, dsp_regs(t0)
-    jr ra
-    nop
 
 .align 5
 write_dspaddr: // a1: value
