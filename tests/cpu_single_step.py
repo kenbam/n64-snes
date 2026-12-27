@@ -9,7 +9,7 @@ other accesses 8 and internal cycles 6. A build with OLD_CPU_TIME=1 is not check
 import collections, concurrent.futures, json, pathlib, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'scripts'))
-from linked_cpu_regression import CPU, load_elf, sx32
+from linked_cpu_regression import CPU, RETURN, load_elf, sx32
 
 CYCLES = 100000
 
@@ -62,6 +62,7 @@ def run(machine, symbols, case):
     r[30] = start['d'] | (6 << 16 if start['d'] & 0xFF else 0)
     machine.write(symbols['data_bank'], start['dbr'] << 16)
     if 'code_speed' in symbols:
+        r[31] = RETURN
         machine.execute(symbols['code_speed'], max_steps=2000)
     machine.accesses = 0
     # The other view of the same address, so that the first instruction is not taken for the end
