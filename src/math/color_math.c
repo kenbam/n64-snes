@@ -191,6 +191,15 @@ static void fill(struct record *r, const struct section *s) {
     }
 }
 
+// Everything that decides the parts of a section's record. Of the fixed color it only matters whether it is black
+struct key { uint32_t word[4]; };
+static struct key key(const struct section *s) {
+    const word *w = (const word *)s;
+    return (struct key){{w[11] & 0xFFFF, (w[12] & 0xFFFF0000) | ((s->fixed & 0xFFFE) != 0), w[13] & 0xFF00FFFF, w[14] & 0xFFFFFF00}};
+}
+_Static_assert(__builtin_offsetof(struct section, window) == 46 && __builtin_offsetof(struct section, obj_windows) == 52
+    && __builtin_offsetof(struct section, math) == 56, "struct key");
+
 static int same(const struct record *a, const struct record *b) {
     const word *x = (const word *)a, *y = (const word *)b;
     if (a->parts != b->parts || x[9] != y[9]) return 0;
@@ -345,6 +354,8 @@ void math_prepare(uint32_t queue) {
     const uint32_t picture = PHYSICAL(DMEM(FRAMEBUFFER + queue)) + (DMEM(FB_OFFSET + queue) - 8) * SCREEN_WIDTH * 2 + 24;
     struct list first, second;
     struct record *r = math_list;
+    const struct record *known = 0;         // The last one that was filled, for a section with was
+    struct key was = {{0}};
     const uint32_t start = PHYSICAL(address) | 0x80000000u;
     first.to = (struct section *)start;     // Never in front of the section that is read next
     second.to = (struct section *)SCREEN_SECTIONS;
@@ -354,8 +365,23 @@ void math_prepare(uint32_t queue) {
     for (int i = 0; i < 240; i++, address += sizeof(struct section)) {
         struct section s = *cached(address);
         const uint32_t block = colors();
-        r->parts = r->screen = 0;
-        if (!(s.status & BLANK)) fill(r, &s);
+        if (s.status & BLANK) {
+            r->parts = r->screen = 0;
+            known = 0;
+        } else {
+            const struct key k = key(&s);
+            if (known && k.word[0] == was.word[0] && k.word[1] == was.word[1] && k.word[2] == was.word[2] && k.word[3] == was.word[3]) {
+                if (known != r) {
+                    r->parts = known->parts;
+                    r->screen = known->screen;
+                    for (int j = 0; j < r->parts; j++) r->part[j] = known->part[j];
+                }
+                r->color = s.fixed >> 1;
+                r->n64_color = s.fixed | 1;
+            } else fill(r, &s);
+            known = r;
+            was = k;
+        }
         const int math = r->parts, both = r->screen;
         screen |= both;
         if (math && s.end > line) {
