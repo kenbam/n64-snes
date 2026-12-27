@@ -4,7 +4,7 @@ This repository continues [ironangelo/sodium64](https://github.com/ironangelo/so
 
 - Branch `master`: Iron Angelo's branch, unchanged.
 - Branch `main`: `master` plus our commits.
-- Base: `ed21d60a80291a3e1da4269152fcf931d2f442a9` of 2026-12-26.
+- Base: `972790be3d7876b08bb27476721f6b41ae82f1fe` of 2026-12-27.
 
 ## How new work comes in
 
@@ -42,7 +42,6 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/rsp_main.S`, `rsp_mode7.S` | The palette is loaded with 1024 texels. It was one more than fits. |
 | `src/rsp_zrows.S` | The loop for the Mode 7 ground has a new order without waits. The results are the same. |
 | `src/rsp_main.S` | The state of the sprite tiles is loaded and stored only when it is needed. |
-| `src/rsp_main.S`, `rsp_mode7.S`, `ppu.S` | Only the changed blocks of video memory are copied for a picture. |
 | `src/memory.S` | `memory_map` lies 1 KB higher, so that its entries for bank 0 no longer share data cache lines with the first bytes of the game's RAM. |
 | `src/cpu_control.S`, `cpu_place.ld` | The loop that waits for a byte in memory lies where its instruction cache lines are little used (new file checks the address). |
 | `src/apu.S`, `apu_emitter.S` | A compiled block that crosses a 64-byte page is kept when its bytes are unchanged. It was compiled again after every write to one of its pages. |
@@ -109,3 +108,26 @@ The starting point was `1c52fc08` of 2026-12-22 with everything before it. The s
 | `cab4a5a5` | Iron Angelo | 2026-12-26 | Refresh Sodium64 project presentation and setup guide |
 | `e2e4d9ee` | ironangelo | 2026-12-26 | Fix byte-bus masking for CPU multiplication and division |
 | `ed21d60a` | Iron Angelo | 2026-12-26 | Fix SNES byte-width writes to multiplication and division registers |
+
+### After the common base `ed21d60a`
+
+All of these up to `972790be` are part of our history since the merge of 2026-12-27. Merge commits without own changes are left out.
+
+| Commit | Subject | In ours |
+|---|---|---|
+| `8af745a2`, `3962b7b6` | DSP-1 projection with a clipped view | As theirs, first taken as `e4f80d3d`. |
+| `30dbf3d5`, `bdd37596` | Bank of indirect HDMA | As theirs, first taken as `d2e27999`. |
+| `0ccafe58` | Windows with a fixed color on affine Mode 7 | As theirs, first taken as `e79c4a15`. |
+| `fccfe6b4` | Both Mode 7 regions with a subtract mask | As theirs, first taken as `31ef973e`. |
+| `0affbc78` | Last visible line before a forced blank | As theirs, first taken as `19da55a3`. |
+| `10633281` | APU timer update away from the BRR decoder | As theirs. The linker script `cpu_layout.ld` stands before ours, `cpu_place.ld`. |
+| `7b69c778` | Write back only changed groups of video memory | As theirs. |
+| `43357923` | List of changed video memory, made by the CPU | As theirs. It replaces our own way, where the RSP read the table of changes (`b9739f64`). In the USB build the data of `rsp_mode7.o` stays, because our column renderer lies there. |
+| `e691aab6` | SPC700 register base in generated blocks | As theirs. |
+| `1d6a5c81` | SPC700 state away from an opcode's cache lines | As theirs. |
+| `36e99aa0` | First visible pixel of background windows | Ours does the same without the two `nop`: `492587cc`. |
+| `f597c01b` | Mode 7 and sprite transfers, blocks across a page | Mostly the same as `fe835831`, `36260971`, `60424fb2` and `e3316fd8`. Theirs where only the form differed, our place for the memory map. |
+| `79f6bd58`, `99e01b95` | README and roadmap | Their roadmap. Our README stays, theirs of the common base is in `docs/README-ironangelo.md`. |
+| `972790be` | HDMA, SPC writes, BRR decoding, DSP-1 normalization | As theirs, with our time for HDMA table reads. |
+
+After every import, a trial merge shows what stands in the way of the next one: `git merge-tree --write-tree main upstream/master`. On 2026-12-27 it found 9 places in 7 files of `src` before this merge and none after it.
