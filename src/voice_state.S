@@ -13,6 +13,7 @@
 .globl voice_at_end
 .globl start_voices
 .globl clear_endx
+.globl attack_step
 
 .equ NON, 0x3D
 .equ ENDX, 0x7C
@@ -107,4 +108,19 @@ start_voices: // a1: value written to KON
 clear_endx: // Any value clears all bits
     sb zero, dsp_regs + ENDX
     jr ra
+    nop
+
+.align 5
+attack_step: // t8: offset - t0: envelope. From attack_mode
+    lbu t1, dsp_regs + 0x5(t8) // VxADSR1
+    andi t1, t1, 0xF
+    xori t1, t1, 0xF
+    bnez t1, 1f
+    li t2, 32
+    li t2, 1024
+1:
+    lhu t0, envelopes(t8)
+    addu t0, t0, t2
+    sh t0, envelopes(t8)
+    j attack_added
     nop

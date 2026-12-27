@@ -26,7 +26,7 @@
 #endif
 
 .globl dsp_regs, enabled, envelopes, counters, cur_samples, noise_sample // For voice_state.S
-.globl voice_loops, end_voice, write_kon
+.globl voice_loops, end_voice, write_kon, attack_added
 .globl dsp_sample
 .globl read_dspaddr
 .globl read_dspdata
@@ -456,10 +456,11 @@ time_noise:
 
 .align 5
 attack_mode: // t6: voice, t8: offset
-    // Increase the envelope by 32
-    lhu t0, envelopes(t8)
-    addi t0, t0, 32
-    sh t0, envelopes(t8)
+    // Increase the envelope by 32, or by 1024 at the fastest rate
+    j attack_step
+    nop
+    .word 0:5 // The rest keeps its address
+attack_added:
 
     // Switch to decay mode at level 0x7E0 and clip to 0x7FF
     blt t0, 0x7E0, attack_time
