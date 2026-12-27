@@ -390,7 +390,7 @@ lab_frame: // In place of input_flush, at the start of vertical blank
     sll t1, t1, 8
     srl t1, t1, 8
     sw t1, FRAMES + LAB_RING_RDP(t3)
-    li t1, 0xD0 // Work, RDP and cartridge are measured
+    li t1, 0x90 // Work and cartridge are measured. Without Sync Full the RDP never counts as done
     sw t1, FRAMES + LAB_RING_SAMPLES(t3)
 
     addiu t2, t2, 1
