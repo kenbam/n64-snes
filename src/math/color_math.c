@@ -299,6 +299,7 @@ static void load(const uint8_t *text, const uint8_t *data, const uint32_t words[
     job_transfer(0x1000, (uint32_t)text, 4096, 0);
     job_transfer(CONSTANTS, (uint32_t)data + CONSTANTS, 4096 - CONSTANTS, 0);
     while (SP_DMA_BUSY) {}
+    SP_PC = 0;
     DMEM(RDP_INIT + 0x4) = words[0];
     DMEM(RDP_INIT + 0xC) = words[1];
     DMEM(RDP_FILL + 0x30) = words[2];
