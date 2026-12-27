@@ -644,6 +644,8 @@ end_fill:
 
 .align 5
 rsp_frame:
+    lhu a0, cur_line
+rsp_submit:
 #ifdef SODIUM64_REMOTE
     // Count an actual guest boundary before optional renderer skipping.
     // Remote durations expire here, not at VI or rendered frame cadence.
@@ -663,7 +665,6 @@ remote_guest_count_done:
 #endif
     // Make a final frame section and get alternating queue indices
     lbu t5, queue_id // Next
-    lhu a0, cur_line
     move t4, ra
     jal make_section
     xori t6, t5, 4 // Current
@@ -1091,12 +1092,18 @@ write_inidisp: // a1: value
     li t2, 210
     lhu t1, cur_line
     ble t1, t2, set_bright
-    nop
-    lbu t1, frame_done
-    bnez t1, set_bright
-    nop
-    sb t0, frame_done
-    b rsp_frame
+    lui t3, %hi(frame_done)
+    lbu t2, %lo(frame_done)(t3)
+    bnez t2, set_bright
+    addiu t2, s5, -1
+    sb t0, %lo(frame_done)(t3)
+
+    // A CPU write during HBlank follows the row already captured. Keep
+    // that row when closing the previous section. A nonpositive budget
+    // can be HDMA at line entry, before next_line replenishes s5.
+    sltiu t2, t2, (341 - 274) * 4 - 1
+    b rsp_submit
+    addu a0, t1, t2
 
 set_bright:
     // Set the master brightness coefficient (0 or INIDISP[3:0]+1).
