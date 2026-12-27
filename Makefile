@@ -42,8 +42,8 @@ ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
 # New code comes last, so that the core keeps its addresses.
-LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o
-OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rsp_hires.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
+LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o
+OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
 ifneq ($(LAB),0)
 OFILES += $(BUILD_DIR)/src/lab.o
 $(PROJ_NAME).z64: $(BUILD_DIR)/lab.dfs
@@ -154,9 +154,9 @@ COMMA := ,
 $(BUILD_DIR)/src/rsp_clip.o: Makefile
 # Only the 1000 bytes that take the place of draw_bg. They lie where rsp_mode7.o has a
 # copy of the RSP data that is never loaded, so the image does not grow.
-SLOTS := $(BUILD_DIR)/src/rsp_hires.bin
+SLOTS := $(BUILD_DIR)/src/rsp_hires.bin $(BUILD_DIR)/src/rsp_black.bin
 $(BUILD_DIR)/src/rsp_mode7.o: $(SLOTS)
-$(BUILD_DIR)/src/rsp_%.bin: src/rsp_%.S src/rsp_main.S src/defines.h Makefile
+$(BUILD_DIR)/src/rsp_%.bin: src/rsp_%.S src/rsp_main.S src/rsp_black_slot.inc src/defines.h Makefile
 	@mkdir -p $(dir $@)
 	@echo "    [RSP] $<"
 	$(N64_CC) $(RSPASFLAGS) -L$(N64_LIBDIR) -nostartfiles -Wl,-Trsp.ld -Wl,--gc-sections -o $(basename $@).elf $<

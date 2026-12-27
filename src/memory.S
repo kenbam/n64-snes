@@ -152,7 +152,7 @@ write_iomap:
     .word write_w34sel, write_wobjsel, write_wh0, write_wh1 // 0x2124-0x2127
     .word write_wh2, write_wh3, write_wbglog, write_wobjlog // 0x2128-0x212B
     .word write_tm, write_ts, write_tmw, write_tsw // 0x212C-0x212F
-    .word write_cgwsel, write_cgadsub, write_coldata, write_setini // 0x2130-0x2133
+    .word write_color_select, write_cgadsub, write_coldata, write_setini // 0x2130-0x2133
     .word write_unk:(0x213F - 0x2133) // 0x2134-0x213F
     .word write_apuio0, write_apuio1, write_apuio2, write_apuio3 // 0x2140-0x2143
     .word write_apuio0, write_apuio1, write_apuio2, write_apuio3 // 0x2144-0x2147

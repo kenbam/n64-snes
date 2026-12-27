@@ -531,6 +531,9 @@ next_layer:
 
     // Fixed renderer overlay begins on a 64-bit DMA boundary.
     .align 3
+#ifdef BLACK
+#include "rsp_black_slot.inc"
+#else
 draw_bg:
 #ifdef HIRES
     // This version of the slot only draws modes 5 and 6
@@ -1028,6 +1031,7 @@ draw_mode7_entry:
     // Fault stub: request the real Mode7 renderer only when dispatch needs it.
     b overlay_load_mode7
     nop
+#endif
 #endif
 
 
