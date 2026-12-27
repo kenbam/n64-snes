@@ -15,6 +15,7 @@ for t in test_cpu_relative_branches test_apu_lookup_reset test_spc_address_wrap 
     run $t.py "$elf"
 done
 run check_rsp_branch_delay_slots.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf" "$rsp/rsp_zrows.elf" "$rsp/rsp_hires.elf" "$rsp/rsp_black.elf" "$rsp/rsp_columns.elf" $(ls "$rsp"/rsp_math.elf "$rsp"/rsp_combine.elf 2>/dev/null)
+run ../tools/lab/rsp_stops.py "$rsp"/rsp_*.elf
 run test_window_linked.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf"
 run test_rsp_bg_start.py "$rsp/rsp_main.elf"
 run test_mode7_scale.py "$elf" "$rsp/rsp_mode7.elf"
