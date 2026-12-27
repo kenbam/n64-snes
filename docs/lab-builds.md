@@ -20,4 +20,3 @@ What the numbers mean:
 
 With a job, the core switches on the SC64's setting for writes to cartridge memory, because the results go there. It is the only command a lab build sends. The cartridge does not keep it, and the card and the flash memory are not touched.
 
-`make LAB=1 COUNT_RDP_WAIT=1` counts how often the RSP goes through the loop in `rdp_send` that waits for the RDP, and `COUNT_RDP_WAIT=2` counts the calls. The number is at offset `0x234` of the block and starts at `0x39000000`. The difference of the two is the wait. Not for games with Mode 7, whose part of the renderer calls `rdp_send` at its normal address.

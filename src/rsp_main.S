@@ -1371,15 +1371,10 @@ next_object:
     // This keeps x=255 available as an ordinary legal lower/upper endpoint.
     addi t8, t8, 2
     sll t2, t2, 1
-#ifdef COUNT_RDP_WAIT // Two words shorter
-    bne t8, t2, obj_window_segment
-    nop
-#else
     beq t8, t2, obj_windows_done
     nop
     b obj_window_segment
     nop
-#endif
 
 obj_windows_done:
     // Restore this section's full scissor bounds before later layers render.
@@ -1848,24 +1843,10 @@ dma_wait:
 
 
 rdp_send: // a0: start address, a1: end address
-#ifdef COUNT_RDP_WAIT
-    // Count the passes of the loop (1) or the calls (2). The word is in Set Blend Color,
-    // whose first 24 bits have no meaning, and that command is only sent once.
-    lw t0, RDP_INIT + 8
-    addiu t0, t0, 1
-    sw t0, RDP_INIT + 8
-#endif
-#if COUNT_RDP_WAIT == 2
-rdp_wait:
-    mfc0 t0, COP0_DP_STATUS
-    andi t0, t0, 0x40
-    bnez t0, rdp_wait
-#else
     // Wait for the RDP to be ready and then send commands
     mfc0 t0, COP0_DP_STATUS
     andi t0, t0, 0x40 // Command busy
     bnez t0, rdp_send
-#endif
     mtc0 a0, COP0_DP_START
     mtc0 a1, COP0_DP_END
 ret_jump:
@@ -1913,16 +1894,10 @@ hcomp_cgram_pair_ready:
     lw a1, HCOMP_RAW_PALETTE_PTRS(sp)
     add a1, a1, t0
     li a0, HCOMP_CGRAM_WRITE_SCRATCH
-#ifdef COUNT_RDP_WAIT // One word shorter
-    addiu ra, zero, %lo(hcomp_cgram_consume)
-    b dma_write
-    li a2, 0x7
-#else
     jal dma_write
     li a2, 0x7
     b hcomp_cgram_consume
     nop
-#endif
 
 hcomp_cgram_marker:
     b hcomp_cgram_return
