@@ -314,16 +314,16 @@ jit_emit_return:
     or t0, t0, s2
 
     // Snapshot the bytes read by jit_read8 while the guest is stopped.
-    // A wrapped span, a page crossing or the IPL page recompiles normally.
+    // A wrapped span or one that touches the IPL page recompiles normally.
     lw t0, jit_pointer
-    xor t4, s0, a0
-    srl t4, t4, 6
-    bnez t4, jit_publish_lookup
+    li t5, 0x3FF
+    srl t4, a0, 6
+    beq t4, t5, jit_publish_lookup
     sb zero, JIT_SOURCE_LENGTH(t0)
     srl t4, s0, 6
-    li t5, 0x3FF
     beq t4, t5, jit_publish_lookup
     subu t3, a0, s0
+    nop
     sltiu t5, t3, JIT_SOURCE_MAX + 1
     beqz t5, jit_publish_lookup
     nop

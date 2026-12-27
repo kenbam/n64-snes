@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify linked lookup publication, invalidation and replay with exact bounds."""
 import argparse
+import random
 from collections import ChainMap
 from linked_cpu_regression import CPU, load_elf, sx32
 from spc_lookup import jit_header
@@ -208,17 +209,66 @@ def check_source_revalidation(memory, symbols, pc=0x0280, can_reuse=True):
         assert cpu.blob(header - 20, 5) == b'\x04\xe8\x31\x2f\x00'
     else:
         assert cpu.read(header - 20, 1) == 0
+    end_tag = symbols['jit_tags'] + ((pc + 4) // 64) * 4
     unrelated = pc & ~63 if pc & 63 else pc + 15
     write_spc(unrelated, 0x72)
     assert cpu.read(tag) != cpu.read(header + 4)
     after_unrelated = dispatch(0x31)
     if can_reuse:
         assert after_unrelated == original, 'unrelated page write forced recompilation'
-        assert cpu.read(header + 4) == cpu.read(header + 8) == cpu.read(tag)
+        assert cpu.read(header + 4) == cpu.read(tag) and cpu.read(header + 8) == cpu.read(end_tag)
+        if end_tag != tag:
+            write_spc((pc + 4 & ~63) + 20, 0x72)
+            assert cpu.read(end_tag) != cpu.read(header + 8)
+            assert dispatch(0x31) == original, 'unrelated write to the second page forced recompilation'
+            assert cpu.read(header + 4) == cpu.read(tag) and cpu.read(header + 8) == cpu.read(end_tag)
     else:
         assert after_unrelated != original, 'ineligible source skipped recompilation'
     write_spc(pc + 1, 0x42)
     assert dispatch(0x42) != after_unrelated, 'changed operand reused old code'
+
+
+def check_changed_code(memory, s, count=400):
+    """Change code and data at random on both sides of a page border. The old code must never run."""
+    changed = [0, 0]
+    reused = 0
+    for pc in (0x027c, 0x027d, 0x027e, 0x027f):
+        rng = random.Random(pc)
+        cpu = CPU(memory.copy())
+        ram = s['apu_ram']
+        cpu.write(s['apu_clock'], 21, 1)
+        cpu.write(ram + pc, 0xe8312f00)  # MOV A,#$31; BRA +0
+
+        def write_spc(address, value):
+            cpu.pattern()
+            cpu.regs[4], cpu.regs[5], cpu.regs[19] = address, value, 4096
+            cpu.execute(s['apu_write8'])
+
+        for step in range(count):
+            for _ in range(rng.randrange(3)):
+                kind = rng.randrange(4)
+                if kind == 0:  # the value that MOV loads
+                    address, value = pc + 1, rng.randrange(256)
+                elif kind == 1:  # where BRA goes
+                    address, value = pc + 3, rng.randrange(0x20)
+                elif kind == 2:  # another opcode of the same length: MOV A,#n or OR A,#n
+                    address, value = pc, rng.choice((0xe8, 0x08))
+                else:  # data beside the code
+                    address, value = rng.choice((rng.randrange(0x240, pc), rng.randrange(pc + 4, 0x2c0))), rng.randrange(256)
+                if kind < 3 and cpu.read(ram + address, 1) != value:
+                    changed[address >= 0x280] += 1
+                write_spc(address, value)
+            code = cpu.blob(ram + pc, 4)
+            cpu.write(s['apu_count'], pc, 2)
+            cpu.write(s['apu_accum'], 0x81, 1)
+            before = cpu.read(s['jit_pointer'])
+            cpu.pattern()
+            cpu.regs[19], cpu.regs[7] = 4096, 0
+            cpu.execute(s['apu_execute'], stop=s['cpu_execute'])
+            assert cpu.read(s['apu_accum'], 1) == code[1] | (0x81 if code[0] == 8 else 0), ('old code ran', hex(pc), step)
+            assert cpu.read(s['apu_count'], 2) == pc + 4 + code[3], ('old branch ran', hex(pc), step)
+            reused += cpu.read(s['jit_pointer']) == before
+    assert min(changed) > 100 and reused > 100, (changed, reused)
 
 
 def check_dispatch_words(memory, s):
@@ -500,9 +550,12 @@ def main():
     revalidation_cases = 0
     if 'revalidate_jit_source' in symbols:
         check_source_revalidation(memory, symbols)
-        for pc in (0x027c, 0x027e, 0xffc0):
+        for pc in (0x027c, 0x027d, 0x027e, 0x027f):
+            check_source_revalidation(memory, symbols, pc=pc)
+        for pc in (0xffbc, 0xffbe, 0xffc0):
             check_source_revalidation(memory, symbols, pc=pc, can_reuse=False)
-        revalidation_cases = 4
+        revalidation_cases = 8
+        check_changed_code(memory, symbols)
         cpu = CPU(memory.copy())
         mismatch_branch = symbols['compare_jit_source'] + 8
         assert cpu.read(mismatch_branch) >> 26 == 5
@@ -513,7 +566,13 @@ def main():
             assert str(error) == 'stale instruction material'
         else:
             raise AssertionError('source mismatch fault accepted')
-        faults += 1
+        try:
+            check_changed_code(cpu.memory, symbols, 100)
+        except AssertionError as error:
+            assert str(error).startswith("('old")
+        else:
+            raise AssertionError('changed code across the border accepted')
+        faults += 2
     if publications:
         cpu = CPU(memory.copy())
         stores = [pc for pc in range(symbols['jit_publish_lookup'], symbols['jit_lookup_published'], 4)

@@ -140,10 +140,10 @@ apu_execute:
     blez t0, jit_check_header
     srl t2, t0, 16
     andi t3, t0, 0xFFFF
-    lui t4, (JIT_BUFFER - 0x20000000) >> 16
+    lui t0, (JIT_BUFFER - 0x20000000) >> 16
     sll t3, t3, 2
     bne t6, t2, revalidate_jit_source_from_entry
-    or t0, t4, t3
+    or t0, t0, t3
     jr t0
     nop
 
@@ -165,7 +165,7 @@ jit_check_header:
 revalidate_jit_source_from_entry:
     addiu t0, t0, -JIT_TAG_FIELDS_SIZE
 revalidate_jit_source:
-    // Only same-page blocks with a stored source span reach the compare.
+    // Only blocks with a stored source span reach the compare.
     lbu t1, JIT_SOURCE_LENGTH(t0)
     beqz t1, compile_block
     srl t2, s0, 6
@@ -175,22 +175,24 @@ revalidate_jit_source:
     addu t2, t2, t3
     addiu t3, t0, JIT_SOURCE_BYTES
 compare_jit_source:
-    lbu t4, 0(t2)
+    lbu a0, 0(t2)
     lbu t5, 0(t3)
-    bne t4, t5, compile_block
+    bne a0, t5, compile_block
     addiu t2, t2, 1
     addiu t1, t1, -1
     bnez t1, compare_jit_source
     addiu t3, t3, 1
 
-    // Saved spans never cross a page. After an unrelated write use the
-    // original two-tag lookup until this block is next recompiled.
+    // A saved span lies in one page or in two. After an unrelated write use
+    // the original two-tag lookup until this block is next recompiled.
+    lhu t1, 2(t0)
     sw t6, 4(t0)
-    sw t6, 8(t0)
+    addu t1, t4, t1
+    lw t1, %lo(SPC_TAGS)(t1)
     sw t0, %lo(SPC_LOOKUP)(t7)
     addiu t0, t0, JIT_TAG_FIELDS_SIZE
     jr t0
-    nop
+    sw t1, 8 - JIT_TAG_FIELDS_SIZE(t0)
 
 .align 5
 apu_halted:
