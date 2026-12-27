@@ -477,7 +477,12 @@ cpu_beq: // BEQ disp8
     li s5, 0
 
 // Keep the uncommon extension after the existing hot text in the link map.
+// Its loop runs in turns with cpu_beq. This place keeps them out of the same
+// instruction cache lines; cpu_place.ld checks it.
 .pushsection .gnu.linkonce.t.cpu_dp_poll, "ax", @progbits
+.balign 0x400
+.space 0x300
+.globl try_dp_poll
 try_dp_poll:
     // The taken BEQ -4 targets a possible LDA dp / BEQ pair. Only admit
     // ordinary system-bank ROM and a complete pair within one bank.

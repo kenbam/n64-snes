@@ -86,7 +86,7 @@ N64_MKSPRITE = $(N64_BINDIR)/mksprite
 
 N64_ASFLAGS = -mtune=vr4300 -march=vr4300 -Wa,--fatal-warnings
 N64_RSPASFLAGS = -march=mips1 -mabi=32 -Wa,--fatal-warnings
-N64_LDFLAGS = -L$(N64_LIBDIR) -Tn64.ld -Tsrc/mode7_memory.ld --gc-sections
+N64_LDFLAGS = -L$(N64_LIBDIR) -Tn64.ld -Tsrc/mode7_memory.ld -Tsrc/cpu_place.ld --gc-sections
 ifeq ($(REMOTE),1)
 N64_ASFLAGS += -DSODIUM64_REMOTE=1
 N64_LDFLAGS += -Tsrc/usb_bench_memory.ld
