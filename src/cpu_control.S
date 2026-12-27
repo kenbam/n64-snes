@@ -322,6 +322,7 @@ cpu_rts: // RTS
     lhu s0, (s1)
     MEM_READ16 1(s0), internal=3
     addi t0, v0, 1
+    andi t0, t0, 0xFFFF
     lui t1, 0xFFFF
     and s7, s7, t1
     add s7, s7, t0

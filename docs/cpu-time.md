@@ -35,4 +35,5 @@ Known differences:
 - Data in fast ROM still counts 8 cycles a byte.
 - `$4016` and `$4017` count 6 cycles instead of 12.
 - An interrupt handler that starts in bank 0 keeps the speed of the interrupted code until its first long jump.
+- Code that runs over the end of a bank goes on in the next one. Checking that in every instruction would cost speed.
 - Addresses that wrap at the end of a bank, or of the stack page in 6502 mode, read the wrong byte.
