@@ -17,7 +17,7 @@
     along with sodium64. If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "defines.h"
+#include "macros.h"
 
 .globl ppu_event
 .globl section_init
@@ -286,9 +286,11 @@ skip_section:
     nop
 
 next_line:
-    // Offset all cycle counts for the next event
+    // Offset all cycle counts for the next event. The CPU has paid for the opcode that
+    // it found at the end of the line, and will fetch it again.
     li a0, 341 * 4
-    addi s5, s5, 341 * 4 - REFRESH_CYCLES // CPU
+    FAST_ROM -2
+    addi s5, s5, 341 * 4 - REFRESH_CYCLES + LINE_REFUND // CPU
     add s3, s3, a0 // APU
     jal offset_timers
     add a3, a3, a0 // DSP

@@ -27,6 +27,7 @@
 #ifdef OLD_CPU_TIME
 #define INTERNAL_CYCLE 0
 #define REFRESH_CYCLES 0
+#define LINE_REFUND 0
 #define DMA_START 0
 #define DMA_CHANNEL 0
 #define cpu_abx8 cpu_abx
@@ -35,6 +36,7 @@
 #else
 #define INTERNAL_CYCLE 6
 #define REFRESH_CYCLES 40 // The CPU stands still for this long in every line
+#define LINE_REFUND 8 // The opcode that the CPU fetches twice, before and after the end of a line
 #define DMA_START 16 // One cycle of 8 and two waits for the clock, about 4 each on average
 #define DMA_CHANNEL 8
 #endif

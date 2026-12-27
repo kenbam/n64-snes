@@ -5,6 +5,7 @@ The SNES has 1364 master cycles in a line. The core takes away what each instruc
 - 6 cycles for each internal CPU cycle, the ones without a memory access;
 - 40 cycles in each line for the memory refresh, during which the CPU stands still;
 - 6 instead of 8 cycles for each byte of an instruction in banks `$80` to `$FF` once `$420D` has switched fast ROM on;
+- nothing for the second fetch of the opcode at the end of a line, which the core reads again after the line event. It used to pay twice, 8 cycles in every line;
 - 16 cycles for each DMA and for each line with HDMA switched on, and 8 for each channel. The 16 stand for one cycle of 8 and two waits for the clock that take about 4 each on average. HDMA costs the 16 even after all its channels are done, until `$420C` is 0.
 
 `make OLD_CPU_TIME=1` builds the original way.
