@@ -1129,14 +1129,19 @@ draw_obj:
     sll t0, t0, 14
     andi t3, t1, 0x18 // Gap
     or t0, t0, t3
-    li v1, 0 // Cache status: 0 = not loaded, 1 = loaded, -1 = changed
-    beq t0, t2, start_objects
+    beq t0, t2, load_objcache
     sh t0, CACHE_BASES + 8
 
     // Reset the tile cache if something changed
-    li v1, -1
     j clear_cache
     lw ra, CACHE_RETS + 4
+
+load_objcache:
+    // Load the previous cache status if it's still valid
+    li a0, TILE_TABLE
+    lw a1, CACHE_PTRS + 12
+    jal dma_read
+    li a2, 0x1FF
 
 start_objects:
     // DMA the current priority's object cache list from RDRAM
@@ -1149,15 +1154,18 @@ start_objects:
 
     // Preserve the current combined Main/Sub screen-enable contract, but use
     // exact W1/W2 selection and OBJ OR/AND/XOR/XNOR logic when enabled.
-    lhu t0, TSW // And TMW
-    andi t0, t0, 0x1010
+    lbu t0, TMW
+    lbu t1, TSW
+    or t0, t0, t1
+    andi t0, t0, 0x10
     beqz t0, obj_no_windows
     lbu a0, WOBJSEL
     andi a0, a0, 0xF
     lbu a1, WOBJLOG
     andi a1, a1, 0x3
-    jal calc_window_spans
     li a2, 0 // Return !selected = layer-visible pixels
+    jal calc_window_spans
+    nop
 
     lbu t2, WIN_COUNT
     beqz t2, obj_windows_done
@@ -1220,15 +1228,6 @@ check_object:
     // Get the OAM index and read object data
     sll t9, t0, 2
     andi t9, t9, 0x1FC
-
-    // The first object in this section needs the cache status
-    bnez v1, 1f
-    li a0, TILE_TABLE
-    lw a1, CACHE_PTRS + 12
-    jal dma_read
-    li a2, 0x1FF
-    li v1, 1
-1:
     lw t1, OAM(t9)
 
     // Update mirroring using the shared function
@@ -1299,7 +1298,8 @@ no_gap:
     // Clear the VRAM dirty bit and reset affected cache entries
     andi t2, t2, 0xF
     sb t2, VRAM_TABLE(t0)
-    andi t1, s5, 0x1FE
+    andi t1, s5, 0x1
+    sub t1, s5, t1
     sh zero, TILE_TABLE(t1)
 
 check_objcache:
@@ -1310,7 +1310,6 @@ check_objcache:
     ori t0, t4, 0x1 // Cache bit
     beq t0, t2, skip_objdecode
     sb t0, TILE_TABLE(s5)
-    li v1, -1
 
     // Load the tile's character data from VRAM
     li a0, CHAR_DATA
@@ -1372,7 +1371,9 @@ next_object:
     // This keeps x=255 available as an ordinary legal lower/upper endpoint.
     addi t8, t8, 2
     sll t2, t2, 1
-    bne t8, t2, obj_window_segment
+    beq t8, t2, obj_windows_done
+    nop
+    b obj_window_segment
     nop
 
 obj_windows_done:
@@ -1382,8 +1383,7 @@ obj_windows_done:
     li a1, RDP_FILL + 16
 
 obj_finish_objects:
-    // Update the object tile cache status if it changed
-    bgez v1, next_layer
+    // Update the object tile cache status when finished
     li a0, TILE_TABLE
     lw a1, CACHE_PTRS + 12
     jal dma_write
