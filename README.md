@@ -9,6 +9,10 @@ If you just want to play, use a release from Iron Angelo's project. This reposit
 
 What differs from Iron Angelo's version, and how new work is taken over, is in [UPSTREAM.md](UPSTREAM.md). Please don't report problems with this version to either author.
 
+## Speed
+
+No game has been timed on a console yet, so there is no promise of full speed. What was measured where is in [docs/drawing-time.md](docs/drawing-time.md).
+
 ## Build
 
 The pinned tools and the scripts that build every version twice and compare the result are described in [docs/builds.md](docs/builds.md).

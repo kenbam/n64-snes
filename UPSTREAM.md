@@ -37,6 +37,9 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/apu_emitter.S` | An audio CPU store to a port starts a new block (`audio_ports.S`, new file). `OLD_APU_PORTS=1` builds the old way. |
 | `src/dma.S` | Clearing a bit of `$420C` in the middle of a picture stops the channel. `scripts/test_oam_dma.py` expects that. |
 | `src/rsp_main.S` | Tile data of backgrounds wraps at the end of video memory. |
+| `src/rsp_zrows.S` | The loop for the Mode 7 ground has a new order without waits. The results are the same. |
+| `src/rsp_main.S` | The state of the sprite tiles is loaded and stored only when it is needed. |
+| `tools/draw/` | Simulator for the drawing time (new files). `rsp.cpp` and `rsp.h` come from [n64-snes-audio](https://github.com/kenbam/n64-snes-audio) `2dc576fb7235db25af6bff86a8c384031fe3faa4` with additions. |
 | `scripts/test_cpu_relative_branches.py`, `test_hdma.py`, `test_oam_dma.py`, `test_vram_dma.py` | Accept both CPU timings. |
 
 ## Imported commits
