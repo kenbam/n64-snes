@@ -16,6 +16,8 @@ Iron Angelo's project moves daily. A new version is taken like this:
 4. Move `master` forward, merge it into `main`, and run the comparison with the reference emulators.
 5. Add the commits to the table below.
 
+In new code that sends `SYNC_FULL`, check the wait behind it. It has to end only when all of `0x770` in `DP_STATUS` is clear, or at the DP interrupt. On a console the command bit (`0x40`) alone goes off too early, and commands sent then can hang the RDP until the power is switched off. All places in the code were read for this on 2026-12-27.
+
 Our own changes stay small and apart, in new files where that is possible, so that step 4 stays easy.
 
 ## Our changes to existing files
