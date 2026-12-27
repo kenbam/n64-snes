@@ -8,11 +8,11 @@ Milliseconds per picture, from pictures recorded in gopher64 and replayed in the
 
 | Recorded pictures | before | now |
 |---|---|---|
-| F-Zero, race (7) | 23.0 | 19.7 |
-| F-Zero, title (7) | 7.3 | 6.8 |
-| The Legend of Zelda: A Link to the Past (14) | 7.5 | 7.4 |
-| Super Mario World (14) | 9.1 | 9.0 |
-| Donkey Kong Country (14) | 6.9 | 6.9 |
+| F-Zero, race (7) | 23.0 | 19.5 |
+| F-Zero, title (7) | 7.3 | 6.3 |
+| The Legend of Zelda: A Link to the Past (14) | 7.5 | 7.0 |
+| Super Mario World (14) | 9.1 | 8.6 |
+| Donkey Kong Country (14) | 6.9 | 6.4 |
 
 So F-Zero's race is still too slow for 60 pictures per second. The others fit, unless the RDP needs far more time than assumed: with twice the time, Super Mario World would need about 15 ms.
 
@@ -20,6 +20,7 @@ What was made faster:
 
 - The ground in Mode 7 is calculated pixel by pixel in `src/rsp_zrows.S`. The loop lost half of its time waiting for values it had just loaded, and it took a branch for almost every pixel. Now a vector compare marks the pixels that need another map entry, and the loop has no waits: 7.6 cycles per pixel instead of 10.9.
 - The table with the state of the sprite tiles was loaded and stored for every sprite priority in every section of the picture, 416 transfers per picture in F-Zero's race. Now it is loaded when the first sprite of a section is drawn, and stored when a tile was decoded.
+- The RSP copied all 64 KB of video memory for every picture. Now it reads the table of changes first and copies only the 1 KB blocks that changed. This saves 0.4 to 0.5 ms, and less in F-Zero's race, which changes more of it.
 
 Larger blocks in the ground's map cache, 16 or 32 bytes instead of 8, cost the same per transfer but gained nothing in total.
 
