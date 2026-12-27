@@ -51,6 +51,12 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/scale_rows.inc`, `mode7_memory.ld`, `scripts/test_mode7_rows.py` | The Mode 7 row records lie 256 bytes higher, to leave room for more code. |
 | `tools/sound/` | A test program for these registers and its comparison with snes_spc, which is in n64-snes-audio (new files). |
 | `tools/lab/interrupts.py` | Checks in the finished program that interrupts bring every register back with 64 bits (new file). |
+| `src/upper.S`, `src/upper/` | With 8 MB of memory, code in the upper 4 MB, and jobs for the RSP behind the graphics (new files). |
+| `src/math.S`, `src/math/`, `rsp_math.S`, `rsp_combine.S` | Color math on layers and palette changes between sections, with 8 MB of memory (new files), see [docs/color-math.md](docs/color-math.md). `OLD_MATH=1` builds without it. |
+| `src/rsp_main.S` | Parts inside `#ifdef MATH` for `rsp_math.S`. |
+| `src/rsp_main.S`, `rsp_mode7.S` | The end of a picture also raises the RSP's interrupt, which only `src/upper.S` switches on. |
+| `src/main.S`, `ppu.S`, `lab.S`, `columns.S`, `black.S`, `rom_memory.S` | Labels for `src/upper.S` and `math.S`, and the call that connects them with 8 MB. |
+| `tools/math/` | A test for `rsp_combine.S` (new file). |
 | `tools/draw/` | Simulator for the drawing time (new files). `rsp.cpp` and `rsp.h` come from [n64-snes-audio](https://github.com/kenbam/n64-snes-audio) `2dc576fb7235db25af6bff86a8c384031fe3faa4` with additions. |
 | `scripts/test_cpu_relative_branches.py`, `test_hdma.py`, `test_oam_dma.py`, `test_vram_dma.py` | Accept both CPU timings. |
 

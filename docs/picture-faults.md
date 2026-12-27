@@ -23,6 +23,8 @@ Found with random scenes and the reference emulators MesenCE and ares. The formu
 
 ## Color math
 
-- Sprites and layers that are only on the sub screen appear on the main screen.
-- With math on only some layers, $2130 bits 6 and 7 are approximate: the fixed color is added to the backdrop before it is clipped to black.
-- Frames with modes 5 to 7 ignore $2130 bits 6 and 7.
+With 8 MB of memory color math on layers is calculated, see [color-math.md](color-math.md). What is left:
+
+- With 4 MB only a few cases of math on layers are drawn. In the others the layers appear without it.
+- Then sprites and layers that are only on the sub screen appear on the main screen, and $2130 bits 6 and 7 are approximate.
+- Pictures with modes 5 to 7 only have math with the fixed color, and ignore $2130 bits 6 and 7.

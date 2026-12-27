@@ -42,11 +42,22 @@ OFILES := $(subst $(MEM_OBJ),$(BEFORE_RAM) $(MEM_OBJ),$(filter-out $(BEFORE_RAM)
 ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
+# These lie in the upper 4 MB, together with the C code. See src/upper/memory.ld
+UPPER_OBJS := $(patsubst %,$(BUILD_DIR)/src/%.o,upper math rsp_math rsp_combine)
 # New code comes last, so that the core keeps its addresses.
 LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o $(BUILD_DIR)/src/voice_state.o
-OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(BUILD_DIR)/src/rsp_columns.o $(BUILD_DIR)/src/columns.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
+OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(UPPER_OBJS) $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(BUILD_DIR)/src/rsp_columns.o $(BUILD_DIR)/src/columns.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
 # This one fills the room that rsp_mode7.o leaves, see SLOTS.
 OFILES := $(subst $(BUILD_DIR)/src/rsp_mode7.o,$(BUILD_DIR)/src/rsp_mode7.o $(BUILD_DIR)/src/columns.o,$(OFILES))
+# With 8 MB of memory color math runs on the RSP. OLD_MATH=1 builds without it. The remote
+# and profile builds use its memory
+ifneq ($(filter 1,$(REMOTE) $(PROFILE)),)
+OLD_MATH := 1
+endif
+UPPER_FLAGS := -DOLD_SOUND
+ifneq ($(OLD_MATH),1)
+OFILES += $(patsubst %,$(BUILD_DIR)/src/%.o,upper upper/jobs math math/color_math rsp_math rsp_combine)
+endif
 ifneq ($(LAB),0)
 OFILES += $(BUILD_DIR)/src/lab.o
 $(PROJ_NAME).z64: $(BUILD_DIR)/lab.dfs
@@ -113,6 +124,13 @@ ifeq ($(OLD_APU_PORTS),1)
 N64_ASFLAGS += -DOLD_APU_PORTS
 endif
 
+N64_ASFLAGS += $(UPPER_FLAGS)
+ifeq ($(OLD_MATH),1)
+N64_ASFLAGS += -DNO_UPPER
+else
+N64_LDFLAGS += -Tsrc/upper/memory.ld
+endif
+
 ifneq ($(LAB),0)
 N64_ASFLAGS += -DSODIUM64_LAB=$(LAB) -DLAB_DIRTY=$(LAB_DIRTY)
 N64_ASFLAGS += -DLAB_COMMIT=$(shell echo $(LAB_COMMIT) | sed 's/../,0x&/g; s/,//')
@@ -133,6 +151,7 @@ COMMA := ,
 	$(N64_SYM) $< $<.sym
 	cp $< $<.stripped
 	$(N64_STRIP) -s $<.stripped
+	$(if $(filter 1,$(OLD_MATH)),,$(N64_OBJCOPY) --change-section-address .upper=0x80240000 $<.stripped)
 	$(N64_ELFCOMPRESS) -o $(dir $<) -c 1 $<.stripped
 	@rm -f $@
 	DFS_FILE="$(filter %.dfs, $^)"; \
@@ -194,6 +213,7 @@ $(BUILD_DIR)/%.o: %.S
 		$(N64_SIZE) -G $$BINARY; \
 		$(N64_LD) -relocatable $$TEXTSECTION.o $$DATASECTION.o -o $@; \
 		if [ "$$FILENAME" = "rsp_zrows" ]; then $(N64_OBJCOPY) --rename-section .data=keep.data.zrows $@; fi; \
+		case "$$FILENAME" in rsp_math|rsp_combine) $(N64_OBJCOPY) --rename-section .data=upper.$$FILENAME $@;; esac; \
 		rm $$TEXTSECTION.bin $$DATASECTION.bin $$TEXTSECTION.o $$DATASECTION.o; \
 	else \
 		echo "    [AS] $<"; \
@@ -203,6 +223,21 @@ $(BUILD_DIR)/%.o: %.S
 $(BUILD_DIR)/src/remote_control_c.o: src/remote_control.c src/remote_control.h Makefile
 	@mkdir -p $(dir $@)
 	$(N64_CC) -c -Os -std=c11 -march=vr4300 -mtune=vr4300 -mabi=o64 -mno-abicalls -fno-pic -G0 -ffreestanding -fno-builtin -fno-stack-protector -Wall -Wextra -Werror -o $@ $<
+
+# C code in the upper 4 MB
+define COMPILE_UPPER
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $<"
+	$(N64_CC) -c -O2 -std=gnu11 -march=vr4300 -mtune=vr4300 -mabi=o64 -mno-abicalls -fno-pic -G0 -ffreestanding -fno-builtin -fno-common -fno-stack-protector -fno-toplevel-reorder -Wall -Wextra -Werror $(UPPER_FLAGS) $(if $(filter-out 0,$(LAB)),-DSODIUM64_LAB) -o $@ $<
+	$(N64_OBJCOPY) --rename-section .text=upper.text --rename-section .rodata=upper.rodata --rename-section .data=upper.data --rename-section .bss=upper.bss,alloc,load,data,contents $@
+endef
+$(BUILD_DIR)/src/rsp_math.o: src/rsp_main.S
+$(BUILD_DIR)/src/upper.o $(BUILD_DIR)/src/math.o: src/upper/bridge.inc
+$(BUILD_DIR)/src/upper/%.o $(BUILD_DIR)/src/math/%.o: src/upper/jobs.h Makefile
+$(BUILD_DIR)/src/upper/%.o: src/upper/%.c
+	$(COMPILE_UPPER)
+$(BUILD_DIR)/src/math/%.o: src/math/%.c
+	$(COMPILE_UPPER)
 
 %.elf: $(N64_LIBDIR)/n64.ld
 	@mkdir -p $(dir $@)

@@ -1,0 +1,21 @@
+# Color math
+
+The SNES can add a second picture, the sub screen, or one fixed color to the main picture, or subtract them, and halve the result. Games use it for water, fog, shadows, light and transparent layers. The original core has no calculation for this. It recognizes a few cases that the N64 can draw another way, and otherwise shows the layers as if there was no math.
+
+With 8 MB of memory the RSP now calculates it, in a job behind the drawing:
+
+1. When a picture is done, `src/math/color_math.c` looks through its sections. If no layer takes part, or one of the original special cases fits, nothing changes.
+2. Otherwise a variant of the drawing program (`src/rsp_math.S`) draws the main screen. The lowest bit of each pixel, which the picture itself doesn't need, says if it takes part.
+3. If the sub screen is needed, the same program draws it into its own buffer. There the bit says if a layer is at that pixel.
+4. `src/rsp_combine.S` calculates the picture line by line, 32 pixels at a time, with the five bits per color of the SNES. Windows for the color math split a line into up to seven parts.
+
+Sections that only differ in the fixed color or in the color window are drawn as one, so a gradient over the whole height costs less drawing than before.
+
+The same variant changes single colors of the palette between sections. Before, all lines had the colors from the end of the picture.
+
+With 4 MB of memory everything is as before, because the programs and the second buffer don't fit. `make OLD_MATH=1` builds without all this.
+
+## What is missing
+
+- Pictures with modes 5 to 7 are drawn the old way.
+- A gradient or wave that changes a register other than the fixed color, the color window or the backdrop on each line still gets coarser towards the bottom of the picture. The setting "frame precision" says how much. With the highest setting each line has its own section, and drawing takes much longer.

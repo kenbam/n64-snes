@@ -1183,7 +1183,7 @@ skip_objdecode:
 
 next_frame:
     // Halt until the next frame can be drawn
-    li t0, 0x2 // Set halt
+    li t0, 0x12 // Set halt and the interrupt, which only src/upper.S switches on
     mtc0 t0, COP0_SP_STATUS
     b draw_frame
     xori sp, sp, 4

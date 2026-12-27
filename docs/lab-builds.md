@@ -16,6 +16,7 @@ What the numbers mean:
 - **cartridge** is the time spent waiting for ROM pages. Offset `0x230` of the block counts the pages.
 - **RDP** is the RDP's own pipe counter.
 - RSP time, sound samples and underruns are not measured yet.
+- With 8 MB, offset `0x280` of the block has three 32-bit words about the job for color math: how often it ran, the ticks it took in all, and the longest. The time includes waiting for the RDP to finish the picture.
 - A checking build waits for the RDP before it reports a picture. Don't use its times.
 
 With a job, the core switches on the SC64's setting for writes to cartridge memory, because the results go there. It is the only command a lab build sends. The cartridge does not keep it, and the card and the flash memory are not touched.

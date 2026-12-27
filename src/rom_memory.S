@@ -10,6 +10,8 @@
 
 .globl rom_memory
 
+.equ UPPER_LOADED, 0xA0240000 // See the Makefile
+
 // Upper memory from 0x80440000 belongs to the remote and profile builds.
 #if defined(SODIUM64_REMOTE) || defined(SODIUM64_PROFILE)
 .equ ROM_LIMIT, 0x240000
@@ -27,6 +29,15 @@ rom_memory: // t8: address of the game in the cartridge. End of memory_init
     li t1, 0x800000
     bne t0, t1, rom_end
     nop
+
+#ifndef NO_UPPER
+    // Connect the code for the upper memory. The loader left it below the game's place
+    lui t0, UPPER_LOADED >> 16
+    move t9, ra
+    jalr t0
+    nop
+    move ra, t9
+#endif
 
     // Find the last page of the game that is mapped
     la t0, memory_map

@@ -11,6 +11,7 @@
 
 #include "macros.h"
 
+.globl black_used
 .globl write_color_select
 .globl black_frame
 

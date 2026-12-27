@@ -291,6 +291,8 @@ pi_wait1:
 #else
     li t0, 0x00000401 // Enable interrupts
 #endif
+.globl hook_start
+hook_start:
 #ifdef SODIUM64_LAB
     j lab_start
 #else
@@ -359,6 +361,7 @@ exception_handler:
     nop
 
 .align 5
+.globl vi_interrupt
 vi_interrupt:
     // Acknowledge the VI interrupt
     lui k0, 0xA440

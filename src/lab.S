@@ -578,6 +578,8 @@ lab_rsp_wait: // The RSP is still drawing. Goes back to rsp_wait
 1:  li t1, 64
 2:  bnez t1, 2b
     addiu t1, t1, -1
+.globl hook_lab_wait
+hook_lab_wait:
     lw t1, 0xA4040010 // SP_STATUS
     andi t1, t1, 1
     beqz t1, 1b

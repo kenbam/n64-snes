@@ -35,8 +35,13 @@ framebuffer: .word FRAMEBUFFER1, FRAMEBUFFER2
 
 rdp_init:
     // RDP commands that only need to run once
+#ifdef MATH
+    .dword 0x2F0088FF00041001 // Set Other Modes, coverage times alpha
+    .dword 0x39000000FFFFFF40 // Set Blend Color
+#else
     .dword 0x2F0088FF00040001 // Set Other Modes
     .dword 0x39000000FFFFFFFF // Set Blend Color
+#endif
     .dword 0x3510810000000000 // Set Tile (palette)
     .dword 0x3550000001054150 // Set Tile (block)
     .dword 0x3548020002054150 // Set Tile (regular)
@@ -58,7 +63,11 @@ rdp_fill:
     .dword 0x3C080E10001D86C3 // Set Combine (primitive)
     .dword 0x3642F3A000030020 // Fill Rectangle
     .dword 0x2700000000000000 // Sync Pipe
+#ifdef MATH
+    .dword 0x3C081610002CFE7F // Set Combine (texture, alpha times primitive alpha)
+#else
     .dword 0x3C080E10001C8241 // Set Combine (texture)
+#endif
 
 rdp_window:
     // RDP commands that run when changing window segments
@@ -419,6 +428,19 @@ fill_main:
     lhu s0, MAIN_COLOR
 
 hcomp_cgram_consume:
+#ifdef MATH
+    // Palette changes in front of this section, see src/math/color_math.c. Has the size of the other version
+    lhu t0, SUB_COLOR
+    bnez t0, math_colors
+    lw t1, HCOMP_CGRAM_EVENT_CURSOR
+    b hcomp_cgram_return
+    lbu k1, SPLIT_LINE
+fill_win: // Not used
+fill_notwin:
+    nop
+    nop
+    nop
+#else
 fill_win:
     // Reclaim the legacy 8-instruction padding without moving the fixed
     // renderer slot. EA0 is the CPU-published logical 4-byte record cursor.
@@ -432,6 +454,7 @@ use_window:
     jal dma_read
     li a2, 0x7
     b hcomp_cgram_pair_ready
+#endif
 
 not_blank:
     // Only bit 5 of CGADSUB reaches the sign bit.
@@ -463,7 +486,14 @@ fill_backdrop:
     andi t1, s0, 0xF800 // R
     sll t1, t1, 16
     or t0, t0, t1
+#ifdef MATH
+    andi t1, s0, 0x1 // Color math on the backdrop
+    sll t1, t1, 7
+    or t0, t0, t1
+    ori t0, t0, 0x7F
+#else
     ori t0, t0, 0xFF
+#endif
     sw t0, RDP_FILL + 20
 
     // Run the RDP to fill the segment
@@ -471,10 +501,12 @@ fill_backdrop:
     jal rdp_send
     li a1, RDP_WINDOW
 
+#ifndef MATH
     // Swap the main and sub colors
     move t0, s0
     move s0, s1
     move s1, t0
+#endif
 
     // Move to the next segment until the section is done
     addi t9, t9, 1
@@ -519,7 +551,11 @@ next_layer:
     li t1, 0x40
     beq t0, t1, draw_mode7_entry
     andi t1, s7, 0x1 // Enable
+#ifdef MATH
+    bnez t0, math_bg
+#else
     bnez t0, draw_bg
+#endif
     andi t3, t0, 0x3 // Index
 
     // Move to the next screen's layers until the section is finished
@@ -1231,7 +1267,11 @@ check_object:
     lw t1, OAM(t9)
 
     // Update mirroring using the shared function
+#ifdef MATH
+    jal math_object
+#else
     jal shared_mirror
+#endif
     move t6, t1
 
     // Set initial values for drawing the object
@@ -1400,7 +1440,7 @@ skip_objdecode:
 next_frame:
     // Halt until the next frame can be drawn. Renderer payload now persists
     // until a fixed-entry fault stub requests the opposite overlay.
-    li t0, 0x2 // Set halt
+    li t0, 0x12 // Set halt and the interrupt, which only src/upper.S switches on
     mtc0 t0, COP0_SP_STATUS
     b draw_frame
     xori sp, sp, 4
@@ -1490,6 +1530,55 @@ shared_decode4:
     jr t4
     nop // Preserve the caller's live OBJ cursor/BG state in a3 on every row.
 
+#ifdef MATH
+// The CPU has done the windows of the color math, and rsp_combine.S calculates it. Here
+// the alpha of each pixel says if it takes part, see color_math.c. Of the sprites only
+// those with palettes 4 to 7 do, or all with bit 6 of CGADSUB.
+math_object: // t1: attributes. Goes on to shared_mirror
+    lbu t2, CGADSUB
+    srl t3, t1, 7
+    srl t5, t2, 2
+    or t3, t3, t5
+    and t2, t2, t3
+    andi t2, t2, 0x10
+    move t5, ra
+    jal math_flag
+    nop
+    j shared_mirror
+    move ra, t5
+
+math_bg: // t0: layer, t3: BG
+    lbu t1, SHIFT_TABLE(t3)
+    lbu t2, CGADSUB
+    move t5, t0
+    jal math_flag
+    and t2, t2, t1
+    j draw_bg
+    move t0, t5
+
+math_flag: // t2: 0 without color math
+    beqz t2, 1f
+    li t2, 0x7F
+    li t2, 0xFF
+1:
+    lbu t0, RDP_FILL + 23
+    beq t0, t2, ret_jump
+    sb t2, RDP_FILL + 23
+
+    // Sync Pipe and Set Primitive Color
+    move t7, ra
+    li a0, RDP_FILL + 40
+    jal rdp_send
+    li a1, RDP_FILL + 48
+    li a0, RDP_FILL + 16
+    li a1, RDP_FILL + 24
+    j rdp_send
+    move ra, t7
+
+calc_color_window_segments: // Not used: no backdrop has bit 5 of CGADSUB here
+send_half_mode: // Not used: no special steps in the layer chart
+    .org math_object - main + 0x150
+#else
 calc_color_window_segments:
     // Convert exact color-window truth into the legacy backdrop fill loop's
     // alternating inclusive segment-end list at WIN_BOUNDS+0..+6.
@@ -1605,6 +1694,7 @@ color_window_finish:
     move ra, t9
     jr ra
     li t9, 0
+#endif
 
 
 calc_bg_window_spans:
@@ -1858,6 +1948,30 @@ overlay_load_main:
     move t0, v0
 
 
+#ifdef MATH
+math_colors: // t0: number of a block of 128 bytes, t1: address of the first one
+    sll a1, t0, 7
+    add a1, a1, t1
+    li a0, SCRN_DATA
+    jal dma_read
+    li a2, 0x7F
+    lw t1, SCRN_DATA // End of its RDP commands. Negative: another block follows
+    li a0, SCRN_DATA + 8
+    jal rdp_send
+    andi a1, t1, 0xFFF
+1:
+    mfc0 t0, COP0_DP_STATUS
+    andi t0, t0, 0x740
+    bnez t0, 1b
+    nop
+    lhu t0, SUB_COLOR
+    addi t0, t0, 1
+    sh t0, SUB_COLOR
+    bltz t1, math_colors
+    lw t1, HCOMP_CGRAM_EVENT_CURSOR
+    b hcomp_cgram_return
+    lbu k1, SPLIT_LINE
+#else
 hcomp_cgram_pair_ready:
     // Select word0/word1 from the cached aligned pair and advance logical cursor.
     add t0, a0, t7
@@ -1889,3 +2003,4 @@ hcomp_cgram_pair_ready:
 hcomp_cgram_marker:
     b hcomp_cgram_return
     lbu k1, SPLIT_LINE
+#endif

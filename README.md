@@ -23,6 +23,8 @@ Measured on a console with 8 MB (commit `b9739f64`, first 50 seconds of each gam
 
 A picture has 16.6 ms. Newer commits are faster in an emulator, but haven't been timed on a console yet. How long the RSP takes to draw is in [docs/drawing-time.md](docs/drawing-time.md).
 
+With 8 MB of memory, layers can be added to each other or to a color, as games do for water, fog and light, and single colors can change from line to line. This has only run in emulators so far: [docs/color-math.md](docs/color-math.md).
+
 ## Tested on
 
 - An original N64 with 8 MB and a SummerCart64: the games above.

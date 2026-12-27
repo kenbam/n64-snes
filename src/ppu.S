@@ -19,6 +19,15 @@
 
 #include "macros.h"
 
+.globl half_install
+.globl brightness
+.globl hcomp_cgram_event_overflow
+.globl hcomp_cgram_event_count
+.globl pal_queues
+.globl hcomp_cgram_base_queues
+.globl hcomp_cgram_event_queues
+.globl half_finish
+.globl clip_submit
 .globl ppu_event
 .globl section_init
 .globl menu_return
@@ -766,6 +775,8 @@ vram_loop:
 
 rsp_wait:
     // Wait until the RSP is finished rendering
+.globl hook_wait
+hook_wait:
     lw t0, 0xA4040010 // SP_STATUS
     andi t0, t0, 0x1 // Halt
     beqz t0, rsp_wait_retry
@@ -847,6 +858,8 @@ frame_wait:
 
     // Unhalt the RSP so it can render the next frame
     li t0, 0x1 // Clear halt
+.globl hook_render
+hook_render:
     lui t1, 0xA404
 #ifdef SODIUM64_LAB
     j lab_handed
@@ -863,6 +876,8 @@ ignore_frame:
     sw t1, oam_ptr
     // An unsubmitted frame cannot carry its VRAM invalidations forward.
     lui t0, %hi(m7_cached)
+.globl hook_ignore
+hook_ignore:
     jr t4
     sw zero, %lo(m7_cached)(t0)
 

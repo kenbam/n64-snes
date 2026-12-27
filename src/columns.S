@@ -261,6 +261,8 @@ choose:
     // Load the version of the background part that this frame needs
     lui t3, 0xA400 // DMEM
     lw t0, OVERLAY_MAIN_SRC(t3)
+.globl hook_columns
+hook_columns:
     beq t0, t1, restore
     sw t1, OVERLAY_MAIN_SRC(t3)
     lui t3, 0xA404
