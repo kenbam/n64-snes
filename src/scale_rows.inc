@@ -106,18 +106,20 @@ m7_flip_invalid:
     nop
 m7_other:
     lw t0, m7_affine_sel
-    beq t0, t2, 2f
-    nop
-    sw t2, m7_affine_sel
-    sw zero, m7_affine
-2:
+    beq t0, t2, m7_regular
+    lui t0, %hi(m7_affine)
+    addiu t0, t0, %lo(m7_affine)
+    sw t2, 8(t0) // m7_affine_sel
+    lw t2, 0(t0)
+    bnez t2, m7_end_selector
+    sw zero, 0(t0)
+m7_regular:
     la t2, m7_affine
 m7_record:
     lhu t0, 2(t2)
-    beq t0, t1, 1f
+    bne t0, t1, m7_begin_interval
     sh t3, 2(t2)
-    sh t1, 0(t2)
-1:
+m7_record_row:
     sll t1, t1, 4
     li t2, RUN_RECORDS
     addu t1, t1, t2
@@ -1001,73 +1003,49 @@ m7_mask_bounds:
     move v1, zero
     lbu t0, layer_set
     bnez t0, m7_mask_return
-    nop
     lbu t0, 62(s2)
     andi t0, t0, 0xbf
     bnez t0, m7_mask_return
-    nop
-    lhu t0, 38(s2)
-    xori t0, t0, 0xfffe
+    lw t0, 36(s2) // BG windows 0xffff, fixed white 0xfffe
+    addiu t0, t0, 2
     bnez t0, m7_mask_return
-    nop
-    lbu t0, 55(s2)
-    xori t0, t0, 0x10 // fixed operand, no main clipping, selected color window
-    bnez t0, m7_mask_return
-    nop
+    lw t0, 52(s2)
+    // OBJ/color 0xfb or 0xff, both window logic bytes OR, CGWSEL 0x10.
+    // OBJ inside/outside union also covers the math region.
+    lui t1, 0x0400
+    or t0, t0, t1
+    lui t1, 0xff00
+    ori t1, t1, 0x10
+    bne t0, t1, m7_mask_return
     lhu t0, 56(s2)
     andi t1, t0, 0xe0ff // subtract, no half, backdrop math, no sub layers
     xori t1, t1, 0xa000
     bnez t1, m7_mask_return
-    nop
     lbu t1, 59(s2)
     bnez t1, m7_mask_return
-    nop
-    lw t1, m7_flip_sel
+    lui t1, %hi(m7_flip_sel)
+    lw t1, %lo(m7_flip_sel)(t1)
     lbu t2, 51(s2)
     bne t1, t2, m7_mask_return
-    nop
     lbu t1, 61(s2)
     lbu t2, 58(s2)
     beqz t1, m7_mask_mode0
-    nop
     xori t1, t1, 7
     bnez t1, m7_mask_return
-    nop
     andi t1, t0, 0x0100 // BG1 participates in math
     beqz t1, m7_mask_return
-    nop
     andi t1, t2, 1
     beqz t1, m7_mask_return
-    nop
     andi t2, t2, 0xfe // every other enabled main layer must be masked
 m7_mask_mode0:
     lbu t1, 60(s2)
     and t1, t1, t2
     bne t1, t2, m7_mask_return
-    nop
-    lhu t1, 36(s2)
-    xori t1, t1, 0xffff
-    bnez t1, m7_mask_return
-    nop
-    lbu t1, 53(s2)
-    bnez t1, m7_mask_return // BG window OR
-    lbu t1, 54(s2)
-    bnez t1, m7_mask_return // OBJ and color window OR
-    nop
-    lbu t1, 52(s2)
-    xori t2, t1, 0xff
-    beqz t2, m7_mask_equal
-    xori t2, t1, 0xfb // OBJ union of inside/outside also covers math region
-    bnez t2, m7_mask_return
-    nop
-m7_mask_equal:
     lhu t0, 46(s2)
     lhu t1, 48(s2)
     bne t0, t1, m7_mask_return
-    nop
     xori t1, t0, 0x00ff
     beqz t1, m7_mask_return // full-width complement: no math to change
-    nop
     srl t1, t0, 8
     andi t0, t0, 255
     sltu t2, t0, t1
@@ -1082,39 +1060,52 @@ m7_mask_return:
     nop
 
 // The ordinary (one affine + optional static) route remains authoritative.
-// Enter this bounded exception only for an ordered regular/H-flipped pair.
+// Accept an ordered regular/H-flipped pair or two masked regular runs.
 // Generate one packed header array, without extra RSP code or texture storage.
 // Any new eligibility failure occurs before publishing descriptors or starting SP.
 m7_dual_prepare:
-    lw t0, m7_affine
+    la a3, m7_affine
+    lw t0, 0(a3)
+    move v0, t0 // preserve the original fallback until the first commit
+    lw t1, 12(a3)
+    andi t3, t1, 1
+    bnez t3, 1f
+    lw t2, 8(a3)
+    // For two regular runs, the first was saved in the spare interval.
+    bne t1, t2, m7_dual_reject
+    srl t1, t0, 16
+    andi t3, t0, 0xffff
+    subu t3, t3, t1
+    sltiu t3, t3, 8
+    bnez t3, m7_dual_reject
+    lw t0, 4(a3)
+    sw t0, 0(a3)
+    sw v0, 4(a3)
+1:
     beqz t0, m7_dual_reject
-    nop
     srl s0, t0, 16
     andi s1, t0, 0xffff
     subu t2, s1, s0
     sltiu t2, t2, 8
     bnez t2, m7_dual_reject
-    nop
-    lw t0, m7_flip
+    lw t0, 4(a3)
     srl t1, t0, 16
     andi t2, t0, 0xffff
     sltu t3, t1, s1
     bnez t3, m7_dual_reject
-    nop
     sltu t3, t1, t2
     beqz t3, m7_dual_reject
-    nop
     sltiu t3, t2, 241
     beqz t3, m7_dual_reject
-    nop
-    lhu t0, hcomp_cgram_event_count
+    lui t0, %hi(hcomp_cgram_event_count)
+    lhu t0, %lo(hcomp_cgram_event_count)(t0)
     sltiu t0, t0, 1024
     beqz t0, m7_dual_reject
-    nop
-    lbu t0, hcomp_cgram_event_overflow
+    lui t0, %hi(hcomp_cgram_event_overflow)
+    lbu t0, %lo(hcomp_cgram_event_overflow)(t0)
     bnez t0, m7_dual_reject
-    nop
-    la t3, m7_saved
+    lui t3, %hi(m7_saved)
+    addiu t3, t3, %lo(m7_saved)
     ld t5, 16(t3)
     lw s2, sect_queues(t5)
     lw s3, hcomp_cgram_event_queues(t5)
@@ -1129,20 +1120,16 @@ m7_dual_scan:
     lbu t3, 63(t0)
     sltu a0, t3, t1
     bnez a0, m7_dual_reject
-    nop
     lbu a0, 61(t0)
     andi a0, a0, 15
     xori a0, a0, 7
     bnez a0, m7_dual_scan_next
-    nop
     sltu a0, t1, t2
     beqz a0, m7_dual_scan_next
-    nop
     sltu a0, s0, t3
     beqz a0, m7_dual_scan_next
-    nop
-    addiu t7, t7, 1
     lbu a0, 59(t0)
+    addiu t7, t7, 1
     lbu a1, 60(t0)
     or a0, a0, a1
     andi a0, a0, 1
@@ -1303,7 +1290,7 @@ m7_dual_endpoints:
     sd t2, 0(s7)
     bne t4, s1, m7_dual_project
     addiu s7, s7, 16
-    andi t0, s8, 1
+    andi t0, s8, 0x100
     bnez t0, m7_dual_upload
     nop
     lw t0, m7_flip
@@ -1314,7 +1301,7 @@ m7_dual_endpoints:
     addu s5, s5, t0
     lw s8, m7_flip_sel
     b m7_dual_select
-    nop
+    ori s8, s8, 0x100 // second pass is independent of H-flip
 m7_dual_upload:
     // Both independent intervals are now proven; one packed CI8 projection
     // fits 240 rows in the original handed queue's 0xf000-byte texture tail.
@@ -1365,6 +1352,7 @@ m7_dual_backdrop_next:
     b m7_submit
     addiu s5, s6, 0x2000
 m7_dual_reject:
+    sw v0, m7_affine
     // No SP/descriptor published. The old ordinary path remains correct.
     sw zero, m7_flip
     sw zero, m7_dual_active
@@ -1377,5 +1365,48 @@ m7_dual_finish:
     sw zero, m7_cached
     b m7_cleanup
     nop
+
+// Keep exceptional transitions out of the per-line capture and projection
+// code. Ends are exclusive. The new end is stored before taking this path.
+m7_end_selector:
+    // Changing selectors also ends an interval. Reject a potential third
+    // regular interval even if only the last two selectors agree.
+    li t2, -1
+    b m7_regular
+    sw t2, 4(t0) // m7_flip
+m7_begin_interval:
+    // A second regular interval can still carry the subtract-white mask.
+    // Keep the ordinary last interval in place until all guards pass.
+    beqz t0, m7_new_start
+    lui t3, %hi(m7_affine)
+    addiu t3, t3, %lo(m7_affine)
+    bne t2, t3, m7_new_start
+    lhu t3, 0(t2)
+    sll t3, t3, 16
+    or t0, t0, t3
+    lw t3, 4(t2)
+    bnez t3, m7_mark_split // more than two intervals
+    li t3, -1
+    lhu t3, sub_color
+    xori t3, t3, 0xfffe
+    bnez t3, m7_mark_split
+    li t3, -1
+    lbu t3, cgwsel
+    xori t3, t3, 0x10
+    bnez t3, m7_mark_split
+    li t3, -1
+    lhu t3, cgadsub
+    andi t3, t3, 0xe1ff
+    xori t3, t3, 0xa100
+    bnez t3, m7_mark_split
+    li t3, -1
+    move t3, t0
+m7_mark_split:
+    sw t3, 4(t2) // m7_flip, or the invalid marker
+    lw t3, 8(t2)
+    sw t3, 12(t2) // m7_flip_sel
+m7_new_start:
+    b m7_record_row
+    sh t1, 0(t2)
 
 .popsection
