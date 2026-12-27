@@ -91,7 +91,9 @@ def check(path):
         assert not hazards(file)
         image, r = load_elf(file)
         sp = CPU(image)
-        assert sp.blob(r['_start'], 4096) == cpu.blob(s[name + '_text_start'], 4096)
+        # Of rsp_mode7 only the renderer slot is loaded. The image has other slots in the rest.
+        at, size = (0x3a8, 0x3e8) if name == 'rsp_mode7' else (0, 4096)
+        assert sp.blob(r['_start'] + at, size) == cpu.blob(s[name + '_text_start'] + at, size)
         banks.append((sp, r))
 
     sp0, r0 = banks[0]
