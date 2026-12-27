@@ -43,7 +43,8 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/rsp_zrows.S` | The loop for the Mode 7 ground has a new order without waits. The results are the same. |
 | `src/rsp_main.S` | The state of the sprite tiles is loaded and stored only when it is needed. |
 | `src/rsp_main.S`, `rsp_mode7.S`, `ppu.S` | Only the changed blocks of video memory are copied for a picture. |
-| `src/dsp.S` | A read of `VxENVX` returns the voice's current volume (`voice_state.S`, new file). It was what the game last wrote, mostly 0. |
+| `src/dsp.S` | Reads of `VxENVX`, `VxOUTX` and `ENDX` return the state of the voices (`voice_state.S`, new file). It was what the game last wrote, mostly 0. |
+| `tools/sound/` | A test program for these registers and its comparison with snes_spc, which is in n64-snes-audio (new files). |
 | `tools/lab/interrupts.py` | Checks in the finished program that interrupts bring every register back with 64 bits (new file). |
 | `tools/draw/` | Simulator for the drawing time (new files). `rsp.cpp` and `rsp.h` come from [n64-snes-audio](https://github.com/kenbam/n64-snes-audio) `2dc576fb7235db25af6bff86a8c384031fe3faa4` with additions. |
 | `scripts/test_cpu_relative_branches.py`, `test_hdma.py`, `test_oam_dma.py`, `test_vram_dma.py` | Accept both CPU timings. |

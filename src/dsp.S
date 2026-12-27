@@ -25,7 +25,8 @@
 .globl dsp_buffer, dsp_regs, dsp_pointer, enabled
 #endif
 
-.globl dsp_regs, enabled, envelopes // For voice_state.S
+.globl dsp_regs, enabled, envelopes, counters, cur_samples, noise_sample // For voice_state.S
+.globl voice_loops, end_voice, write_kon
 .globl dsp_sample
 .globl read_dspaddr
 .globl read_dspdata
@@ -83,7 +84,7 @@ write_iomap:
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x40-0x43
     .word write_reg, write_adsr, write_reg, write_reg // 0x44-0x47
     .word write_reg:(0x4B - 0x47) // 0x48-0x4B
-    .word write_kon, write_reg, write_reg, write_reg // 0x4C-0x4F
+    .word start_voices, write_reg, write_reg, write_reg // 0x4C-0x4F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x50-0x53
     .word write_reg, write_adsr, write_reg, write_reg // 0x54-0x57
     .word write_reg:(0x5B - 0x57) // 0x58-0x5B
@@ -94,7 +95,7 @@ write_iomap:
     .word time_noise, write_reg, write_reg, write_reg // 0x6C-0x6F
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x70-0x73
     .word write_reg, write_adsr, write_reg, write_reg // 0x74-0x77
-    .word write_reg:(0x7F - 0x77) // 0x78-0x7F
+    .word write_reg:4, clear_endx, write_reg:3 // 0x78-0x7F
 
 .align 4
 timer_rates: // Lookup table for timer rates and offsets
@@ -270,9 +271,10 @@ decode_chunk: // t2: counter, t6: voice, t8: offset
     beqz t3, decode_samples
 dsp_brr_advance_wrap:
     andi t0, t0, 0xFFFF
+    j voice_at_end // Goes on to voice_loops or end_voice
     andi t3, t9, 0x2 // Loop
-    beqz t3, end_voice
-    nop
+    nop // The rest keeps its address
+voice_loops:
 
     // Get the address of the voice's sample table entry
     lbu t0, dsp_regs + 0x5D // DIR
