@@ -822,15 +822,24 @@ check_cache:
 #endif
 
     // Skip uploading if the last tile's number and palette were the same
+#ifdef HIRES
+    andi t0, t6, 0x5FFF // And the X-flip, see halve_tile
+#else
     andi t0, t6, 0x1FFF
+#endif
     beq t0, v1, skip_upload
     move v1, t0
 
     // Skip decoding if the tile is already cached with the same palette
 bg_palette_key:
+#ifdef HIRES
+    srl t0, t6, 8 // The tag also has the flips
+    ori t0, t0, 0x1
+#else
     srl t2, t6, 5
     andi t2, t2, 0xE0 // Palette column (bits 5-7)
     ori t0, t2, 0x1 // Historic palette tag; bank identity in CACHE_BASES
+#endif
 bg_palette_cache_branch:
     beq t0, t1, skip_decode
     sb t0, TILE_TABLE(s8)
@@ -850,17 +859,19 @@ decode_tile256:
     lw t4, SHARED_JUMPS - 4(t9)
     andi t1, t9, 0x4
     bnez t1, set_palette
-    sll t0, t2, 5
+    andi t0, t6, 0x1C00
     sll t0, t0, 2
 set_palette:
     jal shared_decode
     mtc2 t0, $v05, 0
 
     // Two characters lie side by side, each 4 pixels wide on this screen. The main
-    // screen shows the odd pixels. Keep those of each line, 4 bytes per character.
+    // screen shows the odd pixels, which are the even ones of a tile with X-flip.
+    // Keep those of each line, 4 bytes per character.
     li t2, CHAR_DATA + 0x40
 halve_tile:
-    li t0, 1
+    andi t0, t6, 0x4000
+    sltiu t0, t0, 1
 halve_lines:
     lhv $v06, 0, 0x00, t0
     addi t0, t0, 0x10
