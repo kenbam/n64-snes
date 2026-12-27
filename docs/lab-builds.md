@@ -17,3 +17,5 @@ What the numbers mean:
 - **RDP** is the RDP's own pipe counter.
 - RSP time, sound samples and underruns are not measured yet.
 - A checking build waits for the RDP before it reports a picture. Don't use its times.
+
+With a job, the core switches on the SC64's setting for writes to cartridge memory, because the results go there. It is the only command a lab build sends. The cartridge does not keep it, and the card and the flash memory are not touched.

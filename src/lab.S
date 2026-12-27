@@ -217,7 +217,30 @@ lab_init: // In place of section_init. t8: address of the game in the cartridge
     bnez t0, 1b
     addiu t1, t1, 4
 
-2:  // Old results must not be taken for new ones
+2:  // Let the core write to cartridge memory. This is the only command that a lab
+    // build sends to the SC64. It is not kept, and touches no card and no flash.
+    lui t2, 0xA460
+    lui t3, 0xBFFF // SC64 registers
+    la t4, card_writes
+1:  lw t0, 0x10(t2) // PI_STATUS
+    andi t0, t0, 3
+    bnez t0, 1b
+    lw t0, 0(t4)
+    bltz t0, 1f
+    addu t0, t0, t3
+    lw t1, 4(t4)
+    sw t1, 0(t0)
+    b 1b
+    addiu t4, t4, 8
+1:  lw t0, 0x10(t2)
+    andi t0, t0, 3
+    bnez t0, 1b
+    nop
+    lw t0, 0(t3)
+    bltz t0, 1b // The command is running
+    nop
+
+    // Old results must not be taken for new ones
     li t0, 0xB0000000 + LAB_RESULT_END_ROM
     sw zero, 0(t0)
 1:  lw t0, 0xA4600010
@@ -399,8 +422,6 @@ lab_done:
     mtc0 zero, $12 // Status
     li t1, LAB_STATE_DONE
     sb t1, LAB_OFFSET_STATE(t0)
-    li t1, LAB_EVENT_DONE
-    sw t1, LAB_OFFSET_EVENT(t0)
     lui t2, 0xA460
 1:  lw t1, 0x10(t2) // PI_STATUS
     andi t1, t1, 3
@@ -426,8 +447,17 @@ lab_done:
     nop
     li t1, LAB_RESULT_MAGIC
     sw t1, 0(t4)
+1:  lw t1, 0x10(t2)
+    andi t1, t1, 3
+    bnez t1, 1b
+    li t1, LAB_EVENT_DONE // Last, a test program may stop here
+    sw t1, LAB_OFFSET_EVENT(t0)
 1:  b 1b
     nop
+
+.align 2
+card_writes: // Offset and value: unlock, setting 1 (writes to cartridge memory) on, command C
+    .word 0x10, 0, 0x10, 0x5F554E4C, 0x10, 0x4F434B5F, 0x4, 1, 0x8, 1, 0x0, 0x43, -1
 
 .align 5
 lab_nmi: // The vertical blank interrupt was entered. Goes on to vcount_check
