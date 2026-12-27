@@ -66,7 +66,11 @@ enum { ADD, ADD_HALF, SUBTRACT, SUBTRACT_HALF, REPLACE, BLACK, WITH_SCREEN, KEEP
 #define FRAMEBUFFER 0xC00
 #define RDP_INIT 0xC08
 #define RDP_FILL 0xC60
+#define AFFINE_COUNT 0xE8C
+#define OVERLAY_MAIN_SRC 0xE90
 #define EVENT_CURSOR 0xEA0
+#define SLOT 0x3A8                      // In the program
+#define SLOT_SIZE 0x3E8
 
 static const uint8_t nothing[0x400] __attribute__((aligned(16)));    // No part of the video memory has changed
 struct record math_list[241] __attribute__((aligned(16)));
@@ -306,7 +310,11 @@ static uint32_t colors(void) {
 
 static void load(const uint8_t *text, const uint8_t *data, const uint32_t words[4]) {
     while (DP_STATUS & 0x40) {}         // The RDP still reads commands from the data memory
-    job_transfer(0x1000, (uint32_t)text, 4096, 0);
+    // The part for backgrounds is the same in both programs. This frame may need another one in its place: rsp_zrows.S is
+    // there already if AFFINE_COUNT is set, and src/columns.S has chosen between the normal one and rsp_columns.S
+    job_transfer(0x1000, (uint32_t)text, SLOT, 0);
+    job_transfer(0x1000 + SLOT + SLOT_SIZE, (uint32_t)text + SLOT + SLOT_SIZE, 4096 - SLOT - SLOT_SIZE, 0);
+    if (!DMEM(AFFINE_COUNT)) job_transfer(0x1000 + SLOT, DMEM(OVERLAY_MAIN_SRC), SLOT_SIZE, 0);
     job_transfer(CONSTANTS, (uint32_t)data + CONSTANTS, 4096 - CONSTANTS, 0);
     while (SP_DMA_BUSY) {}
     SP_PC = 0;
