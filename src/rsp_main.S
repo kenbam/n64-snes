@@ -714,9 +714,7 @@ next_segment:
     lbu t3, WIN_BOUNDS + 1(t8)
 
     // Update the RDP scissor bounds for a window segment
-    sltu t0, zero, t2
     addi t2, t2, 12
-    add t2, t2, t0
     sll t2, t2, 14
     or t0, t6, t2
     sw t0, RDP_WINDOW + 8
@@ -1032,8 +1030,8 @@ hires_token:
     nop
     b overlay_load_mode7
     nop
-    .org draw_bg - main + 0x3E0
 #endif
+    .org draw_bg - main + 0x3E0
 draw_mode7_entry:
 #ifdef HIRES
     b hires_token
