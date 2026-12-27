@@ -1,8 +1,8 @@
 // The three arrays fit between __bss_end and HCOMP_CGRAM_BASE_QUEUE1.
 // RDP/RSP readers use uncached storage. Only the CPU accesses records/tags.
-#define RUN_RECORDS 0x800B5300  // 240 x 16
-#define RUN_PIXELS 0xA00B6200   // 112 x 256 CI8
-#define RUN_TAGS 0x800BD200     // 240 x 16, shared by mutually exclusive caches
+#define RUN_RECORDS 0x800B5400  // 240 x 16
+#define RUN_PIXELS 0xA00B6300   // 112 x 256 CI8
+#define RUN_TAGS 0x800BD300     // 240 x 16, shared by mutually exclusive caches
 // Leave the first 64 bytes after the raw palettes for the SP's BG scratch.
 #define RUN_LIST (BG_RECOLOR + 64)
 #define RUN_LIMIT 112

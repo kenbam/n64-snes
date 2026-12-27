@@ -9,7 +9,7 @@ from pathlib import Path
 from linked_cpu_regression import CPU, load_elf, signed, sx32
 
 
-PIXELS, COMMANDS = 0xa00b6200, 0xa00f0040
+PIXELS, COMMANDS = 0xa00b6300, 0xa00f0040
 AFFINE_COUNT = 0x4000e8c
 FIRST = 128
 
@@ -160,7 +160,7 @@ def retirement(memory, s):
         if case == 'retire':
             expected.append((0x4300000, 4, 0x800))
         assert [w for w in cpu.memory_writes if w[0] >= 0x4000000] == expected
-        assert not any(0xb6200 <= a < 0xbd200 or 0xf0000 <= a < 0xf2300
+        assert not any(0xb6300 <= a < 0xbd300 or 0xf0000 <= a < 0xf2300
                        for a, _, _ in cpu.memory_writes)
 
 
@@ -370,7 +370,7 @@ def rows(main_path, rsp_path):
     cpu = CPU(memory)
     cpu.allow_rcp_writes = True
     cpu.enforce_hilo_spacing = True
-    assert s['__bss_end'] <= 0x800b5300 and s['m7a'] % 8 == s['m7_saved'] % 8 == 0
+    assert s['__bss_end'] <= 0x800b5400 and s['m7a'] % 8 == s['m7_saved'] % 8 == 0
     imem, r = load_elf(rsp_path)
     rsp = CPU(imem)
     assert rsp.blob(0x4000f58, 8) == bytes.fromhex('2900000000000000')
@@ -431,7 +431,7 @@ def rows(main_path, rsp_path):
         cpu.memory_writes.clear()
         cached = cpu.read(s['m7_cached'])
         cpu.execute(s['m7_latch'], s['m7_latched'], 100)
-        span, record = s['m7_span'] & 0x1fffffff, 0xb5300 + 16 * y
+        span, record = s['m7_span'] & 0x1fffffff, 0xb5400 + 16 * y
         ranges = [(s[k] & 0x1fffffff, 4) for k in ('m7_affine', 'm7_affine_sel', 'm7_flip', 'm7_flip_sel')]
         for addr, size, value in cpu.memory_writes:
             if addr == (s['m7_cached'] & 0x1fffffff):
@@ -468,7 +468,7 @@ def rows(main_path, rsp_path):
 
         expected, commands = bytearray(sections), bytearray()
         allowed = [(s['m7_cached'] & 0x1fffffff, 4), (s['m7_saved'] & 0x1fffffff, 144),
-                   (0xbd200, count * 16)]
+                   (0xbd300, count * 16)]
         for i in range(2, len(ends)):
             if ends[i] > FIRST + count:
                 break
@@ -491,8 +491,8 @@ def rows(main_path, rsp_path):
         allowed.append((COMMANDS & 0x1fffffff, len(commands)))
         stores = []
         for addr, size, _ in cpu.memory_writes:
-            if 0xb6200 <= addr < 0xbd200:
-                stores.append((addr - 0xb6200, size))
+            if 0xb6300 <= addr < 0xbd300:
+                stores.append((addr - 0xb6300, size))
             else:
                 assert any(p <= addr and addr + size <= p + n for p, n in allowed), hex(addr)
         assert stores == [(256 * i + j, 8) for i in changed for j in range(0, 256, 8)]
