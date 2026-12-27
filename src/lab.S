@@ -672,6 +672,7 @@ lab_pi_wait: // A ROM page is on its way from the cartridge. May change t0 to t3
     nop
 
 #if SODIUM64_LAB == 2
+.pushsection .gnu.linkonce.t.zz_lab_picture, "ax", @progbits // The data has no room left
 .align 5
 lab_picture: // a0: framebuffer. Goes on to half_install, keeps t4 to t6
     lw t0, lab_base
@@ -727,5 +728,6 @@ picture_ready:
 picture_end:
     j half_install
     nop
+.popsection
 #endif
 #endif
