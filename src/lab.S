@@ -10,6 +10,7 @@
 #include "defines.h"
 .include "src/lab_block.inc"
 
+.globl lab_base
 .globl lab_init
 .globl lab_start
 .globl lab_frame

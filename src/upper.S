@@ -249,6 +249,16 @@ upper_interrupt: // From vi_interrupt, before it looks at the VI
     andi k0, k0, 0x1 // SP
     bnez k0, 1f
     lui k0, %hi(SAVED_INTERRUPT)
+#ifdef SODIUM64_LAB
+    lui k0, %hi(beat_fields)
+    lw k1, %lo(beat_fields)(k0)
+    addiu k1, k1, 1
+    sw k1, %lo(beat_fields)(k0)
+    andi k1, k1, 31
+    beqz k1, beat
+    nop
+beat_end:
+#endif
     // The two instructions of vi_interrupt that led here
     lui k0, 0xA440
     j vi_interrupt + 8
@@ -264,6 +274,81 @@ upper_interrupt: // From vi_interrupt, before it looks at the VI
     ld $1, %lo(SAVED_INTERRUPT)(k0)
     eret
     nop
+
+#ifdef SODIUM64_LAB
+// Twice per second the state goes to cartridge memory, where the PC can read it without the core: n64.py beat. Lab jobs
+// have made that memory writable. The first eight words are those of the menu's heartbeat
+.equ BEAT, 0xB33FF000
+
+.macro BEAT_WORD at // k1: value, k0: BEAT. Changes t0 and t1
+    sw k1, \at(k0)
+    lui t0, 0xA460
+9:  lw t1, 0x0010(t0) // PI_STATUS
+    andi t1, t1, 0x3
+    bnez t1, 9b
+    nop
+.endm
+.macro BEAT_REGISTER at, high, low
+    lui k1, \high
+    lw k1, \low(k1)
+    BEAT_WORD \at
+.endm
+.macro BEAT_VALUE at, symbol
+    lui k1, %hi(\symbol)
+    lw k1, %lo(\symbol)(k1)
+    BEAT_WORD \at
+.endm
+.macro BEAT_BLOCK at, offset
+    lui k1, %hi(lab_base)
+    lw k1, %lo(lab_base)(k1)
+    lw k1, \offset(k1)
+    BEAT_WORD \at
+.endm
+
+.align 5
+beat:
+    lui k1, 0xA460
+    lw k1, 0x0010(k1) // PI_STATUS
+    andi k1, k1, 0x3
+    bnez k1, beat_end // Busy. Leave this one out
+    lui k0, %hi(beat_saved)
+    sd t0, %lo(beat_saved)(k0)
+    sd t1, %lo(beat_saved) + 8(k0)
+    lui k0, BEAT >> 16
+    ori k0, k0, BEAT & 0xFFFF
+    BEAT_VALUE 0x08, beat_fields
+    BEAT_BLOCK 0x0C, 0x30               // The game's frame
+    BEAT_VALUE 0x10, job_phase
+    BEAT_BLOCK 0x14, 0x3C               // Times without sound
+    BEAT_REGISTER 0x18, 0xA404, 0x0010  // SP_STATUS
+    BEAT_REGISTER 0x1C, 0xA410, 0x000C  // DP_STATUS
+    mfc0 k1, $14                        // EPC: where the CPU was
+    BEAT_WORD 0x20
+    BEAT_REGISTER 0x24, 0xA408, 0x0000  // SP_PC, only sure while the RSP is halted
+    BEAT_REGISTER 0x28, 0xA410, 0x0008  // DP_CURRENT
+    BEAT_REGISTER 0x2C, 0xA430, 0x0008  // MI_INTR
+    mfc0 k1, $13                        // Cause. Bits 2 to 6 are 0 unless the CPU made an error
+    BEAT_WORD 0x30
+    move k1, ra
+    BEAT_WORD 0x34
+    BEAT_VALUE 0x38, math_frame
+    BEAT_BLOCK 0x3C, 0x38               // Pictures shown
+    lui k1, 0x4245
+    ori k1, k1, 0x4154
+    BEAT_WORD 0x00
+    lui k1, %hi(beat_fields)
+    lw k1, %lo(beat_fields)(k1)
+    srl k1, k1, 5
+    BEAT_WORD 0x04                      // Last
+    lui k0, %hi(beat_saved)
+    ld t0, %lo(beat_saved)(k0)
+    j beat_end
+    ld t1, %lo(beat_saved) + 8(k0)
+
+.align 3
+beat_saved: .dword 0, 0
+beat_fields: .word 0
+#endif
 
 .align 2
 return: .word 0
