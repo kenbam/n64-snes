@@ -1400,10 +1400,10 @@ skip_objdecode:
 next_frame:
     // Halt until the next frame can be drawn. Renderer payload now persists
     // until a fixed-entry fault stub requests the opposite overlay.
+    b halt_frame
     li t0, 0x2 // Set halt
-    mtc0 t0, COP0_SP_STATUS
-    b draw_frame
-    xori sp, sp, 4
+    nop
+    nop
 
 
 clear_cache:
@@ -1746,7 +1746,17 @@ window_spans_done:
     sb t7, WIN_COUNT
 
 
-    .space 56 // rsp_zrows.S jumps to fixed addresses behind this
+halt_frame:
+    // The RSP must not stop between a branch and its delay slot: it would still jump
+    // after the CPU has loaded another program and set the address to 0.
+    mtc0 t0, COP0_SP_STATUS
+    nop
+    nop
+    nop
+    nop
+    b draw_frame
+    xori sp, sp, 4
+    .space 28 // rsp_zrows.S jumps to fixed addresses behind this
 
 multiply: // a0: multiplicand, a1: multiplier - v0: product
     // Multiply 2 16-bit values to get a 32-bit value
