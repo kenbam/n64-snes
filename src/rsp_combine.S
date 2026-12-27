@@ -290,8 +290,11 @@ line_done:
     li a2, 511
     jal dma_wait
     nop
-finished:
+finished: // Not directly in front of a branch, see halt_frame in rsp_main.S
     break
+    nop
+    nop
+    nop
     nop
     b finished
     nop

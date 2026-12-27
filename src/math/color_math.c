@@ -59,6 +59,7 @@ enum { ADD, ADD_HALF, SUBTRACT, SUBTRACT_HALF, REPLACE, BLACK, WITH_SCREEN, KEEP
 #define SCREEN_DATA 0xA60
 #define FB_OFFSET 0xBC8
 #define FRAME_END 0xBD0
+#define VRAM_ADDRS 0xBD8
 #define PALETTE_PTR 0xBE0
 #define OAM_PTR 0xBE8
 #define DIRTY_PTR 0xBF0
@@ -69,6 +70,8 @@ enum { ADD, ADD_HALF, SUBTRACT, SUBTRACT_HALF, REPLACE, BLACK, WITH_SCREEN, KEEP
 #define AFFINE_COUNT 0xE8C
 #define OVERLAY_MAIN_SRC 0xE90
 #define EVENT_CURSOR 0xEA0
+#define VRAM_COPY_LAST 0xB34
+#define VRAM_COPY_HEAD 0xF68
 #define SLOT 0x3A8                      // In the program
 #define SLOT_SIZE 0x3E8
 
@@ -460,6 +463,11 @@ int math_continue(void) {
     DMEM(FRAMEBUFFER + q) = UNCACHED(SCREEN);
     DMEM(DIRTY_PTR + q) = PHYSICAL(nothing);
     DMEM(PALETTE_PTR + q) = DMEM(PALETTE_PTR + (q ^ 4));
+    // The list of src/vram_copy.S is used up. This one copies 64 bytes that are there already
+    DMEM(VRAM_COPY_LAST) = 63;
+    DMEM(VRAM_COPY_LAST + 4) = DMEM(VRAM_ADDRS + 4);
+    DMEM(VRAM_COPY_LAST + 8) = DMEM(VRAM_ADDRS);
+    DMEM(VRAM_COPY_HEAD) = 0;
     // Sync Pipe, before the renderer changes the RDP's picture
     while (DP_STATUS & 0x40) {}
     DP_START = RDP_FILL + 0x28;
