@@ -24,6 +24,7 @@ Our own changes stay small and apart, in new files where that is possible, so th
 |---|---|
 | `src/rsp_main.S`, `rsp_hires.S`, `hires.S` | Modes 5 and 6 draw both characters of a tile at half width. The renderer has a second version of its background part for them (new files). |
 | `src/rsp_black.S`, `black.S` | Bits 6 and 7 of `$2130` make the main screen black (new files). |
+| `src/rsp_columns.S`, `columns.S` | Modes 2 and 4 give each column of tiles its own scroll position (new files). |
 | `Makefile` | New code is linked last, see `docs/builds.md`. |
 | `Makefile` | The link order no longer depends on the locale of the machine. |
 | `Makefile` | `LAB=1` and `LAB=2` builds, `OLD_CPU_TIME=1`, and the link position of `lab.o` and `rom_memory.o` behind all other data. |

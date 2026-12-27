@@ -43,7 +43,9 @@ OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
 # New code comes last, so that the core keeps its addresses.
 LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o
-OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
+OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(BUILD_DIR)/src/rsp_columns.o $(BUILD_DIR)/src/columns.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
+# This one fills the room that rsp_mode7.o leaves, see SLOTS.
+OFILES := $(subst $(BUILD_DIR)/src/rsp_mode7.o,$(BUILD_DIR)/src/rsp_mode7.o $(BUILD_DIR)/src/columns.o,$(OFILES))
 ifneq ($(LAB),0)
 OFILES += $(BUILD_DIR)/src/lab.o
 $(PROJ_NAME).z64: $(BUILD_DIR)/lab.dfs
@@ -152,9 +154,10 @@ COMMA := ,
 # using the prefix of the filename: if it starts with "rsp", it is RSP ucode, otherwise
 # it's a standard MIPS assembly file.
 $(BUILD_DIR)/src/rsp_clip.o: Makefile
-# Only the 1000 bytes that take the place of draw_bg. They lie where rsp_mode7.o has a
-# copy of the RSP data that is never loaded, so the image does not grow.
-SLOTS := $(BUILD_DIR)/src/rsp_hires.bin $(BUILD_DIR)/src/rsp_black.bin
+# Only the 1000 bytes that take the place of draw_bg. They lie in parts of rsp_mode7.o
+# that are never loaded: two behind the first 1936 bytes of the text, one in the place
+# of the data. src/columns.S fills the rest of the data's 4 KB, so nothing moves.
+SLOTS := $(BUILD_DIR)/src/rsp_hires.bin $(BUILD_DIR)/src/rsp_black.bin $(BUILD_DIR)/src/rsp_columns.bin
 $(BUILD_DIR)/src/rsp_mode7.o: $(SLOTS)
 $(BUILD_DIR)/src/rsp_%.bin: src/rsp_%.S src/rsp_main.S src/rsp_black_slot.inc src/defines.h Makefile
 	@mkdir -p $(dir $@)
@@ -179,7 +182,7 @@ $(BUILD_DIR)/%.o: %.S
 		mv "$@" $$BINARY; \
 		$(N64_OBJCOPY) -O binary -j .text $$BINARY $$TEXTSECTION.bin; \
 		$(N64_OBJCOPY) -O binary -j .data $$BINARY $$DATASECTION.bin; \
-		if [ "$$FILENAME" = "rsp_mode7" ]; then cat $(SLOTS) > $$DATASECTION.bin; truncate -s 4096 $$DATASECTION.bin; fi; \
+		if [ "$$FILENAME" = "rsp_mode7" ]; then truncate -s 1936 $$TEXTSECTION.bin; cat $(wordlist 1,2,$(SLOTS)) >> $$TEXTSECTION.bin; truncate -s 4096 $$TEXTSECTION.bin; cat $(lastword $(SLOTS)) > $$DATASECTION.bin; fi; \
 		$(N64_OBJCOPY) -I binary -O elf32-bigmips -B mips4300 \
 				--redefine-sym _binary_$${SYMPREFIX}_text_bin_start=$${FILENAME}_text_start \
 				--redefine-sym _binary_$${SYMPREFIX}_text_bin_end=$${FILENAME}_text_end \

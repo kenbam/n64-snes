@@ -108,7 +108,7 @@ done:
     jr ra
     nop
 
-.set hires_slot, rsp_mode7_data_start // See the Makefile
+.set hires_slot, rsp_mode7_text_start + 1936 // See the Makefile
 
 .align 2
 saved: .word 0, 0, 0

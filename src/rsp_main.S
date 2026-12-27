@@ -602,6 +602,20 @@ load_cache:
     li a2, 0x3FF
 
 get_offsets:
+#ifdef COLUMNS
+next_run:
+    // Get the next run of columns with the same offsets, see columns.S
+    sll t1, s2, 1
+    lw a1, BGHOFS(t1)
+    li a0, M7A
+    jal dma_read
+    li a2, 0xF
+    lw t0, M7A + 8
+    sw t0, BGHOFS(t1)
+    lhu s5, M7A + 2
+    lhu s6, M7A + 0
+    lbu t5, M7A + 8 // Tile size
+#else
     // Get the horizontal and vertical offsets within the BG
     lhu s5, BGVOFS(s2)
     lhu s6, BGHOFS(s2)
@@ -612,6 +626,7 @@ get_offsets:
     srl t0, t0, 4
     and t0, t0, a3
     sltu t5, zero, t0
+#endif
 
     // Start on the tile row containing the first scissored line. Applying
     // the mask before adding the two offsets draws a fully clipped row
@@ -623,6 +638,10 @@ bg_start_row:
     li v1, 0xFFFF
 
 draw_row:
+#ifdef COLUMNS
+    // Get the base screen address for the BG
+    lbu t2, M7A + 7
+#else
     // Set the initial tile X-coordinate
     andi t0, s6, 0x7
     sub s0, zero, t0
@@ -630,6 +649,7 @@ draw_row:
     // Get the base screen address for the BG
     srl t3, s2, 1
     lbu t2, BGXSC(t3)
+#endif
     li a0, SCRN_DATA
     andi t6, t2, 0x7C
     sll t6, t6, 9
@@ -658,6 +678,7 @@ load_screen:
     jal load_entries
     add t6, t6, t0
 
+#ifndef COLUMNS
     // Update the RDP draw command with the row's initial coordinates
     lw t0, FB_OFFSET(sp)
     lui t1, 0x0200 // Tile index
@@ -675,6 +696,7 @@ load_screen:
     // Load the draw command for X-coordinate adjustments
     li v0, RDP_TILE + 24
     ldv $v15, 0, 0x00, v0
+#endif
 
     // Check if windows are enabled for the layer. The current renderer still
     // combines Main/Sub enables; exact screen separation belongs to H-COMP.
@@ -683,6 +705,10 @@ bg_window_mask:
     lbu t1, TSW
     or t0, t0, t1
     and t0, t0, a3 // Original BG enable bit, preserved by the row helpers.
+#ifdef COLUMNS
+    beqz t0, start_columns
+    sb zero, WIN_COUNT
+#else
     bnez t0, bg_windows
     li t8, 0 // Span-byte index
 
@@ -690,6 +716,7 @@ bg_window_mask:
     li t0, 255
     b next_tile
     sb t0, WIN_BOUNDS + 1
+#endif
 
 bg_windows:
     // All selector/logic work lives in resident common code so this fixed-slot
@@ -724,6 +751,33 @@ next_segment:
     li a0, RDP_WINDOW
     jal rdp_send
     li a1, RDP_TILE
+
+#ifdef COLUMNS
+start_columns:
+    // Every span goes through the whole run, and the scissor cuts it
+    lh s0, M7A + 4
+    // Update the RDP draw command with the run's initial coordinates
+    lw t0, FB_OFFSET(sp)
+    lui t1, 0x0200 // Tile index
+    add t0, t0, s1
+    sll t0, t0, 2
+    or t1, t1, t0 // Upper Y
+    addi t2, s0, 12
+    sll t2, t2, 14
+    or t1, t1, t2 // Upper X
+    lw t2, TEXREC_OFS
+    sw t1, RDP_TILE + 28
+    add t1, t1, t2 // Lower X/Y
+    sw t1, RDP_TILE + 24
+
+    // Load the draw command for X-coordinate adjustments
+    li v0, RDP_TILE + 24
+    ldv $v15, 0, 0x00, v0
+
+    // The data names the decode labels below, so they stay where rsp_main has them
+    nop
+    nop
+#endif
 
 next_tile:
     // Update the RDP draw command for the next tile in the row
@@ -971,13 +1025,19 @@ send_tile:
 
 finish_tile:
     // Move to the next tile until the current inclusive span ends.
+#ifdef COLUMNS
+    lbu t0, M7A + 6
+#else
     lbu t0, WIN_BOUNDS + 1(t8)
+#endif
     addi t0, t0, -7
     blt s0, t0, next_tile
     addi s0, s0, 8
+#ifndef COLUMNS
     // Upper=255 is necessarily the final explicit span and also preserves the
     // historical unwindowed fast path without consulting WIN_COUNT.
     beq t0, 248, finish_row
+#endif
 
 finish_segment:
     // Otherwise advance by explicit span count; x=255 is never a list sentinel.
@@ -991,6 +1051,11 @@ finish_row:
     // Move to the next row of the BG until finished
     addi s1, s1, 8
     blt s1, k1, draw_row
+#ifdef COLUMNS
+    // Move to the next run until the last one, which has bit 7 of BGXSC set
+    lb t0, M7A + 7
+    bgez t0, next_run
+#endif
 
     // Run the RDP to restore scissor bounds for other layers
     li a0, RDP_FILL

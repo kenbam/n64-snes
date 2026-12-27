@@ -793,7 +793,7 @@ frame_mask:
     // Update/reset values for the next frame
     lbu t0, layer_set
     lbu t1, fb_border
-    jal black_frame // Goes on to hires_frame and submitted_height
+    jal columns_frame // Goes on to black_frame, hires_frame and submitted_height
     nop
     lw t3, sect_queues(t5)
     lw t7, oam_queues(t5)

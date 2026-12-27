@@ -12,7 +12,7 @@ Found with random scenes and the reference emulators MesenCE and ares. The formu
 
 ## Backgrounds
 
-- **Offset-per-tile** in modes 2, 4 and 6 is missing.
+- **Offset-per-tile** is missing in mode 6, and in frames that also have mode 5, 6 or 7. A frame with very many sections ignores it too, when the lists don't fit behind the sections. With 16x16 tiles MesenCE and ares disagree about which half of the tile a moved column shows. The core does it like ares; nobody has checked it on a SNES yet.
 - **Modes 5 and 6.** Tile numbers of 16 pixel high tiles don't wrap at 1024. Interlace is missing.
 
 ## Mode 7

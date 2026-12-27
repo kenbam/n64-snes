@@ -165,7 +165,7 @@ set:
     j hires_frame
     nop
 
-.set black_slot, rsp_mode7_data_start + 1000 // See the Makefile
+.set black_slot, rsp_mode7_text_start + 2936 // See the Makefile
 
 .align 2
 saved: .word 0, 0, 0

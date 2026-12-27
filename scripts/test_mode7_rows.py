@@ -336,10 +336,13 @@ def overlay(memory, s, rsp_path):
     code = cpu.blob(start, 0x3e8)
     resident = None
     for name in ('rsp_main', 'rsp_mode7'):
-        _, symbols = load_elf(Path(rsp_path).with_name(name + '.elf'))
+        rsp, symbols = load_elf(Path(rsp_path).with_name(name + '.elf'))
         addresses = {k: v & 0x1fff for k, v in symbols.items()}
         assert addresses['draw_bg'] == 0x13a8 and addresses['draw_mode7_entry'] == 0x1788
-        imem = cpu.blob(s[name + '_text_start'], 4096)
+        # The core only loads the renderer slot of rsp_mode7. The rest of its text
+        # is in the ELF file; the image has other slots there, see the Makefile.
+        imem = CPU(rsp).blob(symbols['main'], 4096)
+        assert cpu.blob(s[name + '_text_start'] + 0x3a8, 0x3e8) == imem[0x3a8:0x790]
         fixed = imem[:0x3a8] + imem[0x790:]
         assert resident is None or fixed == resident
         resident = fixed
