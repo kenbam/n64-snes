@@ -49,9 +49,11 @@ wram: .space 0x20000
 empty: .space 0x2000
 
 .data
+// The map must not start a multiple of 8 KB behind the RAM: the entries of bank 0
+// would push the game's zero page out of the data cache at every register access.
 .align 4
-memory_map: .word 0:0x800
 rom_addrs: .word 0:0x100
+memory_map: .word 0:0x800
 rom_entries: .word 0:0x100
 
 .align 4

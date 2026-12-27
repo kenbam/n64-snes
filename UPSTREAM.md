@@ -43,6 +43,7 @@ Our own changes stay small and apart, in new files where that is possible, so th
 | `src/rsp_zrows.S` | The loop for the Mode 7 ground has a new order without waits. The results are the same. |
 | `src/rsp_main.S` | The state of the sprite tiles is loaded and stored only when it is needed. |
 | `src/rsp_main.S`, `rsp_mode7.S`, `ppu.S` | Only the changed blocks of video memory are copied for a picture. |
+| `src/memory.S` | `memory_map` lies 1 KB higher, so that its entries for bank 0 no longer share data cache lines with the first bytes of the game's RAM. |
 | `src/apu.S`, `apu_emitter.S` | A compiled block that crosses a 64-byte page is kept when its bytes are unchanged. It was compiled again after every write to one of its pages. |
 | `src/dsp.S` | Reads of `VxENVX`, `VxOUTX` and `ENDX` return the state of the voices (`voice_state.S`, new file). It was what the game last wrote, mostly 0. |
 | `src/dsp.S` | The fastest attack (rate 15) adds 1024 per sample. It added 32. |
