@@ -28,6 +28,7 @@
 .equ MEMORIES, 0x100
 .equ CPU, 0x200         // Form 4 of docs/state-map.md
 .equ ROM_LOADS, 0x230   // Pages loaded from the cartridge since the start
+.equ RDP_WAITS, 0x234   // Count of rdp_send, starts at 0x39000000 (COUNT_RDP_WAIT)
 .equ END, 0x280         // The job ends at this frame
 .equ WAITED, 0x284      // Ticks spent waiting for the RSP or the VI
 .equ CARTRIDGE, 0x288   // Ticks spent waiting for the cartridge
@@ -607,6 +608,10 @@ lab_frame_wait: // Both other framebuffers wait for the VI. Goes back to frame_w
 .align 5
 lab_handed: // t4: return address, t5: queue. The RSP has started on a frame
     lw t0, lab_base
+#ifdef COUNT_RDP_WAIT
+    lw t1, DMEM(RDP_INIT + 8) // Everything before this picture
+    sw t1, RDP_WAITS(t0)
+#endif
     lw t1, LAB_OFFSET_FRAME(t0)
     lbu t2, hvbjoy
     srl t2, t2, 7

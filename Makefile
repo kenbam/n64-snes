@@ -110,6 +110,12 @@ ifeq ($(OLD_APU_PORTS),1)
 N64_ASFLAGS += -DOLD_APU_PORTS
 endif
 
+# COUNT_RDP_WAIT=1 with LAB=1 counts the RSP's passes through the wait in rdp_send, 2 the calls
+ifneq ($(COUNT_RDP_WAIT),)
+N64_ASFLAGS += -DCOUNT_RDP_WAIT=$(COUNT_RDP_WAIT)
+N64_RSPASFLAGS += -DCOUNT_RDP_WAIT=$(COUNT_RDP_WAIT)
+endif
+
 ifneq ($(LAB),0)
 N64_ASFLAGS += -DSODIUM64_LAB=$(LAB) -DLAB_DIRTY=$(LAB_DIRTY)
 N64_ASFLAGS += -DLAB_COMMIT=$(shell echo $(LAB_COMMIT) | sed 's/../,0x&/g; s/,//')
