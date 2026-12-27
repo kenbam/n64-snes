@@ -21,12 +21,22 @@ draw_black:
     jal calc_window_spans
     srl a2, a2, 1
 
-    // Black, or the fixed color where the math adds it to the backdrop everywhere
+    // Black, or the fixed color where the math adds it to the backdrop: everywhere,
+    // or in the same part of the screen
     lbu t0, CGWSEL
     lbu t1, CGADSUB
-    andi t0, t0, 0x32
-    bnez t0, set_color
     li t2, 0xFF
+    andi t3, t0, 0x2
+    bnez t3, set_color
+    srl t3, t0, 4
+    andi t3, t3, 0x3
+    beqz t3, 1f
+    srl t0, t0, 6
+    add t0, t0, t3 // 1 and 2 mean outside and inside for black, the opposite for math
+    addi t0, t0, -3
+    bnez t0, set_color
+    nop
+1:
     andi t1, t1, 0xA0
     bne t1, 0x20, set_color
     lhu t0, SUB_COLOR
