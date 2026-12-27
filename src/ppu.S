@@ -66,6 +66,7 @@
 .globl write_vmdatal
 .globl write_vmdatah
 .globl oam, oam_addr, oam_lsb, stat_flags
+.globl dirty_queues, sect_queues
 .globl vram, vram_table, vmadd, vram_trans, vram_inch, vram_incl
 .globl write_m7sel
 .globl write_m7a
@@ -733,29 +734,35 @@ update_dpal:
     addi v1, v1, -8
 
 palette_ready:
-    // Reset and copy the VRAM dirty table to the queue for the next frame
-    la t0, vram_table
-    lw t1, dirty_queues(t5)
-    li t2, 0x400
-dirty_loop:
-    addi t2, t2, -8
-    ld t3, (t0)
-    sd zero, (t0)
-    addi t0, t0, 8
-    sd t3, (t1)
-    bnez t2, dirty_loop
-    addi t1, t1, 8
-
-    // Inspect this frame before writeback. Return the VRAM base in t0
-    // and carry the verified range in v1 across the flush and HALT wait.
+    // half_screen and clip_rules read the submitted state, preserve t6,
+    // and return the VRAM base in t0 and the verified byte count in v1.
     jal half_screen
-    nop
-    add t1, t0, 0xFFE0
+    lui t6, %hi(vram_table)
+    lw t1, dirty_queues(t5)
+    addiu t2, t6, 0x400
+dirty_loop:
+    // Publish eight layer masks unchanged. Each byte covers 64 bytes.
+    ld t3, %lo(vram_table)(t6)
+    sd zero, %lo(vram_table)(t6)
+    addiu t6, t6, 8
+    sd t3, (t1)
+    beqz t3, 2f
+    addiu t0, t0, 512
+
+    // Clean groups need no Hit Writeback D. Flush a non-empty group
+    // through its final 16-byte line, even on the last branch delay.
+    addiu t7, t0, -512
+1:
+    cache 0x19, 0(t7)
+    cache 0x19, 16(t7)
+    cache 0x19, 32(t7)
+    addiu t7, t7, 64
 vram_loop:
-    cache 0x19, 0x00(t0)
-    cache 0x19, 0x10(t0)
-    bne t0, t1, vram_loop
-    addi t0, t0, 0x20
+    bne t7, t0, 1b
+    cache 0x19, -16(t7)
+2:
+    bne t6, t2, dirty_loop
+    addiu t1, t1, 8
 
 rsp_wait:
     // Wait until the RSP is finished rendering
@@ -823,8 +830,9 @@ set_buffer:
     lw t0, hcomp_cgram_event_queues(t5)
     sw t0, DMEM(HCOMP_CGRAM_EVENT_CURSOR)
 
-    // Provide an address and set the semaphore for copying VRAM
-    la t0, UNCACHED(vram)
+    // Publish the list before releasing the RSP. Preserve the live base.
+    jal vram_copy_list
+    sync
     sw t0, DMEM(VRAM_ADDRS + 4)
     lw t0, 0xA404001C
 

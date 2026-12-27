@@ -228,7 +228,10 @@ def check_ram_pages(memory, symbols):
     cpu = CPU(ChainMap({}, memory))
     ram, tags = symbols['apu_ram'], symbols['jit_tags']
     assert cpu.blob(symbols['apu_map'], 1024) == bytes(1023) + b'\x40'
-    assert tags + 4096 == symbols['jit_lookup']
+    state = symbols['apu_cycle1']
+    assert tags + 4096 == state
+    assert state + 48 == symbols['apu_count']
+    assert state + 64 == symbols['jit_lookup']
     count = 0
     for page in range(1024):
         tag = tags + 4*page
@@ -238,6 +241,7 @@ def check_ram_pages(memory, symbols):
             value = (page ^ offset) & 255
             cpu.write(symbols['apu_clock'], clock, 1)
             cpu.write(tag, page+0x10000)
+            before = cpu.blob(state, 64)
             cpu.pattern(page)
             cpu.regs[4], cpu.regs[5], cpu.regs[19] = address, value, 1000
             cpu.memory_writes.clear()
@@ -252,6 +256,7 @@ def check_ram_pages(memory, symbols):
             expected = cpu.read(ram+address+64, 1) if page == 1023 else value
             assert cpu.regs[2] == expected and cpu.regs[19] == 1000-clock
             assert not cpu.memory_writes
+            assert cpu.blob(state, 64) == before
             count += 1
     return count
 

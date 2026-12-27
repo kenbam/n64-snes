@@ -142,6 +142,9 @@ not_zero:
 .equ VOICE_LAST, cur_samples + 6 - mode_funcs
 .equ VOICE_LEFT, cached_vols - mode_funcs
 .equ VOICE_RIGHT, cached_vols + 2 - mode_funcs
+.equ VOICE_BRR_ADDR, cur_addrs - mode_funcs
+.equ VOICE_SAMPLE_BUFFER, cur_samples - mode_funcs
+.equ VOICE_SRCN, dsp_regs + 4 - mode_funcs
 
 skip_noise:
     lbu sp, enabled
@@ -259,10 +262,10 @@ write_sample: // t4: left, t5: right
 .align 5
 decode_chunk: // t2: counter, t6: voice, t8: offset
     // Stay in the same BRR block until the counter overflows
-    lhu t0, cur_addrs(t8)
+    // v0 already points at the current voice for every decode entry.
     srl t3, t2, 16
     beqz t3, decode_samples
-    nop
+    lhu t0, %lo(VOICE_BRR_ADDR)(v0)
 
     // Move to the next 9-byte BRR block based on current flags
     lbu t9, apu_ram(t0) // Header
@@ -278,7 +281,7 @@ voice_loops:
 
     // Get the address of the voice's sample table entry
     lbu t0, dsp_regs + 0x5D // DIR
-    lbu t3, dsp_regs + 0x4(t8) // VxSRCN
+    lbu t3, %lo(VOICE_SRCN)(v0) // VxSRCN
     sll t0, t0, 8
     sll t3, t3, 2
     add t0, t0, t3
@@ -291,15 +294,20 @@ dsp_loop_dir_wrap:
     srl t0, t0, 8
     or t0, t0, t3
     andi t0, t0, 0xFFFF
+    b decode_samples
+    nop
+    // Preserve the original decoder/cache placement. Never execute padding.
+    .space 12
 
 decode_samples:
     // Get the address of the voice's sample buffer
-    la t3, cur_samples
-    add v1, t8, t3
+    addiu v1, v0, %lo(VOICE_SAMPLE_BUFFER)
 
-    // Configure things based on the BRR block header
-    sh t0, cur_addrs(t8)
-    lbu t9, apu_ram(t0) // Header
+    // Configure things based on the BRR block header. Reuse ARAM high part.
+    sh t0, %lo(VOICE_BRR_ADDR)(v0)
+    lui t7, %hi(apu_ram)
+    addu t9, t7, t0
+    lbu t9, %lo(apu_ram)(t9) // Header
     srl t1, t9, 4 // Shift
     andi t9, t9, 0xC // Filter
     lw t9, filter_jumps(t9)
@@ -311,11 +319,13 @@ decode_samples:
     addiu t0, t0, 1
 dsp_brr_first_wrap:
     andi t0, t0, 0xFFFF
-    lbu t3, apu_ram(t0)
+    addu t3, t7, t0
+    lbu t3, %lo(apu_ram)(t3)
     addiu t0, t0, 1
 dsp_brr_second_wrap:
     andi t0, t0, 0xFFFF
-    lbu s0, apu_ram(t0)
+    addu s0, t7, t0
+    lbu s0, %lo(apu_ram)(s0)
     sll t3, t3, 8
     or s0, s0, t3
     // Invalid ranges13-15 decode as0/-2048. Transform all four nybbles to
@@ -331,6 +341,8 @@ brr_group_dispatch:
     // existing four-sample chunk, retaining its exact guest read phase.
     jr t9
     sll s0, s0, 16
+    // Keep all filter entry PCs fixed (run-time branch above skips this).
+    .space 24
 
     // s1/t9 retain half-scaled history or its filter term. s0 owns the packed
     // nibbles. These are already decoder scratch. t2, t4/t5, t6/t8, HI/LO,
@@ -342,7 +354,11 @@ brr_group_dispatch:
 .if \kind >= 2
     lh t9, 2(v1)
 .endif
-.if \kind == 3
+.if \kind == 2
+    // Carry the older history term exactly: floor(q/16)-q.
+    sra t3, t9, 4
+    subu t9, t3, t9
+.elseif \kind == 3
     // Seed the older history term floor(-13*q/16) = floor(3*q/16) - q.
     sll t3, t9, 1
     addu t3, t3, t9
@@ -365,14 +381,13 @@ brr_group_dispatch:
 .elseif \kind == 2
     sll t3, s1, 1
     addu t0, t0, t3
-    sll t3, s1, 1
     addu t3, t3, s1
     subu t3, zero, t3
     sra t3, t3, 5
     addu t0, t0, t3
-    subu t0, t0, t9
-    sra t3, t9, 4
-    addu t0, t0, t3
+    addu t0, t0, t9
+    sra t3, s1, 4
+    subu t9, t3, s1
 .elseif \kind == 3
     // Add 2*p and the older term. Compute -13*p once as 3*p - 16*p.
     // Round the current and next terms independently, before adding.
@@ -386,8 +401,16 @@ brr_group_dispatch:
     sra t3, t3, 6
     addu t0, t0, t3
 .endif
-    // Wrap to signed 15 bits in the delay slot. On signed 16-bit overflow
-    // the saturated values 32767 and -32768 wrap to -1 and 0 respectively.
+.if \kind == 0
+    // Raw BRR (including normalized ranges 13-15) is already signed 15-bit.
+    // Its exact interval is [-16384,14336], so no saturation or wrap needed.
+.elseif \kind == 1
+    // Signed 15-bit history plus raw BRR is inside signed 16-bit:
+    // [-16384-15360,14336+15359]. Only signed 15-bit wrap is needed.
+    sll t7, t0, 17
+    sra t0, t7, 17
+.else
+    // Filters 2/3 can exceed signed16 and must saturate before signed15 wrap.
     sll t3, t0, 16
     sra t3, t3, 16
     beq t0, t3, .Lbrr_group_clamped\@
@@ -396,10 +419,8 @@ brr_group_dispatch:
     nor t7, t7, zero
 .Lbrr_group_clamped\@:
     sra t0, t7, 17
-    sh t0, 0(v1)
-.if \kind == 2
-    move t9, s1
 .endif
+    sh t0, 0(v1)
 .if \kind >= 1
     move s1, t0
 .endif
@@ -408,6 +429,12 @@ brr_group_dispatch:
     addiu v1, v1, -2
     b brr_group_done
     addiu v1, v1, 2
+    // Unreachable padding preserves all fixed filter and following PCs.
+.if \kind == 0
+    .space 28
+.elseif \kind == 1
+    .space 20
+.endif
 .endm
 
 filter_end:

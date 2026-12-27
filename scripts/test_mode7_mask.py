@@ -89,6 +89,59 @@ def run(mem,s,slot,L,R,obj,negative=None):
         if addr>=0x4000000:continue
         assert any(a<=addr and addr+n<=a+size for a,size in allowed),(hex(addr),n)
 
+def split(mem,s,slot,sel,L,R,case='pair'):
+    """Two unflipped intervals with a gap. A failed pair keeps the last run."""
+    c=setup(mem,s)
+    c.write(s['brightness'],16,1)
+    first=7 if case=='short first' else 8
+    second=7 if case=='short last' else 8
+    lower=sel^0xc0 if case=='selector' else sel
+    upper=sel^0xc0 if case=='mixed third' else sel
+    sections=[raw_section(12,0,mode=0),raw_section(12+first,upper),
+              masked_section(32,0,L,R,sel=lower),masked_section(32+second,7,L,R,sel=lower)]
+    if case in ('third','mixed third'):
+        sections.extend([raw_section(64,0,mode=0),masked_section(72,7,L,R,sel=sel)])
+    sections.append(raw_section(96,0,mode=0))
+    if case=='window':sections[3][55]=0x30
+    if case=='add':sections[3][56]&=0x7f
+    if case=='fixed':sections[3][38]=0x7f
+    if case=='BG1':sections[3][60]|=1
+    runs=[]
+    for i in range(1,len(sections),2):
+        sec=sections[i]
+        c.write(s['sub_color'],int.from_bytes(sec[38:40],'big'),2)
+        c.write(s['cgwsel'],sec[55],1)
+        c.write(s['cgadsub'],sec[56],1)
+        runs.append((i,sections[i-1][63],sec[63],sec[51]))
+        for y in range(runs[-1][1],sec[63]):
+            latch(c,s,y,row(y),sec[51],7,tm=sec[58])
+    base,event,old,_=prepare(c,s,sections,slot)
+    # The original single-interval policy drops a last run shorter than 8.
+    pair=case=='pair'
+    chosen=runs if pair else [] if second<8 else runs[-1:]
+    expected=bytearray(old)
+    commands=headers=b''
+    clipped=pair and (L,R)!=(0,255)
+    if clipped:struct.pack_into('>H',expected,2*64+38,1)
+    for i,start,end,selector in chosen:
+        tex=event+0x8000+256*(len(headers)//16)
+        headers+=b''.join(expected_project(y,row(y),selector) for y in range(start,end))
+        if clipped and i==3:
+            struct.pack_into('>H',expected,i*64+38,1)
+            if L>R:
+                expected[i*64+58]&=0xfe
+                continue
+            cmd=clip_command(start,end-start,tex,L,R)
+        else:
+            cmd=packet(start,end-start,tex-(start-128)*256)
+        struct.pack_into('>IH',expected,i*64,event+0x2000+len(commands),len(cmd)-1)
+        commands+=cmd
+    info=(case,slot,sel,L,R)
+    assert c.read(AFFINE_COUNT)==len(headers)//16,info
+    assert c.blob(event+0x6000,len(headers))==headers,info
+    assert c.blob(base,len(old))==expected,info
+    assert c.blob(event+0x2000,len(commands))==commands,info
+
 def main(elf):
     m,s=load_elf(elf);count=0
     for mode in (0,7):
@@ -112,5 +165,10 @@ def main(elf):
         for L,R in [(21,235),(0,0),(255,255),(33,32),(0,255)]:
             for obj in (0xfb,0xff):run(m,s,slot,L,R,obj);count+=1
         for changes in [[(55,0x30)],[(60,14)],[(52,0xef)],[(49,234)],[(38,0x7f)]]:run(m,s,slot,21,235,0xff,changes);count+=1
+        for sel in (0,0xc0):
+            for case in ('third','mixed third','short first','short last','window','add','fixed','selector','BG1'):
+                split(m,s,slot,sel,9,223,case);count+=1
+            for L,R in ((0,0),(255,255),(0,255),(9,223),(1,0)):
+                split(m,s,slot,sel,L,R);count+=1
     print('PASS fixed-white masked backdrop/Mode7 predicate, scalar pixel equivalence, both linked queues, exact packet crop, no ordinary/other-layer mutation',count)
 if __name__=='__main__':main(Path(sys.argv[1]))

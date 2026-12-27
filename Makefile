@@ -34,10 +34,11 @@ endif
 SFILES := $(sort $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.S)))
 HFILES := $(foreach dir,$(SRC_DIRS),$(wildcard $(dir)/*.h))
 OFILES := $(patsubst %.S,$(BUILD_DIR)/%.o,$(SFILES))
-# Link the 8-byte-aligned overlay into padding before page-aligned SRAM.
+# Fit both the clip overlay and VRAM producer before page-aligned SRAM.
 CLIP_OBJ := $(BUILD_DIR)/src/rsp_clip.o
 MEM_OBJ := $(BUILD_DIR)/src/memory.o
-OFILES := $(subst $(MEM_OBJ),$(CLIP_OBJ) $(MEM_OBJ),$(filter-out $(CLIP_OBJ),$(OFILES)))
+BEFORE_RAM := $(CLIP_OBJ) $(BUILD_DIR)/src/vram_copy.o
+OFILES := $(subst $(MEM_OBJ),$(BEFORE_RAM) $(MEM_OBJ),$(filter-out $(BEFORE_RAM),$(OFILES)))
 ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
@@ -86,7 +87,7 @@ N64_MKSPRITE = $(N64_BINDIR)/mksprite
 
 N64_ASFLAGS = -mtune=vr4300 -march=vr4300 -Wa,--fatal-warnings
 N64_RSPASFLAGS = -march=mips1 -mabi=32 -Wa,--fatal-warnings
-N64_LDFLAGS = -L$(N64_LIBDIR) -Tn64.ld -Tsrc/mode7_memory.ld -Tsrc/cpu_place.ld --gc-sections
+N64_LDFLAGS = -L$(N64_LIBDIR) -Tsrc/cpu_layout.ld -Tn64.ld -Tsrc/mode7_memory.ld -Tsrc/cpu_place.ld --gc-sections
 ifeq ($(REMOTE),1)
 N64_ASFLAGS += -DSODIUM64_REMOTE=1
 N64_LDFLAGS += -Tsrc/usb_bench_memory.ld
@@ -161,6 +162,7 @@ $(BUILD_DIR)/src/rsp_%.bin: src/rsp_%.S src/rsp_main.S src/rsp_black_slot.inc sr
 	tail -c +937 $(basename $@).text | head -c 1000 > $@
 # Append the affine overlay after the original DSP and PPU data.
 $(BUILD_DIR)/src/rsp_zrows.o: Makefile
+$(BUILD_DIR)/src/apu.o: src/cpu_layout.ld
 $(BUILD_DIR)/src/ppu.o: src/scale_rows.inc src/mode7_memory.ld
 $(BUILD_DIR)/%.o: %.S
 	@mkdir -p $(dir $@)

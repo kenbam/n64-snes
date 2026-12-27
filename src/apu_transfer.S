@@ -202,7 +202,7 @@ apu_movwya: // MOVW YA,op
 .align 5
 apu_movm: // MOV op
     // Emit code to move a value to a memory address
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, V0)
@@ -218,7 +218,7 @@ apu_movmi: // MOV dp,#imm
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, V0)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, A1)
@@ -232,7 +232,7 @@ apu_amov: // MOV op,A
     nop
 
     // Emit code to move a value to memory from the accumulator
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, T7)
@@ -246,7 +246,7 @@ apu_xmov: // MOV op,X
     nop
 
     // Emit code to move a value to memory from register X
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, T9)
@@ -260,7 +260,7 @@ apu_ymov: // MOV op,Y
     nop
 
     // Emit code to move a value to memory from register Y
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, T8)
@@ -276,12 +276,12 @@ apu_movway: // MOVW op,YA
     nop
 
     // Emit code to move a 16-bit value to memory from register YA
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, T7)
     EMIT_OP ADDI(A0, A0, 1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, T8)
@@ -304,7 +304,7 @@ apu_pha: // PUSH A
     EMIT_OP ANDI(A0, S2, 0xFF)
     EMIT_OP ORI(A0, A0, 0x100)
     EMIT_OP OR(A1, ZERO, T7)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(S2, S2, -1)
@@ -327,7 +327,7 @@ apu_phx: // PUSH X
     EMIT_OP ANDI(A0, S2, 0xFF)
     EMIT_OP ORI(A0, A0, 0x100)
     EMIT_OP OR(A1, ZERO, T9)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(S2, S2, -1)
@@ -350,7 +350,7 @@ apu_phy: // PUSH Y
     EMIT_OP ANDI(A0, S2, 0xFF)
     EMIT_OP ORI(A0, A0, 0x100)
     EMIT_OP OR(A1, ZERO, T8)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(S2, S2, -1)
@@ -375,7 +375,7 @@ apu_php: // PUSH PSW
     EMIT_OP ANDI(A0, S2, 0xFF)
     EMIT_OP ORI(A0, A0, 0x100)
     EMIT_OP OR(A1, ZERO, S1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(S2, S2, -1)

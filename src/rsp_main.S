@@ -198,22 +198,20 @@ main:
     li sp, 0 // Frame index
 
 draw_frame:
-    // Set initial values for copying VRAM
+    // The producer fills records backwards from VRAM_COPY_LAST while SP is halted.
+    // t1 is a signed displacement. The final descriptor is outside OAM.
     li a0, TILE_TABLE
-    lw t2, DIRTY_PTR(sp)
-    lw t4, VRAM_ADDRS + 4
-    lw t3, VRAM_ADDRS
-    li t1, 0xFC00
-
+    lw t1, VRAM_COPY_HEAD
+    nop
 vram_loop:
-    // Load the dirty table's 16 bytes for the next 1 KB of VRAM
-    srl a1, t1, 6
-    add a1, a1, t2
+    lw a2, VRAM_COPY_LAST(t1)
     jal dma_read
-    li a2, 0xF
-    b vram_block
-    lqv $v00, 0, 0, a0
-vram_done:
+    lw a1, VRAM_COPY_LAST + 4(t1)
+    jal dma_write
+    lw a1, VRAM_COPY_LAST + 8(t1)
+    bnez t1, vram_loop
+    addiu t1, t1, VRAM_COPY_STEP
+    li a2, 0x3FF
     lw t4, AFFINE_COUNT
     bnez t4, draw_bg + 8
     mtc0 zero, COP0_SEMAPHORE
@@ -1748,24 +1746,7 @@ window_spans_done:
     sb t7, WIN_COUNT
 
 
-vram_block:
-    // Copy the block for this frame if something in it changed
-    vne $v00, $v00, $v31, 0
-    cfc2 t0, COP2_CTRL_VCC
-    beqz t0, 1f
-    li a2, 0x3FF
-    jal dma_read
-    add a1, t4, t1
-    jal dma_write
-    add a1, t3, t1
-1:
-    bnez t1, vram_loop
-    addi t1, t1, -0x400
-    b vram_done
-    nop
-    // Keep the addresses that follow
-    .word 0, 0
-
+    .space 56 // rsp_zrows.S jumps to fixed addresses behind this
 
 multiply: // a0: multiplicand, a1: multiplier - v0: product
     // Multiply 2 16-bit values to get a 32-bit value

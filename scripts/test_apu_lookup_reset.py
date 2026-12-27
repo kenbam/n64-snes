@@ -19,14 +19,18 @@ def check(memory, symbols):
     start, end = symbols['jit_lookup'], symbols['jit_pointer']
     flags = symbols.get('jit_lookup_live_groups')
     poll = symbols.get('apu_poll')
-    if poll is not None:
-        cpu.write(poll, 3, 1)
-        cpu.memory_writes.clear()
     assert start % 8 == end % 8 == 0 and end-start == 0x40000
     lo, hi = start & PHYSICAL, end & PHYSICAL
     # Every pointer, including stale or never-replayed entries, starts nonzero.
-    # Both sentinels include adjacent live metadata, not just unused padding.
-    cpu.memory.update((lo-32+i, 0xa5) for i in range(hi-lo+64))
+    # Guard the last 32 bytes of tags and the entire 64-byte SPC state.
+    # Reset must clear only the poll byte in that state, exactly once.
+    guard = bytearray([0xa5]) * 96
+    cpu.memory.update((i, 0xa5) for i in range(lo-len(guard), hi+32))
+    if poll is not None:
+        assert start-64 <= poll < start
+        cpu.write(poll, 3, 1)
+        cpu.memory_writes.clear()
+        guard[poll-(start-len(guard))] = 0
     if flags is not None:
         assert cpu.blob(flags, GROUP_COUNT) == bytes(GROUP_COUNT), 'nonzero cold live groups'
         owner = flags & PHYSICAL
@@ -40,7 +44,7 @@ def check(memory, symbols):
         assert cpu.memory_writes[-1] == (poll & PHYSICAL, 1, 0)
         assert sum(a == (poll & PHYSICAL) for a, _, _ in cpu.memory_writes) == 1
     assert cpu.blob(start, hi-lo) == bytes(hi-lo), 'lookup entry survived reset'
-    assert cpu.blob(start-32, 32) == bytes([0xa5])*32, 'leading owner overwritten'
+    assert cpu.blob(start-len(guard), len(guard)) == guard, 'leading owner overwritten'
     assert cpu.blob(end+4, 28) == bytes([0xa5])*28, 'trailing owner overwritten'
     assert cpu.read(end) == 0xa01c0000, 'JIT pointer was not reset'
     clobbers = (1, 8, 9, 31) if flags is None else (1, 8, 9, 10, 11, 12, 31)
@@ -183,6 +187,7 @@ def check_source_revalidation(memory, symbols, pc=0x0280, can_reuse=True):
     lookup = symbols['jit_lookup'] + pc * 4
     pointer = symbols['jit_pointer']
     tag = symbols['jit_tags'] + (pc // 64) * 4
+    end_tag = symbols['jit_tags'] + ((pc + 4) // 64) * 4
     cpu.write(symbols['apu_clock'], 21, 1)
     cpu.write(symbols['apu_map'] + 0x3ff, 0, 1)
     cpu.write(symbols['apu_ram'] + pc, 0xe8312f00)  # MOV A,#$31; BRA +0
@@ -216,12 +221,14 @@ def check_source_revalidation(memory, symbols, pc=0x0280, can_reuse=True):
     after_unrelated = dispatch(0x31)
     if can_reuse:
         assert after_unrelated == original, 'unrelated page write forced recompilation'
-        assert cpu.read(header + 4) == cpu.read(tag) and cpu.read(header + 8) == cpu.read(end_tag)
+        assert cpu.read(header + 4) == cpu.read(tag)
+        assert cpu.read(header + 8) == cpu.read(end_tag)
         if end_tag != tag:
-            write_spc((pc + 4 & ~63) + 20, 0x72)
-            assert cpu.read(end_tag) != cpu.read(header + 8)
-            assert dispatch(0x31) == original, 'unrelated write to the second page forced recompilation'
-            assert cpu.read(header + 4) == cpu.read(tag) and cpu.read(header + 8) == cpu.read(end_tag)
+            write_spc(((pc + 4) & ~63) + 15, 0x73)
+            assert cpu.read(header + 8) != cpu.read(end_tag)
+            assert dispatch(0x31) == original, 'second-page write forced recompilation'
+            assert cpu.read(header + 4) == cpu.read(tag)
+            assert cpu.read(header + 8) == cpu.read(end_tag)
     else:
         assert after_unrelated != original, 'ineligible source skipped recompilation'
     write_spc(pc + 1, 0x42)
@@ -269,6 +276,34 @@ def check_changed_code(memory, s, count=400):
             assert cpu.read(s['apu_count'], 2) == pc + 4 + code[3], ('old branch ran', hex(pc), step)
             reused += cpu.read(s['jit_pointer']) == before
     assert min(changed) > 100 and reused > 100, (changed, reused)
+
+
+def check_div_register_access(memory, s):
+    """DIV can use its special path before spilling A, Y, flags and PC."""
+    for pc in (0x400, 0x43e):  # compact hit and two-page header
+        cpu = CPU(memory.copy())
+        cpu.write(s['apu_clock'], 21, 1)
+        cpu.write(s['apu_ram'] + pc, 0x9e2f0000)  # DIV YA,X / BRA +0
+        for run, (x, y, a, quotient, remainder, flags) in enumerate((
+                (0, 0x8f, 0xf0, 0x70, 0xf0, 0x48),
+                (7, 5, 4, 183, 3, 0x80),
+                (0, 0x8f, 0xf0, 0x70, 0xf0, 0x48))):
+            cpu.pattern(run)
+            cpu.regs[19], cpu.regs[7] = 4096, 0
+            cpu.write(s['apu_count'], pc, 2)
+            for key, value in (('apu_reg_x', x), ('apu_reg_y', y),
+                               ('apu_accum', a), ('apu_flags', 0)):
+                cpu.write(s[key], value, 1)
+            cpu.execute(s['apu_execute'], stop=s['cpu_execute'])
+            assert cpu.read(s['apu_count'], 2) == pc + 3
+            assert 4096 - cpu.regs[19] == 16 * 21
+            assert cpu.read(s['apu_accum'], 1) == quotient
+            assert cpu.read(s['apu_reg_y'], 1) == remainder
+            assert cpu.read(s['apu_flags'], 1) == flags
+            if run == 0:
+                end = cpu.read(s['jit_pointer'])
+            else:
+                assert cpu.read(s['jit_pointer']) == end, 'DIV block was recompiled'
 
 
 def check_dispatch_words(memory, s):
@@ -492,11 +527,34 @@ def check_timer_poll(memory, s):
     return count
 
 
+def check_timer_offsets(cpu, sym):
+    words = [sym["apu_cycle1"], sym["apu_cycle2"]]
+    words.extend(sym["apu_ocycles"] + 4 * i for i in range(3))
+    for mask in range(8):
+        for shift in (0, 1, 1364, -1364):
+            cpu.pattern()
+            cpu.regs[4] = shift & 0xFFFFFFFFFFFFFFFF
+            values = [1364, 2728, 17, 2048, 65537]
+            for i in range(3):
+                if mask & (1 << i):
+                    values[i + 2] = 0x80000000
+            for address, value in zip(words, values):
+                cpu.write(address, value)
+            cpu.memory_writes.clear()
+            cpu.execute(sym["offset_timers"], max_steps=40)
+            for address, value in zip(words, values):
+                expected = value if value == 0x80000000 else (value + shift) & 0xFFFFFFFF
+                assert cpu.read(address) == expected
+            assert len(cpu.memory_writes) == 5 - bin(mask).count("1")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('elf')
     args = parser.parse_args()
     memory, symbols = load_elf(args.elf)
+    check_timer_offsets(CPU(memory.copy()), symbols)
+    check_div_register_access(memory, symbols)
     steps = check(memory, symbols)
     publications = check_publication(memory, symbols) if 'jit_lookup_live_groups' in symbols else 0
     overflow_replays = check_overflow_replay(memory, symbols)

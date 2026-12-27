@@ -5,6 +5,7 @@ The RSP test intercepts the DP command at the send boundary. It checks
 geometry and layer control, without modelling the rasterizer or timing.
 """
 import argparse
+from itertools import product
 from pathlib import Path
 
 from linked_cpu_regression import CPU, load_elf
@@ -331,7 +332,9 @@ def blank_tail(elf):
         addr = c.read(symbols['sect_queues'] + slot)
         events = c.read(symbols['hcomp_cgram_event_queues'] + slot)
         for height in (225, 240):
-            for line in (211, 216, height - 1, height):
+            lines = (211, 216, 219, height - 1, height)
+            # HDMA at line entry, CPU HBlank and both sides of HVBJOY.
+            for line, remaining in product(lines, (-2, 0, 1, 190, 267, 268, 269, 1364)):
                 early = line < height
                 for i in range(0, 192, 8):
                     c.write(addr + i, 0, 8)
@@ -345,9 +348,12 @@ def blank_tail(elf):
                     c.write(symbols[var], 0, 1)
                 c.pattern()
                 c.regs[5] = 0x80
+                c.regs[21] = remaining
                 c.execute(symbols['write_inidisp' if early else 'rsp_frame'],
                           stop=symbols['palette_ready'])
-                assert c.read(addr + 63, 1) == line - 1
+                kept = int(early and 0 < remaining < 268)
+                assert c.read(addr + 63, 1) == line - 1 + kept
+                assert c.read(symbols['cur_line'], 2) == line
                 assert c.read(addr + 126, 1) == (128 if early else 0)
                 assert c.read(addr + 127, 1) == (height - 1 if early else 0)
                 assert c.read(symbols['hcomp_cgram_event_count'], 2) == 2

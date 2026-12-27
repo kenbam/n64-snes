@@ -202,7 +202,11 @@ Gate B was subsequently closed with a three-workload versioned base-system corpu
 
 The Nova2 hardware video was effectively silent, but this is not currently evidence of an emulator audio regression: the exact pinned benchmark level's upstream `levels/firstlevel.json` sets `"Music": null`, while the hardware capture still shows full-rate APU execution, DSP/audio activity, and audio setting `4`. Space Rescue Squad produced audible output in the hardware video and substantial DSP/audio execution in the profile. This evidence is sufficient for the measured Gate-B performance corpus; it is **not** a claim of full-library PCM fidelity, long-run drift immunity, or broad audio compatibility, which remain Gate-C/release-hardening concerns.
 
-**M2 / Gate B is therefore achieved.** Gothicvania, SRS and Nova2 become regression controls rather than automatic optimization targets. Do not resume S-CPU/APU/DSP optimization, a 65C816 dynarec, or other major performance architecture work unless a new measured workload demonstrates a real blocker. The active milestone is **M3 / Gate C: base-system fidelity and compatibility**, beginning from already-known PPU/compositor regressions and expanding deterministic compatibility evidence.
+**M2 / Gate B is therefore achieved.** Gothicvania, SRS and Nova2 become regression controls rather than automatic optimization targets. Do not resume S-CPU/APU/DSP optimization, a 65C816 dynarec, or other major performance architecture work unless a new measured workload demonstrates a real blocker. The active milestone is **M3 / Gate C: base-system fidelity and compatibility**, including previously repaired PPU/compositor cases, remaining fidelity defects and measured performance gaps on broader workloads.
+
+### Current Gate-C performance evidence (December 2026)
+
+The original Gate-B corpus remains achieved, but later physical commercial-title testing found meaningful native-frame shortfalls. As of [#99](https://github.com/ironangelo/sodium64/pull/99), matched frameskip-zero, full-audio race/flight windows measure 46.69 FPS in F-Zero, 46.67 in Super Mario Kart and 43.18 in Pilotwings. Tested SMW, DKC1 and Zelda light/weather scenes retain their established cadence and image/audio behavior. The active optimization work targets these quantified gaps, not a new blanket base-library claim. Support for DSP-1 remains partial; Super FX / Super FX 2 and SA-1 remain goals.
 
 ## Decision rule
 

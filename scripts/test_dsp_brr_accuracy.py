@@ -47,6 +47,7 @@ def run(cpu,s,case,voice=0,address=0x200,chunk=0):
     for offset,value in ((0,p1),(2,p2),(4,0),(6,0)):cpu.write(buffer+offset,value,2)
     cpu.pattern();cpu.regs[8]=address;cpu.regs[10]=chunk<<14
     cpu.regs[14]=voice;cpu.regs[24]=16*voice+(s['mode_funcs'] if 'dsp_voice_base' in s else 0)
+    cpu.regs[2]=s['mode_funcs']+16*voice
     initial=cpu.regs.copy();hi,lo=cpu.hi,cpu.lo
     observed='dsp_brr_records' in s
     if observed:
@@ -119,7 +120,7 @@ def aram_wrap_check(memory,s):
                 cpu.write(ram+((address+2)&65535),0x34,1)
                 cpu.write(s['cur_addrs']+voice*16,old,2)
                 for i in range(4):cpu.write(s['cur_samples']+voice*16+i*2,0,2)
-                cpu.pattern();cpu.regs[10]=0x10000;cpu.regs[14]=voice;cpu.regs[24]=voice*16
+                cpu.pattern();cpu.regs[10]=0x10000;cpu.regs[14]=voice;cpu.regs[24]=voice*16;cpu.regs[2]=s['mode_funcs']+16*voice
                 begin();cpu.execute(s['decode_chunk'],stop=s['mix_sample'])
                 check_reads([(old,1,flags),(address,1,0x80),
                              ((address+1)&65535,1,0x12),((address+2)&65535,1,0x34)])
@@ -130,7 +131,7 @@ def aram_wrap_check(memory,s):
         cpu.write(s['enabled'],1<<voice,1)
         samples=cpu.blob(s['dsp_pitches'],128)
         cpu.pattern();cpu.regs[10]=0x10000;cpu.regs[14]=voice
-        cpu.regs[24]=voice*16;cpu.regs[29]=1<<voice
+        cpu.regs[24]=voice*16;cpu.regs[29]=1<<voice;cpu.regs[2]=s['mode_funcs']+16*voice
         begin();cpu.execute(s['decode_chunk'],stop=s['next_voice'])
         check_reads([(0xffff,1,1)])
         assert cpu.read(s['enabled'],1)==0 and cpu.regs[29]==0
@@ -161,7 +162,7 @@ def aram_wrap_check(memory,s):
             assert cpu.read(s['cur_addrs']+voice*16,2)==target
             counts['kon']+=1
             cpu.write(ram+0x6000,3,1);cpu.write(s['cur_addrs']+voice*16,0x6000,2)
-            cpu.pattern();cpu.regs[10]=0x10000;cpu.regs[14]=voice;cpu.regs[24]=voice*16
+            cpu.pattern();cpu.regs[10]=0x10000;cpu.regs[14]=voice;cpu.regs[24]=voice*16;cpu.regs[2]=s['mode_funcs']+16*voice
             begin();cpu.execute(s['decode_chunk'],stop=s['decode_samples'])
             check_reads([(0x6000,1,3),(entry+2,2,((target&255)<<8)|(target>>8))])
             assert cpu.regs[8]==target

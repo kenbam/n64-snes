@@ -20,6 +20,12 @@
 #include "macros.h"
 
 .globl reload_hdma
+.globl hdma_port_link, hdma_line_link, hdma_mode_link, hdma_indirect_link, hdma_direct_link
+.set hdma_port_link,bbadx
+.set hdma_line_link,ntrlx
+.set hdma_mode_link,dmapx
+.set hdma_indirect_link,dastbx
+.set hdma_direct_link,a2abx
 .globl trigger_hdma
 .globl write_mdmaen
 .globl hdmaen
@@ -145,39 +151,36 @@ hdma_start:
     li t0, 0x1
     sb t0, io_disable
 
-.equ HDMA_LINES, ntrlx - dmapx
-.equ HDMA_PORT, bbadx - dmapx
-.equ HDMA_DIRECT, a2abx - dastbx
-.equ HDMA_DIRECT_WORD, a2abx + 2 - dastbx
-
 hdma_next:
     andi t0, s0, 0x1
     beqz t0, hdma_end
     sll t1, s1, 2
 
-    // Cache the channel's byte and word bases. TLB refills can clobber
-    // a0 and t0-t3, so keep these live in t4/t5 until the transfer.
-    la t4, dmapx
+    // Indexed channel bases share a signed-high bank (linker asserted).
+    // TLB refills can clobber a0/t0-t3; keep t4/t5 live for the transfer.
+    lui t4, %hi(dmapx)
     addu t4, t4, s1
-    lbu v1, %lo(HDMA_LINES)(t4)
-    la t5, dastbx
+    lbu v1, %lo(ntrlx)(t4)
+    lui t5, %hi(dastbx)
     addu t5, t5, t1
     addiu v1, v1, -1
-    sb v1, %lo(HDMA_LINES)(t4)
+    sb v1, %lo(ntrlx)(t4)
     andi t1, v1, 0x7F
     bnez t1, same_entry
-    lw s2, %lo(HDMA_DIRECT)(t5)
+    lbu t7, %lo(dmapx)(t4)
 
-    // Reload the line counter for the next table entry. dma_time.S counts its time.
+    // Only a table reload needs the current direct pointer here.
+    // dma_time.S counts the time of reading the counter.
+    lw s2, %lo(a2abx)(t5)
 #if INTERNAL_CYCLE
     lbu v0, 0(s2)
     nop
 #else
     MEM_READ8 0(s2)
 #endif
-    sb v0, %lo(HDMA_LINES)(t4)
+    sb v0, %lo(ntrlx)(t4)
     addiu s2, s2, 1
-    sw s2, %lo(HDMA_DIRECT)(t5)
+    sw s2, %lo(a2abx)(t5)
     beqz v0, hdma_disable
     ori v1, v1, 0x80
 
@@ -185,49 +188,51 @@ same_entry:
     // Skip mode and length setup for lines with no transfer.
     andi t1, v1, 0x80
     beqz t1, hdma_end
-    lbu t7, 0(t4)
     andi t1, t7, 7
-    sll t2, t1, 2
-    la t8, transfer_modes
-    addu t8, t8, t2
     lbu t9, unit_lengths(t1)
     andi t0, t7, 0x40
     bnez t0, hdma_indir
+    andi t1, v1, 0x7F
+    lw s2, %lo(a2abx)(t5)
     addu t0, s2, t9
     b hdma_ready
-    sh t0, %lo(HDMA_DIRECT_WORD)(t5)
+    sh t0, %lo(a2abx + 2)(t5)
 
 hdma_indir:
-    andi t1, v1, 0x7F
-    bnez t1, indir_ready
-    nop
+    bnez t1, indir_increment
+    lw s2, %lo(dastbx)(t5)
+    lw s2, %lo(a2abx)(t5)
     MEM_READ16 0(s2)
     addiu t0, s2, 2
-    sh t0, %lo(HDMA_DIRECT_WORD)(t5)
-    lbu t2, 1(t5)
+    sh t0, %lo(a2abx + 2)(t5)
+    lbu t2, %lo(dastbx + 1)(t5)
     sll t2, t2, 16
     or s2, t2, v0
-    b indir_increment
-    nop
-
-indir_ready:
-    lw s2, 0(t5)
 indir_increment:
     addu t1, s2, t9
     // DAS is a 16-bit address; DASB remains the fixed bank across wrap.
-    sh t1, 2(t5)
+    sh t1, %lo(dastbx + 2)(t5)
 
 hdma_ready:
-    andi t0, t7, 0x80
-    bnez t0, hio_cpu
+    andi t3, t7, 0x80
+    bnez t3, hdma_generic_ready
     andi t0, t7, 3
     // Modes 2 and 6 send both bytes to a single port.
-    bne t0, 2, hcpu_io
-    lbu t6, %lo(HDMA_PORT)(t4)
+    bne t0, 2, hdma_generic_ready
+    lbu t6, %lo(bbadx)(t4)
     addiu t6, t6, -0x1B
     sltiu t0, t6, 4
     bnez t0, hdma_matrix
     sll t6, t6, 1
+
+hdma_generic_ready:
+    // Only the generic byte routes consume the mode offset table.
+    // The paired affine matrix path already knows its exact two-byte port.
+    andi t1, t7, 7
+    sll t2, t1, 2
+    la t8, transfer_modes
+    bnez t3, hio_cpu
+    addu t8, t8, t2
 
 hcpu_io:
     // Copy a value from memory to an I/O register

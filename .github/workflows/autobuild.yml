@@ -57,11 +57,20 @@ jobs:
       - name: Verify CPU arithmetic register byte writes
         run: python3 scripts/test_cpu_mul_div_io.py build/sodium64.elf
 
+      - name: Verify DSP-1 clipped projection parameters
+        run: python3 scripts/test_dsp1_op02_clip.py build/sodium64.elf
+
       - name: Check linked video and audio initialization for all TV types
         run: python3 scripts/test_ntsc_cadence.py build/sodium64.elf
 
       - name: Check WRAM to VRAM DMA against the scalar transfer loop
         run: python3 scripts/test_vram_dma.py build/sodium64.elf
+
+      - name: Verify CPU writeback coverage of VRAM dirty groups
+        run: python3 scripts/test_vram_writeback.py build/sodium64.elf
+
+      - name: Verify both RSP transfer loops and VRAM shadow contents
+        run: python3 scripts/test_vram_copy.py build/sodium64.elf
 
       - name: Check HDMA channel state and byte-wise register results
         run: python3 scripts/test_hdma.py build/sodium64.elf
@@ -161,6 +170,9 @@ jobs:
 
       - name: Verify CPU arithmetic register byte writes
         run: python3 scripts/test_cpu_mul_div_io.py build/sodium64.elf
+
+      - name: Verify DSP-1 clipped projection parameters
+        run: python3 scripts/test_dsp1_op02_clip.py build/sodium64.elf
 
       - name: Check profiling RSP branch delay slots
         run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf build/src/rsp_zrows.elf

@@ -45,6 +45,7 @@ def main():
     print(f"Regular BG first visible row passed {cases} linked cases")
     check_mode0_palette(memory, symbols)
     check_texture_reuse(memory, symbols)
+    check_bg_scissor(memory, symbols)
 
 
 
@@ -68,6 +69,54 @@ def palette_cpu(memory):
     cpu.pattern()
     cpu.regs = [sx32(value) for value in cpu.regs]
     return cpu
+
+
+def check_bg_scissor(memory, sym):
+    """Run the linked span producer and scissor builder, up to RDP submission."""
+    c = palette_cpu(memory)
+    fill = sym["rdp_fill"] & 0xFFF
+    rect = sym["rdp_window"] & 0xFFF
+    cases = 0
+    for layer in range(4):
+        for left, right, l2, r2 in ((0, 255, 0, 255), (0, 0, 255, 255),
+                                     (255, 255, 255, 255), (1, 0, 0, 0),
+                                     (1, 254, 2, 253), (21, 235, 21, 235),
+                                     (4, 31, 67, 153), (98, 170, 140, 250)):
+            for sel in range(16):
+                for logic in range(4):
+                    c.pattern(cases)
+                    c.regs[18] = layer * 2
+                    c.regs[31] = sym["next_segment"]
+                    c.write(0xBA4, sel << (layer * 4), 2)  # WBGSEL
+                    c.write(0xBAE, int.from_bytes(bytes((left, right, l2, r2)), "big"))
+                    c.write(0xBB5, logic << (layer * 2), 1)  # WBGLOG
+                    c.execute(sym["calc_bg_window_spans"], sym["next_segment"], 500)
+                    count = c.read(0xE8A, 1)
+                    assert count <= 3
+                    visible = []
+                    for i in range(count):
+                        c.regs[24] = 2 * i
+                        c.execute(sym["next_segment"], sym["rdp_send"], 24)
+                        assert c.regs[4:6] == [rect, rect + 16]
+                        x0, x1 = (c.read(rect + offset) for offset in (8, 12))
+                        for offset, cmd in ((8, x0), (12, x1)):
+                            assert ((cmd ^ c.read(fill + offset)) & 0xFF000FFF) == 0
+                            assert cmd & 0x3000 == 0
+                        visible.extend(range(((x0 >> 14) & 1023) - 12,
+                                             ((x1 >> 14) & 1023) - 12))
+                    expected = []
+                    for x in range(256):
+                        a = (left <= x <= right) != bool(sel & 1)
+                        b = (l2 <= x <= r2) != bool(sel & 4)
+                        if sel & 10 == 10:
+                            hidden = (a or b, a and b, a != b, a == b)[logic]
+                        else:
+                            hidden = a if sel & 2 else b if sel & 8 else False
+                        if not hidden:
+                            expected.append(x)
+                    assert visible == expected, (layer, left, right, l2, r2, sel, logic)
+                    cases += 1
+    print(f"Regular BG scissor passed {cases} linked cases")
 
 
 def check_texture_reuse(memory, sym):

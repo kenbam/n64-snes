@@ -410,7 +410,7 @@ apu_dbnzm: // DBNZ op,dest
     add v0, v0, a0
 
     // Emit code to decrement a memory value and branch if it's not zero.
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(A1, V0, -1)
@@ -481,7 +481,7 @@ apu_call: // CALL op
     EMIT_OP OR(S0, ZERO, A0)
     EMIT_OP ANDI(A0, S2, 0xFF)
     EMIT_OP ORI(A0, A0, 0x100)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, ZERO, 0)
@@ -489,7 +489,7 @@ apu_call: // CALL op
     jal emit_op
     or t0, t0, t2
     EMIT_OP ADDI(A0, A0, -1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, ZERO, 0)
@@ -534,7 +534,7 @@ apu_tcall1: // TCALL n
     // Emit code to push the old program counter to the stack
     EMIT_OP ANDI(A0, S2, 0xFF)
     EMIT_OP ORI(A0, A0, 0x100)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, ZERO, 0)
@@ -542,7 +542,7 @@ apu_tcall1: // TCALL n
     jal emit_op
     or t0, t0, t2
     EMIT_OP ADDI(A0, A0, -1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, ZERO, 0)
@@ -577,7 +577,7 @@ apu_pcall: // PCALL uu
     // Emit code to push the old program counter to the stack
     EMIT_OP ANDI(A0, S2, 0xFF)
     EMIT_OP ORI(A0, A0, 0x100)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, ZERO, 0)
@@ -585,7 +585,7 @@ apu_pcall: // PCALL uu
     jal emit_op
     or t0, t0, t2
     EMIT_OP ADDI(A0, A0, -1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, ZERO, 0)
@@ -691,7 +691,7 @@ apu_brk: // BRK
     // Emit code to push the old program counter to the stack
     EMIT_OP ANDI(A0, S2, 0xFF)
     EMIT_OP ORI(A0, A0, 0x100)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, ZERO, 0)
@@ -699,7 +699,7 @@ apu_brk: // BRK
     jal emit_op
     or t0, t0, t2
     EMIT_OP ADDI(A0, A0, -1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, ZERO, 0)
@@ -709,7 +709,7 @@ apu_brk: // BRK
 
     // Emit code to push the flags to the stack and modify current ones
     EMIT_OP ADDI(A0, A0, -1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, ZERO, S1)

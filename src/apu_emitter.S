@@ -298,10 +298,11 @@ skip_sf:
     or t0, t0, a0
 
 skip_pc:
-    // Emit code to store the program counter
-    la t4, apu_count
-    jal full_address
-    li t3, SH(S0, 0, 0)
+    // Every block ends with a PC store. Establish the same register base
+    // for the first run that apu_execute supplies on subsequent hits.
+    la v1, apu_count
+    jal emit_op
+    li t0, SH(S0, V1, 0)
 
     // Emit code to adjust APU cycle count and return to the main loop
     b jit_select_return
@@ -314,7 +315,7 @@ jit_emit_return:
     or t0, t0, s2
 
     // Snapshot the bytes read by jit_read8 while the guest is stopped.
-    // A wrapped span or one that touches the IPL page recompiles normally.
+    // A wrapped span or either endpoint on the IPL page recompiles normally.
     lw t0, jit_pointer
     li t5, 0x3FF
     srl t4, a0, 6
@@ -479,26 +480,19 @@ apu_unk:
     or t0, t0, t2
 
 .align 5
-full_address: // t3: opcode, t4: address
-    // Adjust the address for signed offsets
-    andi t0, t4, 0x8000
-    sll t0, t0, 1
-    add t4, t4, t0
-
-    // Emit code for accessing a 32-bit memory address
-    move t6, ra
-    li t0, LUI(AT_, 0)
-    srl t1, t4, 16
-    jal emit_op
-    or t0, t0, t1
-    move t0, t3
-    li t1, AT_ << 21
-    andi t2, t4, 0xFFFF
-    or t0, t1, t2
-    move ra, t6
+full_address: // t3: opcode, t4: SPC700 register address
+    // All operands here are in the register bank next to apu_count.
+    // v1 is set on both a lookup hit and the first execution after emission.
+    la t0, apu_count
+    subu t2, t4, t0
+    andi t2, t2, 0xFFFF
+    li t0, V1 << 21
+    or t0, t0, t2
     j emit_op
     or t0, t0, t3
 
+// Keep the following emitters and hot interpreter at their cache indices.
+.space 0x20
 .align 5
 load_reg_x:
     // Check if register X has already been loaded
@@ -636,7 +630,7 @@ emit_jal: // t0: target
     la t1, apu_read8
     beq t0, t1, emit_jal_guest_bus
     nop
-    la t1, apu_write8
+    la t1, apu_write8_jit
     bne t0, t1, emit_jal_encode
     nop
 

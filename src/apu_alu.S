@@ -98,7 +98,7 @@ apu_orm: // OR op
     jal emit_jal
     nop
     EMIT_OP OR(S0, ZERO, V0)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, S0, V0)
@@ -125,7 +125,7 @@ apu_andm: // AND op
     jal emit_jal
     nop
     EMIT_OP OR(S0, ZERO, V0)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP AND(A1, S0, V0)
@@ -152,7 +152,7 @@ apu_eorm: // EOR op
     jal emit_jal
     nop
     EMIT_OP OR(S0, ZERO, V0)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP XOR(A1, S0, V0)
@@ -287,7 +287,7 @@ apu_adcm: // ADC op
     EMIT_OP OR(S0, ZERO, V0)
     EMIT_OP ADD(A1, V0, S0)
     EMIT_OP ANDI(T1, S1, 0x1) // C
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADD(A1, A1, T1)
@@ -361,7 +361,7 @@ apu_sbcm: // SBC op
     EMIT_OP SUB(A1, V0, S0)
     EMIT_OP ADDI(A1, A1, -1)
     EMIT_OP ANDI(T1, S1, 0x1) // C
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADD(A1, A1, T1)
@@ -420,7 +420,7 @@ apu_aslm: // ASL op
     EMIT_OP SRL(T0, A1, 8)
     EMIT_OP ANDI(T0, T0, 0x1) // C
     EMIT_OP ANDI(S1, S1, 0xFE)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(S1, S1, T0)
@@ -460,7 +460,7 @@ apu_lsrm: // LSR op
     EMIT_OP ANDI(T0, V0, 0x1) // C
     EMIT_OP SRL(A1, V0, 1)
     EMIT_OP ANDI(S1, S1, 0xFE)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(S1, S1, T0)
@@ -505,7 +505,7 @@ apu_rolm: // ROL op
     EMIT_OP SRL(T0, A1, 8)
     EMIT_OP ANDI(T0, T0, 0x1) // C
     EMIT_OP ANDI(S1, S1, 0xFE)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(S1, S1, T0)
@@ -549,7 +549,7 @@ apu_rorm: // ROR op
     EMIT_OP SLL(T1, S1, 7)
     EMIT_OP OR(A1, A1, T1)
     EMIT_OP ANDI(S1, S1, 0xFE)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(S1, S1, T0)
@@ -608,7 +608,7 @@ apu_decy: // DEC Y
 .align 5
 apu_decm: // DEC op
     // Emit code to decrement a memory value and set flags
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(A1, V0, -1)
@@ -667,7 +667,7 @@ apu_incy: // INC Y
 .align 5
 apu_incm: // INC op
     // Emit code to increment a memory value and set flags
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(A1, V0, 1)
@@ -839,13 +839,13 @@ apu_decw: // DECW op
 
     // Emit code to decrement the value and store it back in memory
     EMIT_OP ADDI(A1, A1, -1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(A0, A0, -1)
     EMIT_OP ANDI(S0, A1, 0xFF)
     EMIT_OP SRL(A1, A1, 8)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(A0, A0, 1)
@@ -870,13 +870,13 @@ apu_incw: // INCW op
 
     // Emit code to increment the value and store it back in memory
     EMIT_OP ADDI(A1, A1, 1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(A0, A0, -1)
     EMIT_OP ANDI(S0, A1, 0xFF)
     EMIT_OP SRL(A1, A1, 8)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP ADDI(A0, A0, 1)
@@ -938,10 +938,10 @@ apu_div_runtime_special:
     sub a1, a0, t1
     div a1, t0
     mflo v0
-    mfhi v1
+    mfhi t1 // Keep v1, the register base of the running block.
     li t7, 255
     sub t7, t7, v0
-    add t8, t9, v1
+    add t8, t9, t1
     andi t7, t7, 0xFF
     andi t8, t8, 0xFF
     jr ra
@@ -1008,7 +1008,7 @@ apu_clr1: // CLR1 op.b
     xori t2, t1, 0xFF
 
     // Emit code to clear a bit in a memory value
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ANDI(A1, V0, 0)
@@ -1025,7 +1025,7 @@ apu_set1: // SET1 op.b
     sll t2, t1, t0
 
     // Emit code to set a bit in a memory value
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     li t0, ORI(A1, V0, 0)
@@ -1036,7 +1036,7 @@ apu_set1: // SET1 op.b
 .align 5
 apu_not1: // NOT1 op
     // Emit code to invert a bit in a memory value
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP XOR(A1, A1, V0)
@@ -1059,7 +1059,7 @@ apu_mov1a: // MOV1 op,C
     EMIT_OP ANDI(T1, S1, 0x1)
     EMIT_OP SUB(T1, ZERO, T1)
     EMIT_OP AND(T1, T1, A1)
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, T0, T1)
@@ -1351,7 +1351,7 @@ apu_tclr1: // TCLR1 op
     nop
     EMIT_OP AND(A1, V0, T0) // second-read JAL delay slot; uses first V0
 
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, A1, ZERO) // preserve write value in JAL delay slot
@@ -1376,7 +1376,7 @@ apu_tset1: // TSET1 op
     nop
     EMIT_OP OR(A1, V0, T7)
 
-    la t0, apu_write8
+    la t0, apu_write8_jit
     jal emit_jal
     nop
     EMIT_OP OR(A1, A1, ZERO) // preserve write value in JAL delay slot

@@ -262,6 +262,16 @@
 // Keep W1 parameters clear of the adder pointer at F40, DP commands at F48..F5F and status at F60.
 #define CLIP_BYTES 0xF44
 #define CLIP_FIRST_END 0xF64
+// The VRAM producer publishes a signed displacement to the first record.
+// 64 records end just below MODE7_BOUNDS. Reuse OAM only when the first
+// section replaces it. Otherwise the single record is inside CHAR_DATA.
+#define VRAM_COPY_STEP 12
+#define VRAM_COPY_LAST (OAM + 63 * VRAM_COPY_STEP)
+#define VRAM_COPY_HEAD 0xF68
+#define VRAM_COPY_VALID 0xF6C
+#if VRAM_COPY_LAST < CHAR_DATA || VRAM_COPY_LAST + VRAM_COPY_STEP > MODE7_BOUNDS
+#error "VRAM transfer list exceeds RSP scratch area"
+#endif
 #define VEC_DATA 0xF70
 
 // Macros that convert addresses between cached and uncached

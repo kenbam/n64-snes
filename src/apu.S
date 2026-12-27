@@ -38,6 +38,7 @@
 .globl apu_execute
 .globl apu_read8
 .globl apu_write8
+.globl apu_write8_jit
 .globl offset_timers
 .globl read_apuio0
 .globl read_apuio1
@@ -64,6 +65,27 @@ apu_rom: // Allows uploading code from the CPU
     .byte 0x5D, 0xD0, 0xDB, 0x1F, 0x00, 0x00, 0xC0, 0xFF // 0xFFF8-0xFFFF
 
 .align 4
+read_iomap:
+    .word read_unk, read_unk, read_dspaddr, read_dspdata // 0xF0-0xF3
+    .word read_cpuio0, read_cpuio1, read_cpuio2, read_cpuio3 // 0xF4-0xF7
+    .word read_unk, read_unk, read_unk, read_unk // 0xF8-0xFB
+    .word read_unk, read_t0out, read_t1out, read_t2out // 0xFC-0xFF
+
+.align 4
+write_iomap:
+    .word write_unk, write_control, write_dspaddr, write_dspdata // 0xF0-0xF3
+    .word write_cpuio0, write_cpuio1, write_cpuio2, write_cpuio3 // 0xF4-0xF7
+    .word write_unk, write_unk, write_t0div, write_t1div // 0xF8-0xFB
+    .word write_t2div, write_unk, write_unk, write_unk // 0xFC-0xFF
+
+// Keep the state and the two JIT tables in one input section. The offsets
+// are assembly-time constants even if the linker moves the whole section.
+.align 4
+jit_tags: .word 0:0x400
+// Keep the SPC700 clocks and registers between the tags and lookup table.
+// Their old cache lines competed with common 16-bit CPU opcode pairs.
+// Use the same signed displacements from apu_count on every lookup path.
+.align 4
 apu_cycle1: .word 341 * 4
 apu_cycle2: .word 341 * 4
 apu_ocycles: .word INT_MIN:3
@@ -88,24 +110,6 @@ apu_poll_pc: .hword 0
 .align 2
 apu_poll_tag: .word 0
 
-.align 4
-read_iomap:
-    .word read_unk, read_unk, read_dspaddr, read_dspdata // 0xF0-0xF3
-    .word read_cpuio0, read_cpuio1, read_cpuio2, read_cpuio3 // 0xF4-0xF7
-    .word read_unk, read_unk, read_unk, read_unk // 0xF8-0xFB
-    .word read_unk, read_t0out, read_t1out, read_t2out // 0xFC-0xFF
-
-.align 4
-write_iomap:
-    .word write_unk, write_control, write_dspaddr, write_dspdata // 0xF0-0xF3
-    .word write_cpuio0, write_cpuio1, write_cpuio2, write_cpuio3 // 0xF4-0xF7
-    .word write_unk, write_unk, write_t0div, write_t1div // 0xF8-0xFB
-    .word write_t2div, write_unk, write_unk, write_unk // 0xFC-0xFF
-
-// Keep the state and the two JIT tables in one input section. The offsets
-// are assembly-time constants even if the linker moves the whole section.
-.align 4
-jit_tags: .word 0:0x400
 jit_lookup: .word 0:0x10000
 
 .equ SPC_HALT, apu_halt - apu_count
@@ -119,23 +123,24 @@ jit_lookup: .word 0:0x10000
 .align 5
 apu_execute:
     // Compile a new JIT block if one doesn't exist for the current PC
-    la t4, apu_count
-    lhu s0, 0(t4)
+    // Keep the register page live through a lookup hit and its generated block.
+    la v1, apu_count
+    lhu s0, 0(v1)
     ble s3, a3, dsp_sample // Check if the DSP should run
     sll t0, s0, 2
 
     // WAIT/STOP remain latched until reset. Service their read+idle pair at
     // scheduler boundaries instead of decoding another opcode.
-    lhu t1, %lo(SPC_HALT)(t4)
+    lhu t1, %lo(SPC_HALT)(v1)
     srl t2, s0, 6
     bnez t1, apu_latched
     sll t2, t2, 2
 
     // A positive entry holds the complete start tag and the code word
     // offset for a single-page block. Compare against the full live tag.
-    addu t7, t4, t0
+    addu t7, v1, t0
     lw t0, %lo(SPC_LOOKUP)(t7)
-    addu t6, t4, t2
+    addu t6, v1, t2
     lw t6, %lo(SPC_TAGS)(t6)
     blez t0, jit_check_header
     srl t2, t0, 16
@@ -183,11 +188,11 @@ compare_jit_source:
     bnez t1, compare_jit_source
     addiu t3, t3, 1
 
-    // A saved span lies in one page or in two. After an unrelated write use
-    // the original two-tag lookup until this block is next recompiled.
+    // A saved span may cross one page. Refresh both live tags, retaining
+    // the register base from the current generated-block ABI.
     lhu t1, 2(t0)
     sw t6, 4(t0)
-    addu t1, t4, t1
+    addu t1, v1, t1
     lw t1, %lo(SPC_TAGS)(t1)
     sw t0, %lo(SPC_LOOKUP)(t7)
     addiu t0, t0, JIT_TAG_FIELDS_SIZE
@@ -237,12 +242,18 @@ io_read8:
     nop
 
 .align 5
-apu_write8: // a0: address, a1: value
+apu_write8: // Public arbitrary-v1 entry; a0: address, a1: value
+    lui t0, %hi(apu_count)
+    b apu_write8_with_base
+    addiu t0, t0, %lo(apu_count)
+apu_write8_jit:
+    // Every emitted block has v1 = apu_count. Share the write/IO/tag path.
+    move t0, v1
+apu_write8_with_base:
     // Write a byte to APU memory
     sb a1, apu_ram(a0)
 
     // Increment the memory block's tag to indicate change
-    la t0, apu_count
     srl t1, a0, 6
     sll t1, t1, 2
     addu t1, t0, t1
@@ -266,6 +277,7 @@ io_write8:
     lw t0, write_iomap(t0)
     jr t0
     nop
+
 
 .align 5
 update_overflows:
@@ -510,7 +522,15 @@ early_exit:
     jr ra
     nop
 
+// Avoid an I-cache conflict with decode_chunk. Keep the following
+// hot paths at their existing offsets when moving the timer update.
+// The diagnostic USB image uses the memory just after .text.
 .align 5
+#ifndef SODIUM64_REMOTE
+.space 0x80
+.pushsection .apu_timers,"ax",@progbits
+.balign 32
+#endif
 offset_timers: // a0: cycles
     // Offset timer update timestamps for the next event
     lw t0, apu_cycle1
@@ -544,6 +564,9 @@ offset2:
 offset3:
     jr ra
     nop
+#ifndef SODIUM64_REMOTE
+.popsection
+#endif
 
 .align 5
 read_cpuio0: // v0: value

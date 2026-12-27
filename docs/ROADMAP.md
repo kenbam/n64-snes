@@ -117,8 +117,8 @@ Exit condition: **achieved**. The defined Gate-B corpus sustains native cadence 
 Goal: convert the achieved base-system performance headroom into broader SNES fidelity and compatibility without giving back native cadence.
 
 - keep the achieved Gate-B workloads as regression controls at frameskip `0`, APU `21`, audio enabled and precision `8`;
-- reproduce and isolate the known **SMW iris/window/color-math** regression with deterministic/reference evidence;
-- reproduce and isolate the known **ALttP rain/tree layer-compositor** regression with deterministic/reference evidence;
+- preserve the documented **SMW iris/window/color-math** repairs with deterministic/reference and real-hardware controls;
+- preserve the documented **ALttP darkness/rain/lightning** repairs and isolate residual compositor differences using deterministic/reference evidence;
 - remove inherited PPU/timing/accuracy compromises using controlled fixes rather than game-specific modes;
 - expand PPU, DMA/HDMA, interrupt, memory and audio regression coverage around each repaired behavior;
 - preserve SPC700/DSP timing and native cadence while accuracy work proceeds;
@@ -167,13 +167,13 @@ Goal: turn architectural success into an emulator that is pleasant and dependabl
 
 ## Current immediate batch
 
-**M3 / Gate C fidelity isolation.**
+**M3 / Gate C: broaden fidelity and recover the measured Mode 7 budget.**
 
-Gate B is closed on real N64: Gothicvania, SRS and Nova2 all sustain **60/60 × 5** at Road-valid settings. Treat those workloads as regression controls, not as invitations for more FPS optimization.
+Gate B remains closed for the defined real-N64 homebrew corpus: Gothicvania, SRS and Nova2 sustained **60/60 × 5** at Road-valid settings. Their result is not a full-library speed claim. The previously identified SMW iris/window and ALttP darkness/rain/lightning problems have documented repairs for the tested scenes; keep those and DKC1 as regression controls.
 
-The next technical batch is to reproduce the first known base-system fidelity failure with a deterministic/reference oracle, beginning with **SMW iris/window/color-math** and then **ALttP rain/tree layer-compositor** behavior. The purpose is to isolate the smallest incorrect PPU/compositor semantics, implement one controlled repair, and prove that the repair improves correctness without regressing Gate-B cadence or unrelated rendering.
+As of #99, paired physical race/flight windows measure **46.69 FPS in F-Zero, 46.67 in Super Mario Kart, and 43.18 in Pilotwings** with full-rate audio and no frame skipping. Mode 7 road/map/rear-view fixes and general PPU work have materially improved these workloads, but they still miss the native-frame budget. The current priority is quantified CPU/RSP/DMA and audio work that reduces those gaps without losing established fidelity. Use reproducible isolated diagnostics, disjoint timing and image captures, and real-hardware paired measurement for acceptance.
 
-Do not begin DSP-1, Super FX, or SA-1 implementation before the active Gate-C base-system fidelity blockers are characterized and the reusable cartridge-device boundary is ready to advance. Once Gate C reaches its exit condition, Phase 5 / Gate D becomes the path toward **DSP-1-family support (including Super Mario Kart)**, followed by **Super FX / Super FX 2 (including Star Fox and Yoshi's Island)** and then **SA-1**.
+DSP-1 has partial support and remains a compatibility/fidelity target. Other base-system defects still need reference-driven isolation. Super FX / Super FX 2 and SA-1 are later roadmap goals, not supported implementations. Avoid advancing those larger architecture changes before the active base-system uncertainties are understood.
 
 The question for each batch remains: **does this move a Road-to-1.0 gate?** If a tool, profiler or architecture branch stops reducing a gate-relevant uncertainty, stop expanding it.
 

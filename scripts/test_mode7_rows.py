@@ -65,7 +65,8 @@ def color_packets(memory, s):
             result = min(255, (tex8 * 256 + (fixed << 3) * 255 + 128) >> 8)
             assert result >> 3 == min(31, tex + fixed)
 
-    def exercise(slot, height, color, active, *, changes=(), light=16, static=False, space=0x4000):
+    def exercise(slot, height, color, active, *, changes=(), light=16, static=False,
+                 space=0x4000, spans=(), layers=0, dual=False):
         event = cpu.read(s['hcomp_cgram_event_queues'] + slot)
         base = cpu.read(s['sect_queues'] + slot)
         limit = event + 0x6000
@@ -81,20 +82,38 @@ def color_packets(memory, s):
             section[pos] = value
         cpu.memory.update(enumerate(section, base & 0x1fffffff))
         cpu.write(s['brightness'], light, 1)
+        cpu.write(s['layer_set'], layers, 1)
         cpu.pattern(slot + height)
         cpu.regs[12] = FIRST
         cpu.regs[16:24] = [FIRST, FIRST + height, sx32(base), sx32(commands), 16,
                            sx32(pixels), sx32(limit), sx32(base + 0x5000)]
         # This direct section-entry fixture bypasses m7_submit's register setup.
-        cpu.regs[6], cpu.regs[3] = 0, 0  # a2=ordinary, v1=unclipped
+        cpu.regs[6], cpu.regs[3] = int(dual), 0
+        if dual:
+            cpu.write(s['m7_affine'], FIRST << 16 | (FIRST + height))
         cpu.memory_writes.clear()
         cpu.execute(s['m7_section'], s['m7_advance'], 2200)
         expected = b''.join(packet(y, min(8, FIRST + height - y), pixels)
                             for y in range(FIRST, FIRST + height, 8))
         if active:
             env = int.from_bytes(bytes((red << 3, green << 3, blue << 3, 255)), 'big')
-            expected = (struct.pack('>QIIQ', sync, 0x3b000000, env, combine(section[56] & 128)) + expected[8:]
-                        + struct.pack('>QQ', sync, original))
+            prefix = struct.pack('>QIIQ', sync, 0x3b000000, env, combine(section[56] & 128))
+            restore = struct.pack('>QQ', sync, original)
+            if spans:
+                # The loaded CI8 strip is partitioned once. Every rectangle must
+                # sample the source at its own X, including both edge pixels.
+                def rect(left, right):
+                    assert 0 <= left < right <= 256
+                    y = (FIRST + 16) * 4
+                    return struct.pack('>4I', 0x24000000 | ((12 + right) << 14) | (y + height * 4),
+                                       0x04000000 | ((12 + left) << 14) | y, left << 21, 0x04000400)
+                covered = b''.join(rect(l, r) for l, r in spans)
+                gaps = zip([0] + [r for l, r in spans], [l for l, r in spans] + [256])
+                uncovered = b''.join(rect(l, r) for l, r in gaps if l < r)
+                expected = prefix + expected[8:48] + covered + restore + uncovered
+                assert cpu.regs[3] == 0
+            else:
+                expected = prefix + expected[8:] + restore
         assert len(expected) <= min(0x440, space)
         assert cpu.blob(commands, len(expected)) == expected
         struct.pack_into('>IH', section, 0, commands, len(expected) - 1)
@@ -110,7 +129,20 @@ def color_packets(memory, s):
                 exercise(slot, height, color, True)
                 exercise(slot, height, color, True, changes=[(56, 0x21)])
         color = (14, 8, 3)
-        # A smaller window (46, 47) is drawn too, see m7_window in src/scale_rows.inc
+        for height in (1, 3, 8):
+            for left, right in ((1, 255), (0, 254), (0, 0), (255, 255), (81, 124)):
+                bounds = ((46, left), (47, right))
+                exercise(slot, height, color, True, changes=bounds, spans=((left, right + 1),))
+            for a, b, c, d in ((0, 0, 1, 255), (9, 22, 32, 33), (0, 5, 25, 255), (33, 64, 251, 250)):
+                pair = ((46, a), (47, b), (48, c), (49, d), (52, 0xa0), (56, 0x3d))
+                spans = ((a, b + 1), (c, d + 1)) if c <= d else ((a, b + 1),)
+                exercise(slot, height, color, True, changes=pair, spans=spans, dual=True)
+        for extra in (((54, 4),), ((54, 8),), ((54, 12),), ((48, 45), (49, 98)), ((46, 91),)):
+            exercise(slot, 2, color, False, changes=pair + extra)
+        for opts in (dict(space=1080), dict(layers=1), dict(static=True), dict(light=15)):
+            exercise(slot, 1, color, False, changes=bounds, **opts)
+        exercise(slot, 1, color, True, changes=bounds, spans=((81, 125),), space=1088)
+        exercise(slot, 9, color, False, changes=bounds)
         for pos, val in ((52, 0x30), (52, 0x60),
                          (55, 0x12), (55, 0x11), (55, 0x50), (56, 0xe1),
                          (56, 0x80), (56, 0x41), (56, 0), (57, 1), (58, 0x10), (60, 1)):
