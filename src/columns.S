@@ -265,6 +265,8 @@ choose:
 hook_columns:
     beq t0, t1, restore
     sw t1, OVERLAY_MAIN_SRC(t3)
+    lw t0, AFFINE_COUNT(t3)
+    bnez t0, restore // The slot holds rsp_zrows.S for this frame. It loads the version when it is done
     lui t3, 0xA404
 1:
     lw t0, 0x0018(t3) // SP_DMA_BUSY
