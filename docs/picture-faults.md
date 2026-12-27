@@ -9,6 +9,7 @@ Found with random scenes and the reference emulators MesenCE and ares. The formu
 - **Tile numbers.** Columns wrap inside the row of 16 tiles, rows inside the page of 256: `tile = (t & 0x100) | ((t + (row << 4)) & 0xF0) | ((t + column) & 0x0F)`. The core adds without wrapping.
 - **Vertical flip of 16x32 and 32x64.** Upper and lower half are flipped separately. The core flips the whole sprite.
 - **Limits.** A line shows at most 32 sprites and 34 sprite tiles. The core draws all of them.
+- **All 128 sprites with the same priority on the screen.** The end mark of the renderer's list has no room then, and it draws other data as sprites.
 
 ## Backgrounds
 
