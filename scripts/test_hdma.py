@@ -84,7 +84,7 @@ def check(elf):
                     table += 2
                     indirect = 0x7F3FFE
                 start = indirect
-                indirect += len(offsets)
+                indirect = (indirect & 0xFF0000) + ((indirect + len(offsets)) & 0xFFFF)  # The bank stays
             else:
                 start = table
                 table = table & 0xFF0000 | (table + len(offsets)) & 0xFFFF

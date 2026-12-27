@@ -110,7 +110,8 @@ def color_packets(memory, s):
                 exercise(slot, height, color, True)
                 exercise(slot, height, color, True, changes=[(56, 0x21)])
         color = (14, 8, 3)
-        for pos, val in ((46, 1), (47, 254), (52, 0x30), (52, 0x60),
+        # A smaller window (46, 47) is drawn too, see m7_window in src/scale_rows.inc
+        for pos, val in ((52, 0x30), (52, 0x60),
                          (55, 0x12), (55, 0x11), (55, 0x50), (56, 0xe1),
                          (56, 0x80), (56, 0x41), (56, 0), (57, 1), (58, 0x10), (60, 1)):
             exercise(slot, 8, color, False, changes=[(pos, val)])
