@@ -13,7 +13,6 @@ Found with random scenes and the reference emulators MesenCE and ares. The formu
 ## Backgrounds
 
 - **Offset-per-tile** in modes 2, 4 and 6 is missing.
-- **Maps at the end of video memory** (base 0x7C00 with more than one screen) must go on at address 0.
 - **Modes 5 and 6.** Tile numbers of 16 pixel high tiles don't wrap at 1024. Interlace is missing.
 
 ## Mode 7

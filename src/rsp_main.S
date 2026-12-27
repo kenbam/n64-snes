@@ -631,10 +631,8 @@ draw_row:
     srl t3, s2, 1
     lbu t2, BGXSC(t3)
     li a0, SCRN_DATA
-    lw a1, VRAM_ADDRS
-    andi t0, t2, 0x7C
-    sll t0, t0, 9
-    add a1, a1, t0
+    andi t6, t2, 0x7C
+    sll t6, t6, 9
 
     // Apply the vertical base offset if past the bounds of the first screen
     add t1, s5, s1
@@ -644,22 +642,21 @@ draw_row:
     andi t0, t2, 0x3
     sll t0, t0, 1
     lhu t0, SCRN_OFSV(t0)
-    add a1, a1, t0
+    add t6, t6, t0
 
 load_screen:
     // Load a row of BG entries from the first horizontal screen
     andi t0, t1, 0xF8
     sll t0, t0, 3
-    add a1, a1, t0
-    jal dma_read
-    li a2, 0x3F
+    jal load_entries
+    add t6, t6, t0
 
     // Load a row of BG entries from the second horizontal screen
     addi a0, a0, 0x40
     andi t0, t2, 0x1
     sll t0, t0, 11
-    jal dma_read
-    add a1, a1, t0
+    jal load_entries
+    add t6, t6, t0
 
     // Update the RDP draw command with the row's initial coordinates
     lw t0, FB_OFFSET(sp)
@@ -1019,6 +1016,13 @@ skip_priority:
     b finish_tile
     sh t0, PRIO_CHECKS(s2)
 
+load_entries:
+    // Load map entries. A map that reaches the end of VRAM goes on at its start
+    lw a1, VRAM_ADDRS
+    andi t6, t6, 0xFFFF
+    add a1, a1, t6
+    b dma_read
+    li a2, 0x3F
 
     // Keep the inactive Mode 7 entry at an invariant, DMA-aligned offset.
     .align 3
