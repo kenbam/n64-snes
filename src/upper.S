@@ -314,6 +314,7 @@ beat:
     lui k0, %hi(beat_saved)
     sd t0, %lo(beat_saved)(k0)
     sd t1, %lo(beat_saved) + 8(k0)
+    sd ra, %lo(beat_saved) + 16(k0)
     lui k0, BEAT >> 16
     ori k0, k0, BEAT & 0xFFFF
     BEAT_VALUE 0x08, beat_fields
@@ -340,14 +341,104 @@ beat:
     lw k1, %lo(beat_fields)(k1)
     srl k1, k1, 5
     BEAT_WORD 0x04                      // Last
+
+    // The first time, remove the mark of an earlier run
+    lui k1, %hi(beat_fields)
+    lw k1, %lo(beat_fields)(k1)
+    li t0, 32
+    bne k1, t0, 1f
+    nop
+    li k1, 0
+    BEAT_WORD 0x40
+1:
+    // Eight times the same frame with a job running: it hangs. Stop the RSP once and save what it was doing
+    lui k1, %hi(lab_base)
+    lw k1, %lo(lab_base)(k1)
+    lw k1, 0x30(k1)
+    lui t0, %hi(beat_frame)
+    lw t1, %lo(beat_frame)(t0)
+    sw k1, %lo(beat_frame)(t0)
+    bne k1, t1, 1f
+    li k1, 0
+    lui t1, %hi(job_phase)
+    lw t1, %lo(job_phase)(t1)
+    beqz t1, 1f
+    nop
+    lw k1, %lo(beat_same)(t0)
+    addiu k1, k1, 1
+1:
+    sw k1, %lo(beat_same)(t0)
+    li t1, 8
+    bne k1, t1, 5f
+    nop
+    BEAT_REGISTER 0x58, 0xA410, 0x0000  // DP_START, before anything is touched
+    BEAT_REGISTER 0x5C, 0xA410, 0x0004  // DP_END
+    li k1, 0x2 // Set halt
+    lui t0, 0xA404
+    sw k1, 0x0010(t0)
+2:
+    lw k1, 0x0010(t0) // SP_STATUS
+    andi k1, k1, 0x1
+    beqz k1, 2b
+    nop
+    BEAT_REGISTER 0x48, 0xA404, 0x0000  // SP_MEM_ADDR
+    BEAT_REGISTER 0x4C, 0xA404, 0x0004  // SP_DRAM_ADDR
+    BEAT_REGISTER 0x50, 0xA404, 0x0010  // SP_STATUS
+    BEAT_REGISTER 0x54, 0xA408, 0x0000  // SP_PC, now for certain
+    BEAT_VALUE 0x60, math_records
+    BEAT_VALUE 0x64, math_screen
+    BEAT_BLOCK 0x68, 0x400              // Color math jobs that ended (COUNT 112)
+    BEAT_REGISTER 0x6C, 0xA410, 0x0008  // DP_CURRENT and DP_STATUS with the RSP halted
+    BEAT_REGISTER 0x70, 0xA410, 0x000C
+    lui k0, 0xB280                      // DMEM, IMEM, then the job's list
+    lui t0, 0xA400
+    jal beat_copy
+    li t1, 0x2000
+    lui t0, %hi(math_list)
+    addiu t0, t0, %lo(math_list)
+    lui t1, 0x2000
+    or t0, t0, t1
+    jal beat_copy
+    li t1, 0x2D40
+    lui k0, BEAT >> 16
+    ori k0, k0, BEAT & 0xFFFF
+    lui k1, 0x4455
+    ori k1, k1, 0x4D50
+    BEAT_WORD 0x40                      // DUMP: all of it is there
+5:
     lui k0, %hi(beat_saved)
     ld t0, %lo(beat_saved)(k0)
+    ld ra, %lo(beat_saved) + 16(k0)
     j beat_end
     ld t1, %lo(beat_saved) + 8(k0)
 
+beat_copy: // t0: from, t1: bytes, k0: to in cartridge memory. Moves k0 on
+    addu t1, t0, t1
+    lui k1, %hi(beat_until)
+    sw t1, %lo(beat_until)(k1)
+1:
+    lw k1, 0(t0)
+    sw k1, 0(k0)
+    lui k1, 0xA460
+2:
+    lw t1, 0x0010(k1) // PI_STATUS
+    andi t1, t1, 0x3
+    bnez t1, 2b
+    nop
+    lui k1, %hi(beat_until)
+    lw t1, %lo(beat_until)(k1)
+    addiu t0, t0, 4
+    bne t0, t1, 1b
+    addiu k0, k0, 4
+    jr ra
+    nop
+
 .align 3
-beat_saved: .dword 0, 0
+beat_saved: .dword 0, 0, 0
 beat_fields: .word 0
+beat_frame: .word -1
+beat_same: .word 0
+beat_until: .word 0
 #endif
 
 .align 2
