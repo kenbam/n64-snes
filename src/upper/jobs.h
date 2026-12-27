@@ -44,9 +44,10 @@ void job_start(uint32_t phase, const uint8_t *text, const uint8_t *data, uint32_
 // Counters in the lab block, for lab builds: see docs/lab-builds.md
 #ifdef SODIUM64_LAB
 #define COUNTERS ((reg *)0xA07C0240)
-#define COUNT(i, n) (COUNTERS[i] += (n))
-#define KEEP_COUNT(i, n) (COUNTERS[i] = (n))
-#define MOST(i, n) do { if ((n) > COUNTERS[i]) COUNTERS[i] = (n); } while (0)
+#define FREE(i) _Static_assert((i) < 16 || (i) >= 112, "src/lab.S uses this part of the block")
+#define COUNT(i, n) do { FREE(i); COUNTERS[i] += (n); } while (0)
+#define KEEP_COUNT(i, n) do { FREE(i); COUNTERS[i] = (n); } while (0)
+#define MOST(i, n) do { FREE(i); if ((n) > COUNTERS[i]) COUNTERS[i] = (n); } while (0)
 #else
 #define COUNT(i, n) ((void)(n))
 #define KEEP_COUNT(i, n) ((void)(n))

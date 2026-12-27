@@ -66,9 +66,9 @@ void jobs_interrupt(void) {
     if (phase == COMBINING) {
         MI_MODE = 0x800;                        // clear the RDP's interrupt
         const uint32_t took = ticks() - began;
-        COUNT(16, 1);
-        COUNT(17, took);
-        MOST(18, took);
+        COUNT(112, 1);
+        COUNT(113, took);
+        MOST(114, took);
     }
     if (phase == GRAPHICS && math_records) {
         if (math_continue()) return;
