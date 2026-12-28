@@ -86,6 +86,8 @@ math_cgadsub: // a1: value. Color math counts as used from the first layer that 
     lui t1, %hi(math_seen)
     sw t0, %lo(math_seen)(t1)
 1:
+.globl hook_cgadsub
+hook_cgadsub:
     lui t1, %hi(cgadsub)
     j write_cgadsub + 8
     addiu t1, t1, %lo(cgadsub)

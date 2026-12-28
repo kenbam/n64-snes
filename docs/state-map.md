@@ -44,7 +44,7 @@ Work RAM, video memory, palette, sprite memory and all registers are written thr
 | 26, 28 | colors derived from palette and `$2132` | N64 format, not SNES state |
 | 2A | `$2107` to `$210A` | bytes |
 | 2E | `$2126` to `$2129` | bytes |
-| 32 to 3C | `$2101`, `$211A`, `$2125`, `$212A`, `$212B`, `$2130`, `$2131`, `$212D`, `$212C`, `$212F`, `$212E` | one byte each, in this order |
+| 32 to 3C | `$2101`, `$211A`, `$2125`, `$212A`, `$212B`, `$2130`, `$2131`, `$212D`, `$212C`, `$212F`, `$212E` | one byte each, in this order. With 8 MB, `$212D` is 0 while nothing takes the sub screen; what the game wrote is in `sub_layers` in `src/sub_screen.S` |
 | 3D | `$2105` | 8 means 09 (mode 1 with BG3 in front), otherwise the value with bit 3 cleared |
 | 3E | flags | bit 7: forced blank, bit 6: sprite memory changed |
 

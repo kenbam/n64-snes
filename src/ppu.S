@@ -103,7 +103,7 @@
 .globl write_tmw
 .globl write_tsw
 .globl write_cgwsel
-.globl write_cgadsub, cgadsub, make_section
+.globl write_cgadsub, cgadsub, make_section, cgwsel, ts, tm, bg_mode
 .globl write_coldata
 .globl write_setini
 .globl nmitimen
