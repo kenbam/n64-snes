@@ -143,6 +143,9 @@ class CPU:
                 elif fn == 17: self.hi = r[rs]
                 elif fn == 18: r[rd] = self.lo
                 elif fn == 19: self.lo = r[rs]
+                elif fn == 20: r[rd] = (r[rt] << (r[rs] & 63)) & MASK64
+                elif fn == 22: r[rd] = r[rt] >> (r[rs] & 63)
+                elif fn == 23: r[rd] = (signed(r[rt]) >> (r[rs] & 63)) & MASK64
                 elif fn in (24, 25):
                     product = (signed(r[rs], 32) * signed(r[rt], 32) if fn == 24
                                else (r[rs] & MASK32) * (r[rt] & MASK32)) & MASK64
