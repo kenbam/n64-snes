@@ -4,7 +4,7 @@ This repository continues [ironangelo/sodium64](https://github.com/ironangelo/so
 
 - Branch `master`: Iron Angelo's branch, unchanged.
 - Branch `main`: `master` plus our commits.
-- Base: `1d42f2c9ae61902b5a27c00df173c9b5d38ee9ff` of 2026-12-27.
+- Base: `770328300fe47c53febad4f006488a58fabf6306` of 2026-12-27.
 
 ## How new work comes in
 
@@ -111,7 +111,7 @@ The starting point was `1c52fc08` of 2026-12-22 with everything before it. The s
 
 ### After the common base `ed21d60a`
 
-All of these up to `1d42f2c9` are part of our history since the merge of 2026-12-27. Merge commits without own changes are left out.
+All of these up to `77032830` are part of our history since the merge of 2026-12-27. Merge commits without own changes are left out.
 
 | Commit | Subject | In ours |
 |---|---|---|
@@ -130,5 +130,6 @@ All of these up to `1d42f2c9` are part of our history since the merge of 2026-12
 | `79f6bd58`, `99e01b95` | README and roadmap | Their roadmap. Our README stays, theirs of the common base is in `docs/README-ironangelo.md`. |
 | `972790be` | HDMA, SPC writes, BRR decoding, DSP-1 normalization | As theirs, with our time for HDMA table reads. |
 | `1d42f2c9` | DMA of single bytes from work RAM to one VRAM port | As theirs. |
+| `77032830` | Colors added over the last part of a picture | As theirs. |
 
 After every import, a trial merge shows what stands in the way of the next one: `git merge-tree --write-tree main upstream/master`. On 2026-12-27 it found 9 places in 7 files of `src` before this merge and none after it.

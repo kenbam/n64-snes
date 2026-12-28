@@ -20,6 +20,7 @@ run test_window_linked.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf"
 run test_rsp_bg_start.py "$rsp/rsp_main.elf"
 run ../tools/lab/black_chart.py "$elf"
 run ../tools/lab/memory_room.py "$elf"
+run test_suffix_add.py "$elf" "$rsp/rsp_clip.elf"
 run test_mode7_scale.py "$elf" "$rsp/rsp_mode7.elf"
 run test_mode7_rows.py "$elf" "$rsp/rsp_mode7.elf"
 exit $failed
