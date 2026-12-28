@@ -51,6 +51,11 @@ reset_seen: // In every interrupt after the button. May change k0 and k1 only
     andi k0, k0, 0x400
     beqz k0, reset_return // Not the VI
     nop
+    lui k0, 0xA430
+    lw k0, 0x0008(k0) // MI_INTR
+    andi k0, k0, 0x1
+    bnez k0, 3f // An RSP job has ended, see src/upper.S. That is no picture
+    nop
     la k0, sram_dirty
     lbu k1, (k0)
     beqz k1, 1f
@@ -74,7 +79,7 @@ reset_seen: // In every interrupt after the button. May change k0 and k1 only
     sltiu k1, k1, RESET_LONGEST
     beqz k1, reset_save
     nop
-    j vi_interrupt
+3:  j vi_interrupt
     nop
 reset_return:
     eret
