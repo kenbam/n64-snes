@@ -208,12 +208,25 @@ static struct key key(const struct section *s) {
 _Static_assert(__builtin_offsetof(struct section, window) == 46 && __builtin_offsetof(struct section, obj_windows) == 52
     && __builtin_offsetof(struct section, math) == 56, "struct key");
 
+// With one window: are all layers of the sub screen hidden exactly where the color window turns the math off?
+static int hidden_without_math(const struct section *s) {
+    const uint32_t color = s->obj_windows >> 4, on = color & 0xA, stop = s->select >> 4 & 3;
+    if ((on != 2 && on != 8) || (s->sub & ALL_LAYERS & ~s->sub_windows)) return 0;
+    const uint32_t inverted = on >> 1, hidden = color ^ (stop == 1 ? inverted : 0);
+    const uint32_t select = (s->obj_windows & 0xF) << 16 | s->bg_windows[0] << 8 | s->bg_windows[1];
+    for (int i = 0; i < 5; i++)
+        if (s->sub >> i & 1 && ((select >> i * 4 ^ hidden) & (0xA | inverted))) return 0;
+    return 1;
+}
+
 // Added to a black backdrop, the sub screen looks as if its layers were behind the main screen's. The renderer draws them
-// there without color math. Only the backdrop takes part here. Many lines have the same registers: the last answer is kept
+// there without color math, and it knows the color window for the backdrop itself. Only the backdrop takes part here
 static int behind(const struct section *s) {
     static struct key last;
     static int answer;
-    if (s->backdrop & 0xFFFE || s->select >> 6) return 0;
+    if (s->backdrop & 0xFFFE || s->math & 0xC0 || s->select >> 6) return 0;
+    if (!(s->select & 0x30) || hidden_without_math(s)) return 1;
+    // Else the math has to be on in the whole line. Many lines have the same registers: the last answer is kept
     const struct key k = key(s);
     if (k.word[0] != last.word[0] || k.word[1] != last.word[1] || k.word[2] != last.word[2] || k.word[3] != last.word[3]) {
         struct record r;

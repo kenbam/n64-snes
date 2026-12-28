@@ -15,8 +15,10 @@ SECTIONS = 0x802F0000
 MATH, SCREEN = 1, 2
 
 # The registers of Super Mario World in a level: BG2 on the sub screen, and a color window over the whole line
-USUAL = dict(backdrop=0, fixed=0x1234, window=(0, 255, 0, 0), obj_windows=0x20, obj_logic=0, select=0x12, math=0x20,
+USUAL = dict(bg_windows=(0, 0), sub_windows=0, backdrop=0, fixed=0x1234, window=(0, 255, 0, 0), obj_windows=0x20, obj_logic=0, select=0x12, math=0x20,
              sub=0x02, main=0x15, mode=1, status=0)
+
+CIRCLE = dict(window=(40, 200, 0, 0), bg_windows=(0, 0x30), sub_windows=0x02)
 
 CASES = [
     # What changes, needed parts
@@ -39,6 +41,22 @@ CASES = [
     ('the window ends at pixel 254', dict(window=(0, 254, 0, 0)), MATH | SCREEN),
     ('the window is empty', dict(window=(1, 0, 0, 0)), MATH | SCREEN),
     ('added outside of the window only', dict(select=0x22), MATH | SCREEN),
+    # Opening circle: the layers of the sub screen are hidden outside of the color window
+    ('the circle', CIRCLE, 0),
+    ('the circle, an empty line', CIRCLE | dict(window=(1, 0, 0, 0)), 0),
+    ('the circle with the second window', CIRCLE | dict(obj_windows=0x80, bg_windows=(0, 0xC0), window=(0, 0, 40, 200)), 0),
+    ('the circle turned around', CIRCLE | dict(select=0x22, bg_windows=(0, 0x20)), 0),
+    ('BG2 and the sprites in the circle', CIRCLE | dict(sub=0x12, sub_windows=0x12, obj_windows=0x23), 0),
+    ('BG4 in the circle', CIRCLE | dict(sub=0x08, sub_windows=0x08, bg_windows=(0x30, 0)), 0),
+    ('BG2 is not hidden', CIRCLE | dict(sub_windows=0), MATH | SCREEN),
+    ('BG2 is hidden inside', CIRCLE | dict(bg_windows=(0, 0x20)), MATH | SCREEN),
+    ('BG2 is hidden by the other window', CIRCLE | dict(bg_windows=(0, 0xC0)), MATH | SCREEN),
+    ('BG2 is hidden by both windows', CIRCLE | dict(bg_windows=(0, 0xB0)), MATH | SCREEN),
+    ('the sprites are not hidden', CIRCLE | dict(sub=0x12, sub_windows=0x12), MATH | SCREEN),
+    ('BG4 is hidden inside', CIRCLE | dict(sub=0x08, sub_windows=0x08, bg_windows=(0x20, 0)), MATH | SCREEN),
+    ('math outside, BG2 hidden outside', CIRCLE | dict(select=0x22), MATH | SCREEN),
+    ('the circle, halved', CIRCLE | dict(math=0x60), MATH | SCREEN),
+    ('the circle, color 0 is not black', CIRCLE | dict(backdrop=0x0002), MATH | SCREEN),
     ('the second window cuts into the first', dict(obj_windows=0xA0, obj_logic=8, window=(0, 255, 9, 9)), MATH | SCREEN),
 ]
 
@@ -47,7 +65,9 @@ def section(end, **changes):
     s = USUAL | changes
     b = bytearray(64)
     struct.pack_into('>HH', b, 38, s['fixed'], s['backdrop'])
+    b[36:38] = bytes(s['bg_windows'])
     b[46:50] = bytes(s['window'])
+    b[59] = s['sub_windows']
     b[52], b[54], b[55], b[56], b[57], b[58] = (s[k] for k in ('obj_windows', 'obj_logic', 'select', 'math', 'sub', 'main'))
     b[61], b[62], b[63] = s['mode'], s['status'], end
     return bytes(b)
