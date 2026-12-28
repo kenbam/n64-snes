@@ -62,10 +62,14 @@ reset_seen: // In every interrupt after the button. May change k0 and k1 only
     andi k0, k0, 0x400
     beqz k0, reset_return // Not the VI
     nop
+    // With 8 MB an RSP job may have ended, see src/upper.S. That is no picture. With 4 MB the
+    // renderer raises that interrupt too, but it is off, and nothing clears it
     lui k0, 0xA430
-    lw k0, 0x0008(k0) // MI_INTR
+    lw k1, 0x0008(k0) // MI_INTR
+    lw k0, 0x000C(k0) // MI_MASK
+    and k0, k0, k1
     andi k0, k0, 0x1
-    bnez k0, 3f // An RSP job has ended, see src/upper.S. That is no picture
+    bnez k0, 3f
     nop
     la k0, sram_dirty
     lbu k1, (k0)
