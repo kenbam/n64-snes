@@ -102,10 +102,10 @@ static int needed(const struct section *s) {
     return s->math & s->main & ALL_LAYERS && (halves(s) || s->fixed & 0xFFFE);
 }
 
-// The sections were written past the data cache
-static struct section *cached(uint32_t address) {
+// The sections were written past the data cache. The first bytes, up to from, stay unread
+static struct section *cached(uint32_t address, int from) {
     const uint32_t a = PHYSICAL(address) | 0x80000000u;
-    for (int i = 0; i < 64; i += 16) __asm__ volatile("cache 0x11, 0(%0)" :: "r"(a + i));
+    for (int i = from; i < 64; i += 16) __asm__ volatile("cache 0x11, 0(%0)" :: "r"(a + i));
     return (struct section *)a;
 }
 
@@ -136,7 +136,7 @@ void math_look(uint32_t queue, uint32_t end) {
     uint32_t first = sect_queues[queue / 4];
     math_frame = 0;
     for (int i = 0; i < 240; i++, first += sizeof(struct section)) {
-        const struct section *s = cached(first);
+        const struct section *s = cached(first, 32);   // Everything that decides lies behind the scroll values
         const uint32_t mode = s->mode & 0xF;
         if (mode >= 5 && mode <= 7) return;
         if (needed(s)) found |= uses_screen(s) ? 3 : 1;
@@ -387,7 +387,7 @@ void math_prepare(uint32_t queue) {
     first.drawn = second.drawn = 0;
     start_colors(queue);
     for (int i = 0; i < 240; i++, address += sizeof(struct section)) {
-        struct section s = *cached(address);
+        struct section s = *cached(address, 0);
         const uint32_t block = colors();
         if (s.status & BLANK) {
             r->parts = r->screen = 0;
