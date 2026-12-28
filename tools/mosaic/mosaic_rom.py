@@ -97,8 +97,9 @@ for p in range(PICTURES):
             for a, v in zip((0x0D, 0x0E, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20), values):
                 w += [(a, v & 255), (a, v >> 8 & 255)]
         if 'math' in sys.argv:
-            w += [(0x2D, r.getrandbits(4)), (0x2F, 0), (0x30, r.choice((0, 2, 2))), (0x31, r.getrandbits(8) | 1 << r.randrange(6))]
+            w += [(0x2D, r.getrandbits(4)), (0x30, r.choice((0, 2, 2))), (0x31, r.getrandbits(8) | 1 << r.randrange(6))]
             w += [(0x32, color << 5 | r.getrandbits(5)) for color in (1, 2, 4)]
+        assert len(w) < REGISTERS - 1  # The rest switches the picture on
         w += [(0x00, 0x0F)] * (REGISTERS - 1 - len(w))
         squares, value = 0, 0
     else:

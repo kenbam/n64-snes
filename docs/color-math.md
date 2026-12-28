@@ -47,4 +47,6 @@ An emulator is too fast in scenes with color math: gopher64 gave 96.7 % and 81.7
 
 - Colors get the brightness of the screen before they are added. The SNES adds first, stops at white, and then makes the result darker. So in a fade, a sum that should have stopped at white comes out too bright, most around half brightness. Donkey Kong Country does this for 27 frames when it fades out of a white picture. Its pictures are closer to the right ones than before on average, but late in the fade single pixels are up to 13 of 31 steps off.
 - Pictures with modes 5 to 7 are drawn the old way.
+- If neither a layer of the main screen nor the backdrop takes part, the SNES shows nothing of the sub screen. Here its layers still appear behind the main screen, because the original drawing always does that.
+- With only the backdrop taking part and only a fixed color to add, some test pictures have wrong colors. The reason isn't known yet.
 - A gradient or wave that changes a register other than the fixed color, the color window or the backdrop on each line still gets coarser towards the bottom of the picture. The setting "frame precision" says how much. With the highest setting each line has its own section, and drawing takes much longer.
