@@ -1,4 +1,5 @@
 /* Keep the executable, initialized data and BSS clear of the Mode 7 arrays. */
+/* How many bytes are left in both places: docs/builds.md, "Room left". */
 /* Only the lower half of the addresses: the upper one differs between symbols from code and from here. */
 ASSERT((ABSOLUTE(__data_start) & 0x1FFFFFFF) == 0x10000, "The code reaches into the data")
 /* The start code of a lab build (lab_once) may reach into the arrays, it is done and cleared before their first use. */

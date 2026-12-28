@@ -38,3 +38,14 @@ The CPU's caches are direct mapped, so the place of code and tables decides whic
 - New code and tables go into a file of their own, in a section `keep.data.*`, and into `LAST_OBJS` in the `Makefile`.
 - A changed routine keeps its length. Jump out to the new file when it doesn't fit.
 - `tests/moved.py OLD.elf NEW.elf` lists what moved. It should name nothing but the end of the image.
+
+## Room left
+
+New code has two places in the lower 4 MB. `src/mode7_memory.ld` and `src/cpu_layout.ld` stop every build, release and lab, in which one of them is too full. Free bytes after mosaic was added:
+
+| Place | Release | LAB=1 | LAB=2 |
+|---|---|---|---|
+| Between the code and the data, up to `0x80010000`: section `.code_end` | 472 | 56 | 56 |
+| Between the data and the Mode 7 arrays, up to `m7_rows_start` (`0x800B5400`): sections `keep.data.*` | 1592 | 288 | 64 |
+
+So a change that has to work in all three builds has 56 and 64 bytes. The check fails with "The code reaches into the data" or "Image overlaps fixed Mode 7 row records". Code that is only needed with 8 MB goes into the upper memory, see `src/upper/memory.ld`.
