@@ -4,7 +4,7 @@
 
 - **Modes 0, 1, 3:** `src/rsp_mosaic_slot.inc` draws the layer's squares in the place of its tiles. It is loaded only in frames that use mosaic.
 - **Mode 7:** the CPU calculates one line per row of squares, and the RDP draws it as high as the squares are (`src/mosaic/mode7.c`). This needs 8 MB of memory. With 4 MB the layer is drawn without mosaic.
-- While `$2106` is 0, a frame only costs the check of one byte.
+- While `$2106` is 0, a frame takes 0.003 to 0.011 ms longer (five games, in an emulator with a model of the caches).
 
 - Sizes 2 and 3 need thousands of squares. In the test program below, where every tile is different, one layer of size 2 took 25 to 32 ms in an emulator, and several layers of size 2 or 3 up to 44 ms. From size 8 on, every picture of it was in time. The transition in Super Mario World, 28 pictures with sizes 15 to 2, has one late picture.
 
