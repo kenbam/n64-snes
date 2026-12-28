@@ -6,3 +6,6 @@ SECTIONS {
     fast_sites : ALIGN(4) { __start_fast_sites = .; KEEP(*(fast_sites)) __stop_fast_sites = .; }
 }
 INSERT AFTER .text;
+
+/* Not in .sdata: the linker would address it with gp there, and the core uses gp for something else. */
+SECTIONS { .lab_once : { *(.lab_once) } } INSERT AFTER .data;

@@ -8,7 +8,7 @@
 | frame ring | 4096 | 512 |
 | picture ring | 4096 | 1024 |
 
-The lab code lies behind all other data and every hook replaces as many instructions as it adds. The core's functions and tables keep their addresses, so a timed build has the same cache conflicts as the release.
+The lab code lies behind all other data and every hook replaces as many instructions as it adds. The core's functions and tables keep their addresses, so a timed build has the same cache conflicts as the release. The part that runs once at the start comes last. It may reach into the memory of the Mode 7 arrays and is cleared before they are used.
 
 What the numbers mean:
 

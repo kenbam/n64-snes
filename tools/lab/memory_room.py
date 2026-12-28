@@ -21,7 +21,8 @@ def symbols(path):
 bad = False
 for path in sys.argv[1:]:
     s = symbols(path)
-    room, colors = s['m7_rows_start'] - s['__bss_end'], s['m7_rows_limit'] - s['m7_rows_end']
+    room, colors = s['m7_rows_start'] - s.get('lab_once', s['__bss_end']), s['m7_rows_limit'] - s['m7_rows_end']
+    bad |= s['__bss_end'] > s['m7_rows_end']  # The start code of a lab build may lie in the arrays
     bad |= room < 0 or colors < 0 or s['__data_start'] != 0x10000
     print(f'{path}: {room} bytes free in front of the Mode 7 arrays, {colors} behind them, data at {s["__data_start"]:x}')
 sys.exit(bad)
