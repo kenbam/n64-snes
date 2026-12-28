@@ -18,6 +18,7 @@ run check_rsp_branch_delay_slots.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf" "$r
 run ../tools/lab/rsp_stops.py "$rsp"/rsp_*.elf
 run ../tools/math/test_needed.py "$elf"
 run ../tools/math/test_lists.py "$elf"
+run ../tools/math/test_changes.py "$elf"
 run ../tools/save-test/test_reset.py "$elf"
 run test_window_linked.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf"
 run test_rsp_bg_start.py "$rsp/rsp_main.elf"
