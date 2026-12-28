@@ -91,9 +91,14 @@ static int uses_screen(const struct section *s) { return s->select & 2 && s->sub
 // Halves the fixed color too, but not where a transparent sub screen shows it
 static int halves(const struct section *s) { return s->math & 0x40 && (uses_screen(s) || !(s->select & 2)); }
 
+static int behind(const struct section *s);
+
 static int needed(const struct section *s) {
     if (s->status & BLANK || (s->select >> 4 & 3) == 3) return 0;
-    if (uses_screen(s)) return s->math & (0x20 | (s->main & ALL_LAYERS));
+    if (uses_screen(s)) {
+        const uint32_t takes_part = s->math & (0x20 | (s->main & ALL_LAYERS));
+        return takes_part && !(takes_part == 0x20 && behind(s));
+    }
     return s->math & s->main & ALL_LAYERS && (halves(s) || s->fixed & 0xFFFE);
 }
 
@@ -202,6 +207,22 @@ static struct key key(const struct section *s) {
 }
 _Static_assert(__builtin_offsetof(struct section, window) == 46 && __builtin_offsetof(struct section, obj_windows) == 52
     && __builtin_offsetof(struct section, math) == 56, "struct key");
+
+// Added to a black backdrop, the sub screen looks as if its layers were behind the main screen's. The renderer draws them
+// there without color math. Only the backdrop takes part here. Many lines have the same registers: the last answer is kept
+static int behind(const struct section *s) {
+    static struct key last;
+    static int answer;
+    if (s->backdrop & 0xFFFE || s->math & 0xC0 || s->select >> 6) return 0;
+    const struct key k = key(s);
+    if (k.word[0] != last.word[0] || k.word[1] != last.word[1] || k.word[2] != last.word[2] || k.word[3] != last.word[3]) {
+        struct record r;
+        last = k;
+        fill(&r, s);
+        answer = r.parts == 1 && r.part[0].first == 0 && r.part[0].last == 255 && r.part[0].operation == ADD + WITH_SCREEN;
+    }
+    return answer;
+}
 
 static int same(const struct record *a, const struct record *b) {
     const word *x = (const word *)a, *y = (const word *)b;
