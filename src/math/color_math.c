@@ -213,7 +213,7 @@ _Static_assert(__builtin_offsetof(struct section, window) == 46 && __builtin_off
 static int behind(const struct section *s) {
     static struct key last;
     static int answer;
-    if (s->backdrop & 0xFFFE || s->math & 0xC0 || s->select >> 6) return 0;
+    if (s->backdrop & 0xFFFE || s->select >> 6) return 0;
     const struct key k = key(s);
     if (k.word[0] != last.word[0] || k.word[1] != last.word[1] || k.word[2] != last.word[2] || k.word[3] != last.word[3]) {
         struct record r;
