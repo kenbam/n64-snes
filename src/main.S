@@ -27,6 +27,7 @@
 .globl skip_emulate
 .globl frame_count
 
+.globl vi_interrupt
 .globl _start
 
 .data
@@ -479,16 +480,9 @@ set_buffer:
 
 .align 5
 reset_interrupt:
-    // Stop the RSP and prepare the RDP for reset
-    li t0, 0x00000002 // Set halt
-    sw t0, 0xA4040010 // SP_STATUS
-    li t0, 0x00000001 // Use RDRAM
-    sw t0, 0xA410000C // DP_STATUS
-
-loop:
-    // Wait until the system resets
-    j reset_wait
+    j reset_seen
     nop
+    .space 24 // Keep the code that follows at its address
 
 .pushsection .text.clock_setup, "ax", @progbits
 clock_setup:
