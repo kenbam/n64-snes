@@ -20,6 +20,7 @@
 .globl lab_joywr
 .globl lab_rsp_wait
 .globl lab_frame_wait
+.globl lab_waited
 .globl lab_handed
 .globl lab_shown
 .globl lab_pi_wait
@@ -636,6 +637,16 @@ lab_frame_wait: // Both other framebuffers wait for the VI. Goes back to frame_w
     addu t1, t1, t3
     j frame_wait
     sw t1, WAITED(t0)
+
+.align 5
+lab_waited: // t2: when a wait of src/skip.S began, t0: frame_count. Goes back to frame_wait
+    mfc0 t3, $9
+    subu t3, t3, t2
+    lw t2, lab_base
+    lw t1, WAITED(t2)
+    addu t1, t1, t3
+    j frame_wait + 8
+    sw t1, WAITED(t2)
 
 .align 5
 lab_handed: // t4: return address, t5: queue. The RSP has started on a frame

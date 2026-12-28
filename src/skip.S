@@ -45,22 +45,40 @@ skip_ready: // t5: queue. Goes back with t0: 2 while the frame has to wait
     jal 2f
     move t0, t5
 1:
-    lui t0, %hi(skip_pending)
-    lw t0, %lo(skip_pending)(t0)
-    lui t1, %hi(frame_count)
-    lbu t1, %lo(frame_count)(t1)
-    addu t0, t0, t1
-    sltiu t1, t0, 3
-    bnez t1, 3f
+#ifdef SODIUM64_LAB
+    mfc0 t2, $9
+#endif
+    // While pictures are skipped, the finished one goes to the screen first. But a game that is behind doesn't wait for it
+3:  lui t0, %hi(frame_count)
+    lbu t0, %lo(frame_count)(t0)
+    lui t1, %hi(skip_pending)
+    lw t1, %lo(skip_pending)(t1)
+    beqz t1, 4f
+    lui t1, %hi(skip_due)
+    beqz t0, 4f
+    lw t1, %lo(skip_due)(t1)
+    lui t3, %hi(skip_vis)
+    lw t3, %lo(skip_vis)(t3)
+    subu t1, t3, t1
+    bltz t1, 3b
     nop
-    li t0, 2
-3:  j frame_wait + 8
+4:
+#ifdef SODIUM64_LAB
+    j lab_waited
     nop
+#else
+    j frame_wait + 8
+    nop
+#endif
 2:
     CALL skip_look
 
 .align 5
 skip_show: // In the VI interrupt. May change k0 and k1 only
+    lui k1, %hi(skip_vis)
+    lw k0, %lo(skip_vis)(k1)
+    addiu k0, k0, 1
+    sw k0, %lo(skip_vis)(k1)
     lui k1, %hi(skipped_set)
     lbu k0, %lo(skipped_set)(k1)
     bnez k0, 1f
