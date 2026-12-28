@@ -17,6 +17,7 @@
 #define SPIKE MS(25)                    // A game that loads something must not count as a slow scene
 #define SWITCH 15                       // Pictures until the other half of the frames is shown
 #define SWITCH_BLINKING 2
+#define IDLE_AFTER 60                   // Pictures without color math until nothing is measured any more
 #define CALM 45                         // Pictures in a row below EASY until all are shown again
 
 extern volatile uint8_t skipped_set, skip_emulate;  // The menu's own setting goes first
@@ -25,6 +26,7 @@ extern const uint8_t oam[544];           // In pairs of bytes, the second one fi
 extern void math_prepare(uint32_t queue);
 
 int32_t skip_times[4];                  // For each framebuffer: how many more VIs its picture stays
+uint32_t skip_idle;                      // src/skip.S and src/upper.S then leave out the calls
 uint32_t skip_extra, skip_pending, skip_asked;
 volatile uint32_t skip_vis;             // Pictures of the TV
 uint32_t skip_due;                      // From then on the next picture need not wait for the one before it
@@ -48,6 +50,10 @@ static void look_for_blinking(void) {
 uint32_t skip_submit(void) {
     const uint32_t now = ticks(), menu = skipped_set >> 2;
     uint32_t skip = next != 0;
+    if (skip_idle) {                    // The menu's setting has changed
+        skip_idle = work = guests = 0;
+        began = now;
+    }
     work += now - began;
     guests++;
     began = submitted = now;
@@ -97,6 +103,7 @@ void skip_look(void) {
     }
 #endif
     next = on;
+    skip_idle = !skipped_set && !on && without >= IDLE_AFTER;
     if (on && ++since >= (blinking > 6 ? SWITCH_BLINKING : SWITCH)) {
         next = 2;
         since = 0;
@@ -111,6 +118,10 @@ void skip_look(void) {
 void skip_render(uint32_t queue) {
     const uint32_t start = ticks();
     math_prepare(queue);
+    if (skip_idle) {
+        if (!(math_frame & 3)) return;
+        skip_idle = work = guests = without = 0;
+    }
     handed = began = ticks();
     prepare = handed - start;
     skip_due = skip_vis + 1 + next;

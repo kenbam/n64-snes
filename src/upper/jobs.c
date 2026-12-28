@@ -9,7 +9,8 @@ extern const uint8_t rsp_main_text_start[], rsp_main_data_start[];
 
 volatile uint32_t job_phase;
 uint32_t job_restored, job_idle;         // When the last job was done
-static uint32_t kept;                   // GRAPHICS_DATA is in use
+uint32_t job_kept;                      // GRAPHICS_DATA is in use
+uint32_t job_plain;                     // Nothing follows this picture, and nobody measures it. See src/upper.S
 
 #ifndef OLD_MATH
 extern const uint8_t rsp_combine_text_start[], rsp_combine_data_start[];
@@ -33,8 +34,8 @@ void job_transfer(uint32_t to, uint32_t dram, uint32_t bytes, int store) {
 void job_start(uint32_t phase, const uint8_t *text, const uint8_t *data, uint32_t from, uint32_t end, uint32_t words) {
     while (DP_STATUS & 0x40) {}         // the RDP reads its last commands from the RSP's data memory
     job_phase = phase;
-    if (!kept) job_transfer(0, GRAPHICS_DATA, 4096, 1);
-    kept = 1;
+    if (!job_kept) job_transfer(0, GRAPHICS_DATA, 4096, 1);
+    job_kept = 1;
     job_transfer(0x1000, (uint32_t)text, 4096, 0);
     job_transfer(from, (uint32_t)data + from, end - from, 0);
     job_transfer(end, words, 48, 0);
@@ -51,7 +52,7 @@ static void restore(void) {
     SP_PC = 0;
     SP_STATUS = 0x80 | 0x4;                     // no interrupt at break; clear broke
     job_restored = 1;
-    kept = 0;
+    job_kept = 0;
 #ifndef OLD_MATH
     math_loaded = 0;
 #endif
@@ -94,7 +95,7 @@ void jobs_interrupt(void) {
     }
 #endif
     job_idle = ticks();
-    if (kept) restore();
+    if (job_kept) restore();
     else job_phase = IDLE;
 }
 

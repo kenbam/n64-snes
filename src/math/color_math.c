@@ -375,18 +375,19 @@ static void load(const uint8_t *text, const uint8_t *data, const uint32_t words[
 }
 
 // The renderer has stopped, and the frame starts right after this. queue: 0 or 4
+uint32_t math_marks;                    // The renderer marks pixels, or its last picture did
+
 void math_prepare(uint32_t queue) {
     // Set Other Modes, Set Blend Color, Set Combine: see src/rsp_main.S
     static const uint32_t marking[] = {0x00041001, 0xFFFFFF40, 0x3C081610, 0x002CFE7F}, normal[] = {0x00040001, 0xFFFFFFFF, 0x3C080E10, 0x001C8241};
-    static uint32_t marks;
     math_records = 0;
     if (!math_frame) {
-        if (marks) load(rsp_main_text_start, rsp_main_data_start, normal);
-        marks = math_loaded = 0;
+        if (math_marks) load(rsp_main_text_start, rsp_main_data_start, normal);
+        math_marks = math_loaded = 0;
         return;
     }
     if (!math_loaded) load(rsp_math_text_start, rsp_math_data_start, marking);
-    marks = math_loaded = 1;
+    math_marks = math_loaded = 1;
 
     uint32_t address = DMEM(SECTION_PTR + queue), line = 0, screen = 0;
     const uint32_t end = DMEM(FRAME_END + queue), sprites = DMEM(OAM_PTR + queue);

@@ -17,8 +17,13 @@
     CHANGE half_finish, 2 // After the core has tried its own steps
     j math_first
     nop
+    CHANGE close_last, 1
+    jal math_last_mode
     CHANGE half_install, 2
     j math_half_install
+    nop
+    CHANGE write_cgadsub, 2
+    j math_cgadsub
     nop
     CHANGE black_frame, 2
     j math_black_frame
@@ -36,6 +41,22 @@ math_first: // t5: queue, v1: 0 if the core has no step of its own
     lui t0, %hi(math_frame)
     bnez v1, 1f
     sw zero, %lo(math_frame)(t0)
+    // Most frames are done here. If the last section has mode 5 to 7, nothing is needed
+    lui t0, %hi(last_mode)
+    lw t0, %lo(last_mode)(t0)
+    andi t0, t0, 0xF
+    addiu t0, t0, -5
+    sltiu t0, t0, 3
+    bnez t0, 1f
+    lui t0, %hi(math_seen)
+    lw t0, %lo(math_seen)(t0)
+    bnez t0, 3f
+    addu t0, t6, t5 // Colors changed within the picture need it too. 1: there were none, see prepare_palette
+    lw t0, %lo(pal_epoch_flags)(t0)
+    addiu t0, t0, -1
+    beqz t0, 1f
+    nop
+3:
     lui $1, %hi(return)
     sw ra, %lo(return)($1)
     jal submitted_height
@@ -50,6 +71,26 @@ math_first: // t5: queue, v1: 0 if the core has no step of its own
     addu t2, t6, t5
 2:
     CALL math_look
+
+.align 5
+math_last_mode: // a0: line. $2105 may have changed since the last section began, so its own mode counts
+    lui t0, %hi(section_ptr)
+    lw t0, %lo(section_ptr)(t0)
+    lbu t0, 61 - SECTION_SIZE(t0)
+    lui t1, %hi(last_mode)
+    j make_section
+    sw t0, %lo(last_mode)(t1)
+
+.align 5
+math_cgadsub: // a1: value. Color math counts as used from the first layer that is chosen for it
+    andi t0, a1, 0x3F
+    beqz t0, 1f
+    lui t1, %hi(math_seen)
+    sw t0, %lo(math_seen)(t1)
+1:
+    lui t1, %hi(cgadsub)
+    j write_cgadsub + 8
+    addiu t1, t1, %lo(cgadsub)
 
 .align 5
 math_half_install:
@@ -79,4 +120,6 @@ math_black_frame:
 
 .align 2
 return: .word 0
+math_seen: .word 0
+last_mode: .word 0
 #endif

@@ -27,6 +27,16 @@
 
 .align 5
 skip_decide:
+    lui t0, %hi(skip_idle)
+    lw t0, %lo(skip_idle)(t0)
+    beqz t0, 2f
+    lui t0, %hi(skipped_set)
+    lbu t0, %lo(skipped_set)(t0)
+    bnez t0, 2f
+    nop
+    j skip_reset
+    move t0, zero
+2:
     jal 1f
     nop
     lui t0, %hi(call_result)
@@ -37,6 +47,9 @@ skip_decide:
 
 .align 5
 skip_ready: // t5: queue. Goes back with t0: 2 while the frame has to wait
+    lui t0, %hi(skip_idle)
+    lw t0, %lo(skip_idle)(t0)
+    bnez t0, 1f
     lui t0, %hi(skip_asked)
     lw t1, %lo(skip_asked)(t0)
     bnez t1, 1f

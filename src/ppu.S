@@ -100,7 +100,7 @@
 .globl write_tmw
 .globl write_tsw
 .globl write_cgwsel
-.globl write_cgadsub
+.globl write_cgadsub, cgadsub, make_section
 .globl write_coldata
 .globl write_setini
 .globl nmitimen
@@ -703,6 +703,8 @@ remote_guest_count_done:
     // Make a final frame section and get alternating queue indices
     lbu t5, queue_id // Next
     move t4, ra
+.globl close_last
+close_last:
     jal make_section
     xori t6, t5, 4 // Current
 

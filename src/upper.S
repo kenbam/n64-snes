@@ -186,6 +186,33 @@ upper_render: // t4: return address, t5: queue. Starts the RSP on a frame
     b 3f
     nop
 2:
+#ifndef ALL_PICTURES
+    lui t1, %hi(job_plain)
+    sw zero, %lo(job_plain)(t1)
+    // Nothing to do without color math, unless its version of the renderer has to go
+    lui t2, %hi(skip_idle)
+    lw t2, %lo(skip_idle)(t2)
+    beqz t2, 1f
+    lui t2, %hi(math_frame)
+    lw t2, %lo(math_frame)(t2)
+    bnez t2, 1f
+    lui t2, %hi(math_marks)
+    lw t2, %lo(math_marks)(t2)
+    bnez t2, 1f
+#ifdef OLD_SOUND
+    lui t2, %hi(job_kept)
+    lw t2, %lo(job_kept)(t2)
+    sltiu t2, t2, 1
+    jr ra
+    sw t2, %lo(job_plain)(t1)
+#else
+    nop
+    jr ra
+    nop
+#endif
+1:
+    move t1, zero
+#endif
 #ifdef ALL_PICTURES
     CALL math_prepare
 #else
@@ -268,6 +295,20 @@ beat_end:
     j vi_interrupt + 8
     sw zero, 0x0010(k0) // VI_CURRENT
 1:
+    // The end of a picture that no job follows
+    lui k1, %hi(job_plain)
+    lw k1, %lo(job_plain)(k1)
+    beqz k1, 1f
+    lui k0, 0xA404
+    li k1, 0x8 // Clear interrupt
+    sw k1, 0x0010(k0) // SP_STATUS
+    lui k1, %hi(job_phase)
+    sw zero, %lo(job_phase)(k1)
+    lw k1, 0x0010(k0) // So that the interrupt is gone before eret
+    eret
+    nop
+1:
+    lui k0, %hi(SAVED_INTERRUPT)
     sd $1, %lo(SAVED_INTERRUPT)(k0)
     SAVE SAVED_INTERRUPT, k0
     lui sp, %hi(STACK_INTERRUPT)
