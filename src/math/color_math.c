@@ -133,7 +133,7 @@ static int palette_changes(uint32_t queue) {
 // Only the backdrop takes part, with the fixed color. The usual renderer can show one color there, and takes the fixed one.
 // That is right on a black backdrop
 static int backdrop_only(const struct section *s) {
-    return s->math & 0x20 && s->fixed & 0xFFFE && !uses_screen(s) && !(s->math & s->main & ALL_LAYERS) && !(s->select >> 6)
+    return s->math & 0x20 && (s->fixed & 0xFFFE || halves(s)) && !uses_screen(s) && !(s->math & s->main & ALL_LAYERS) && !(s->select >> 6)
         && (s->backdrop & 0xFFFE || s->math & 0xC0);
 }
 
@@ -168,7 +168,8 @@ void math_look(uint32_t queue, uint32_t end) {
     if (found && screen) found |= 2;
     math_frame = found;
     if (found || !backdrops) return;
-    for (first = sect_queues[queue / 4];; first += sizeof(struct section)) {
+    first = sect_queues[queue / 4];
+    for (int i = 0; i < 240; i++, first += sizeof(struct section)) {
         struct section *s = cached(first, 32);
         if (backdrop_only(s)) *(volatile uint16_t *)UNCACHED(&s->fixed) = with_fixed(s);
         if (s->end == end) return;

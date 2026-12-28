@@ -68,6 +68,7 @@ COLORS = [
     ('added, with an empty sub screen', dict(select=2), (14, 31, 12)),
     ('added and halved', dict(math=0x6C), (7, 17, 6)),
     ('not halved with an empty sub screen', dict(math=0x6C, select=2), (14, 31, 12)),
+    ('halved with a black fixed color', dict(math=0x6C, fixed=0), (2, 7, 4)),
     ('subtracted', dict(math=0xAC), (0, 0, 6)),
     ('subtracted and halved', dict(math=0xEC), (0, 0, 3)),
     ('subtracted to black', dict(math=0xAC, fixed=0xFFFE), None),
