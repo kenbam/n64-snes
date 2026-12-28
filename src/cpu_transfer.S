@@ -847,6 +847,14 @@ cpu_mvn16: // MVN ss,dd (16-bit)
     j cpu_execute
     addi s7, s7, 3
 
+// The CPU transfer text ends after the unconditional jump above. This cold
+// MDMA trampoline occupies existing alignment before the following DMA
+// object, without shifting either owner or any existing hot entry point.
+.globl dma_pair_alt_entry
+dma_pair_alt_entry:
+    j dma_pair_mapped
+    nop
+
 .pushsection keep.text.lda16_io, "ax", @progbits
 .align 4
 lda16_low_io:

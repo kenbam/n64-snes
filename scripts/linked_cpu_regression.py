@@ -209,6 +209,13 @@ class CPU:
                     for index,value in zip((10,2,3,5),self.tlb[self.cp[0]&31]):self.cp[index]=value
                 elif word == 0x42000002: # Indexed TLBWI; no random replacement.
                     self.tlb[self.cp[0]&31]=tuple(self.cp.get(index,0) for index in (10,2,3,5))
+                elif word == 0x42000008: # TLBP; current emulator config uses 4KiB pairs.
+                    wanted=self.cp[10]
+                    self.cp[0]=0x80000000
+                    for index,(hi,lo0,lo1,mask) in enumerate(self.tlb):
+                        vpn_mask=(~(mask|0x1fff))&MASK32
+                        if (hi&vpn_mask)==(wanted&vpn_mask) and ((lo0&lo1&1) or (hi&255)==(wanted&255)):
+                            self.cp[0]=index;break
                 else: raise AssertionError(('unhandled COP0', hex(pc), hex(word)))
             elif op in (24, 25): r[rt] = (r[rs] + offset) & MASK64
             elif op in (32, 33, 35, 36, 37, 39, 40, 41, 43, 55, 63):
