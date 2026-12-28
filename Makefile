@@ -132,7 +132,9 @@ N64_ASFLAGS += $(UPPER_FLAGS)
 ifeq ($(OLD_MATH),1)
 N64_ASFLAGS += -DNO_UPPER
 else
-N64_LDFLAGS += -Tsrc/upper/memory.ld
+# Where in the CPU's caches this code lies, see src/upper/memory.ld
+UPPER_SHIFT ?= 8192
+N64_LDFLAGS += --defsym=UPPER_SHIFT=$(UPPER_SHIFT) -Tsrc/upper/memory.ld
 endif
 
 ifneq ($(LAB),0)

@@ -11,6 +11,9 @@ SECTIONS
         KEEP(*(upper.setup))
         KEEP(*(upper.changes))
         LONG(0)
+        /* The core's busiest code should not share lines of the instruction cache with this */
+        . = ALIGN(16);
+        . = . + UPPER_SHIFT;
         KEEP(*(upper.*))
         . = ALIGN(16);
         __upper_end = .;
