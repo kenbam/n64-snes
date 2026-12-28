@@ -4,6 +4,7 @@ SECTIONS {
     /* Between here and the data are about 1300 free bytes, behind the data are none. */
     .lab_low : { *(.lab_low) }
     fast_sites : ALIGN(4) { __start_fast_sites = .; KEEP(*(fast_sites)) __stop_fast_sites = .; }
+    .code_end : { *(.code_end) }
 }
 INSERT AFTER .text;
 

@@ -87,6 +87,15 @@ mosaic_wobjlog: // a1: value
     j write_wobjlog
     or a1, a1, t0
 
+mosaic_used: .byte 0
+
+.align 3
+saved: .space 104
+
+// In the room between the code and the data, see docs/builds.md
+.section .code_end, "ax", @progbits
+.set noreorder
+
 .align 5
 mosaic_frame: // t5: queue, keeps t0 and t1, returns the height in t2. The RSP is halted
     lui t2, %hi(mosaic_used)
@@ -256,10 +265,5 @@ restore:
     ld s4, 96(t3)
     jr ra
     ld t9, 56(t3)
-
-mosaic_used: .byte 0
-
-.align 3
-saved: .space 104
 
 .set slot, rsp_main_data_start + TILE_TABLE // See the Makefile
