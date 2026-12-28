@@ -34,6 +34,9 @@ cx4_store: // a1: value. In the exception handler
     li k1, 0x6000
     bne k0, k1, 1f // Not banks 0x00 to 0x3F or 0x80 to 0xBF at 0x6000 to 0x7FFF
     andi t0, a0, 0x1FFF
+    srl k1, t0, 10
+    li k0, 3
+    beq k0, k1, 1f // The chip has no memory at 0x6C00 to 0x6FFF
     lui k1, %hi(CX4_RAM)
     addu k1, k1, t0
     sb a1, %lo(CX4_RAM)(k1)
@@ -91,7 +94,7 @@ cx4_enter: // a0: chip, a1: code from translate.c. Returns how many loops were l
     lw s5, POINTER(s3)
     lui s6, 0xFF
     ori s6, s6, 0xFFFF
-    lui s7, 0x4 // Times that it may go back. The longest run in the games takes about 200,000 instructions
+    lui s7, 0x4 // Times that it may go back, return or change the page. The longest run in the games takes about 200,000 instructions
     jr a1
     addiu sp, sp, -32 // C code that is called may use this
 cx4_leave:

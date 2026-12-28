@@ -11,7 +11,7 @@ enum { ZERO = 0, T0 = 8, T1, T2, T3, V0 = 2, A0 = 4, A1, A2, RA = 31, SP = 29,
 // The program is in the cartridge, so translated code stays right. The two games use pages 0 to 15
 #define PAGES 16
 #define LONGEST 24      // Words that one instruction can become
-_Static_assert(PAGES * (256 * LONGEST + 2) * 4 <= CX4_CODE_SIZE, "There is room for all pages");
+_Static_assert(PAGES * (256 * LONGEST + 7) * 4 <= CX4_CODE_SIZE, "There is room for all pages");
 #define OFFSET(field) ((uint32_t)__builtin_offsetof(struct cx4, field))
 
 extern int cx4_enter(struct cx4 *c, uint32_t code); // hook.S. Below 0 if it took too long
@@ -141,22 +141,26 @@ static uint32_t enter(struct cx4 *c, uint32_t pc)
 static struct cx4 *chip;
 static uint32_t read_bus(struct cx4 *c) { return cx4_bus_read(c, c->r[BUS_ADDRESS]); }
 
+// In every way that can lead back. A program that never ends would hang the console
+static void count(void)
+{
+	i_type(ADDIU, LEFT, LEFT, -1);
+	i_type(0x01, 1, LEFT, 3); // bgez: over the way out
+	nop();
+	jump(2, (uint32_t)cx4_leave);
+	nop();
+}
+
 static void go(uint32_t op, uint32_t pc)
 {
 	uint32_t low = op & 0xFF;
+	if (op & 0x200 || low <= pc) count();
 	if (op & 0x200) {
 		i_type(ORI, A1, ZERO, low);
 		call_c((uint32_t)enter);
 		r_type(0x08, 0, V0, 0); // jr
 		nop();
 		return;
-	}
-	if (low <= pc) { // A loop
-		i_type(ADDIU, LEFT, LEFT, -1);
-		i_type(0x01, 1, LEFT, 3); // bgez: over the way out
-		nop();
-		jump(2, (uint32_t)cx4_leave);
-		nop();
 	}
 	to_entry(2u << 26, low);
 }
@@ -205,6 +209,7 @@ static void one(const uint8_t *code, uint32_t pc)
 	case 0x09:
 		x = op >> 8 & 3;
 		y = (pc + 2) & 0xFF;
+		if (y < pc) count();
 		if (x == 1) to_entry((low & 1 ? BNE : BEQ) << 26 | CARRY << 21, y);
 		else if (x == 2) to_entry((low & 1 ? BEQ : BNE) << 26 | NZ << 21, y);
 		else if (x == 3) {
@@ -214,6 +219,7 @@ static void one(const uint8_t *code, uint32_t pc)
 		return;
 
 	case 0x0F:
+		count();
 		i_type(LW, T0, CHIP, OFFSET(depth));
 		i_type(ADDIU, T0, T0, -1);
 		i_type(SW, T0, CHIP, OFFSET(depth));
@@ -278,7 +284,7 @@ static void one(const uint8_t *code, uint32_t pc)
 		r_type(ADDU, T0, T0, RAM_BASE);
 		x = 3 - (op >> 8 & 3); // The byte's place in the word
 		if (k < 0x20) {
-			// The rest of the chip's 4 KB always reads 0 here, and writes go to waste behind it
+			// The rest of the chip's 4 KB always reads 0, because cx4_store leaves it out
 			i_type(LBU, T1, T0, 0);
 			i_type(SB, T1, CHIP, RAM_DATA * 4 + x);
 		} else {
@@ -408,6 +414,7 @@ static void translate(uint32_t bank)
 		one(code, pc);
 		if (out - (uint32_t *)e[pc] > (int32_t)cx4_most) cx4_most = out - (uint32_t *)e[pc];
 	}
+	count();
 	to_entry(2u << 26, 0);
 	for (uint32_t i = 0; i < fix_count; i++) {
 		uint32_t *at = fixes[i].at, to = e[fixes[i].target];
@@ -427,8 +434,12 @@ int cx4_run_fast(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc)
 		chip = c;
 		used = 0;
 		for (int i = 0; i < PAGES; i++) entries[i] = 0;
+		for (int i = 0; i < 16; i++) c->stack[i] = (uint32_t)cx4_leave; // For a return without a call
 	}
-	if (bank >= PAGES) return cx4_run(c, base, bank, pc);
+	if (bank >= PAGES) {
+		chip = 0; // The interpreter keeps other values on the stack, so begin again after it
+		return cx4_run(c, base, bank, pc);
+	}
 	uint32_t page = c->page;
 	c->page = bank;
 	uint32_t code = enter(c, pc);
