@@ -55,6 +55,9 @@
 .globl write_bgmode
 .globl submitted_height
 .globl sect_queues
+.globl m7sel
+.globl wobjlog
+.globl update_frame
 .globl write_bg1sc
 .globl write_bg2sc
 .globl write_bg3sc
@@ -846,7 +849,7 @@ hook_rate:
     // Update/reset values for the next frame
     lbu t0, layer_set
     lbu t1, fb_border
-    jal columns_frame // Goes on to black_frame, hires_frame and submitted_height
+    jal mosaic_frame // Goes on to columns_frame, black_frame, hires_frame and submitted_height
     nop
     lw t3, sect_queues(t5)
     lw t7, oam_queues(t5)

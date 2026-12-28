@@ -114,7 +114,7 @@ A lab build writes this record before events 2, 3 and 4. All fields are 32 bits,
 
 A comparison finds these at once. They are missing features, so report them once and mask them:
 
-- `$2106` mosaic: writes are ignored;
+- `$2106` mosaic in modes 2 and 4 to 6. The size lies in bits 2 to 5 of `m7sel`, minus 1, and the layers in bits 4 to 7 of `wobjlog`, both 0 without mosaic;
 - `$2133`: everything except overscan;
 - `$4207/8` horizontal interrupt position. `$420D` (fast ROM) changes only the time of instruction bytes, not of data;
 - `$4201` and the counter latch through it;

@@ -568,6 +568,8 @@ next_layer:
     .align 3
 #ifdef BLACK
 #include "rsp_black_slot.inc"
+#elif defined(MOSAIC)
+#include "rsp_mosaic_slot.inc"
 #else
 draw_bg:
 #ifdef HIRES
@@ -1846,7 +1848,14 @@ halt_frame:
     nop
     b draw_frame
     xori sp, sp, 4
-    .space 28 // rsp_zrows.S jumps to fixed addresses behind this
+mosaic_entries: // load_entries for rsp_mosaic_slot.inc, which has no room for it. Goes to the next 64 bytes first
+    addi a0, a0, 0x40
+    lw a1, VRAM_ADDRS
+    andi t6, t6, 0xFFFF
+    add a1, a1, t6
+    b dma_read
+    li a2, 0x3F
+    .space 4 // rsp_zrows.S jumps to fixed addresses behind this
 
 multiply: // a0: multiplicand, a1: multiplier - v0: product
     // Multiply 2 16-bit values to get a 32-bit value
