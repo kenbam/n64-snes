@@ -15,6 +15,18 @@ The same variant changes single colors of the palette between sections. Before, 
 
 With 4 MB of memory everything is as before, because the programs and the second buffer don't fit. `make OLD_MATH=1` builds without all this.
 
+## When there isn't enough time
+
+Some scenes need more time per picture than the N64 has at 60 Hz. The game would run in slow motion then, with its sound. `src/math/skip.c` shows every second picture instead, and the game keeps its speed.
+
+- The time is measured in every picture, for the CPU and the RSP. The names of games play no part.
+- Skipping starts when the pictures take too long on average and leaving some out saves at least 1 ms per frame. A game that is slow by itself keeps all its pictures. Skipping ends after 45 pictures in a row with enough time.
+- It only happens in scenes with color math, never in mode 7. The menu's own setting for skipped pictures goes first.
+- A sprite that blinks every frame would always be there or never. So the core changes over to the other half of the frames now and then, and quickly while sprites come and go every other time.
+- A picture is never drawn into a framebuffer that is on the screen or due next.
+
+`make ALL_PICTURES=1` builds without skipping.
+
 ## What is missing
 
 - Pictures with modes 5 to 7 are drawn the old way.
