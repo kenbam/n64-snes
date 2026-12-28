@@ -61,6 +61,21 @@ CASES = [
 ]
 
 
+# Only the backdrop takes part, with the fixed color: what changes, and the color that the usual renderer shows then
+FIXED = dict(select=0, sub=0, fixed=10 << 11 | 20 << 6 | 3 << 1, backdrop=4 << 11 | 15 << 6 | 9 << 1, math=0x2C, main=1)
+COLORS = [
+    ('added', {}, (14, 31, 12)),
+    ('added, with an empty sub screen', dict(select=2), (14, 31, 12)),
+    ('added and halved', dict(math=0x6C), (7, 17, 6)),
+    ('not halved with an empty sub screen', dict(math=0x6C, select=2), (14, 31, 12)),
+    ('subtracted', dict(math=0xAC), (0, 0, 6)),
+    ('subtracted and halved', dict(math=0xEC), (0, 0, 3)),
+    ('subtracted to black', dict(math=0xAC, fixed=0xFFFE), None),
+    ('black backdrop', dict(backdrop=0), (10, 20, 3)),
+    ('the backdrop takes no part', dict(math=0x0C), (10, 20, 3)),
+]
+
+
 def section(end, **changes):
     s = USUAL | changes
     b = bytearray(64)
@@ -99,7 +114,13 @@ def main(path):
             found = look(cpu, symbols, frame)
             assert found == expected, f'{name}, {len(frame)} sections: {found}, expected {expected}'
         assert look(cpu, symbols, [usual]) == 0, f'{name}: still on in the next frame'
-    print(f'{len(CASES)} cases right')
+    for name, changes, color in COLORS:
+        assert look(cpu, symbols, [usual, section(224, **FIXED | changes)]) == 0, name
+        found = cpu.read(SECTIONS + 64 + 38, 2)
+        expected = color[0] << 11 | color[1] << 6 | color[2] << 1 if color else 1
+        assert found == expected, f'{name}: {found:04x}, expected {expected:04x}'
+        assert cpu.read(SECTIONS + 38, 2) == USUAL['fixed'], f'{name}: changed another section'
+    print(f'{len(CASES)} cases and {len(COLORS)} colors right')
 
 
 main(sys.argv[1])

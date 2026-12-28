@@ -130,9 +130,28 @@ static int palette_changes(uint32_t queue) {
     return 0;
 }
 
+// Only the backdrop takes part, with the fixed color. The usual renderer can show one color there, and takes the fixed one.
+// That is right on a black backdrop
+static int backdrop_only(const struct section *s) {
+    return s->math & 0x20 && s->fixed & 0xFFFE && !uses_screen(s) && !(s->math & s->main & ALL_LAYERS) && !(s->select >> 6)
+        && (s->backdrop & 0xFFFE || s->math & 0xC0);
+}
+
+static uint32_t with_fixed(const struct section *s) {
+    uint32_t sum = 0;
+    for (int i = 1; i < 16; i += 5) {
+        const int a = s->backdrop >> i & 31, b = s->fixed >> i & 31;
+        int c = s->math & 0x80 ? a - b : a + b;
+        if (c < 0) c = 0;
+        if (halves(s)) c >>= 1;
+        sum |= (c > 31 ? 31 : c) << i;
+    }
+    return sum ? sum : 1;               // 0 would mean that there is no fixed color
+}
+
 // Does the finished frame need this? The renderer may still be busy with the one before. end: its last section's
 void math_look(uint32_t queue, uint32_t end) {
-    int found = 0, screen = 0;
+    int found = 0, screen = 0, backdrops = 0;
     uint32_t first = sect_queues[queue / 4];
     math_frame = 0;
     for (int i = 0; i < 240; i++, first += sizeof(struct section)) {
@@ -141,12 +160,19 @@ void math_look(uint32_t queue, uint32_t end) {
         if (mode >= 5 && mode <= 7) return;
         found |= needed(s);
         screen |= !(s->status & BLANK) && uses_screen(s);
+        if (!found) backdrops |= backdrop_only(s);
         if (s->end == end) break;
     }
     if (palette_changes(queue)) found |= 4;
     // If one section needs it, all of them are calculated here, also those that could have done without
     if (found && screen) found |= 2;
     math_frame = found;
+    if (found || !backdrops) return;
+    for (first = sect_queues[queue / 4];; first += sizeof(struct section)) {
+        struct section *s = cached(first, 32);
+        if (backdrop_only(s)) *(volatile uint16_t *)UNCACHED(&s->fixed) = with_fixed(s);
+        if (s->end == end) return;
+    }
 }
 
 // Is a pixel inside of the color window?

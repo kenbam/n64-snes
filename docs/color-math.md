@@ -17,6 +17,8 @@ The renderer reads a list of sections until one ends with the picture, and a lis
 
 The original drawing always puts the layers of the sub screen behind those of the main screen. When the fixed color is chosen, or nothing on the main screen takes part, the SNES doesn't show them. `src/sub_screen.S` leaves them out then, except in modes 5 and 6 and with bit 3 of `$2133`, which show both screens side by side. It only calculates when a game writes one of the six registers that decide it, and only from the first layer on the sub screen on. `tools/math/test_sub_screen.py` checks this.
 
+If only the backdrop takes part, with the fixed color, the CPU calculates the color and the original drawing shows it. Before, the backdrop had the fixed color itself then.
+
 With 4 MB of memory everything is as before, because the programs and the second buffer don't fit. `make OLD_MATH=1` builds without all this.
 
 ## When there isn't enough time
@@ -51,5 +53,4 @@ An emulator is too fast in scenes with color math: gopher64 gave 96.7 % and 81.7
 
 - Colors get the brightness of the screen before they are added. The SNES adds first, stops at white, and then makes the result darker. So in a fade, a sum that should have stopped at white comes out too bright, most around half brightness. Donkey Kong Country does this for 27 frames when it fades out of a white picture. Its pictures are closer to the right ones than before on average, but late in the fade single pixels are up to 13 of 31 steps off.
 - Pictures with modes 5 to 7 are drawn the old way.
-- With only the backdrop taking part and only a fixed color to add, some test pictures have wrong colors. The reason isn't known yet.
 - A gradient or wave that changes a register other than the fixed color, the color window or the backdrop on each line still gets coarser towards the bottom of the picture. The setting "frame precision" says how much. With the highest setting each line has its own section, and drawing takes much longer.
