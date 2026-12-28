@@ -64,3 +64,51 @@ cx4_store: // a1: value. In the exception handler
 cx4_work: // Returns to the game's next instruction
     move t1, a1
     CALL cx4_written
+
+.globl cx4_enter
+.globl cx4_leave
+.equ FLAGS, 256 * 4 // In struct cx4: nz, then carry
+.equ POINTER, 0x1C * 4
+
+.align 5
+cx4_enter: // a0: chip, a1: code from translate.c. Returns how many loops were left
+    addiu sp, sp, -72
+    sd s0, 0(sp)
+    sd s1, 8(sp)
+    sd s2, 16(sp)
+    sd s3, 24(sp)
+    sd s4, 32(sp)
+    sd s5, 40(sp)
+    sd s6, 48(sp)
+    sd s7, 56(sp)
+    sd ra, 64(sp)
+    move s3, a0
+    lw s0, 0(s3)
+    lw s1, FLAGS(s3)
+    lw s2, FLAGS + 4(s3)
+    lui s4, %hi(CX4_RAM)
+    addiu s4, s4, %lo(CX4_RAM)
+    lw s5, POINTER(s3)
+    lui s6, 0xFF
+    ori s6, s6, 0xFFFF
+    lui s7, 0x4 // Times that it may go back. The longest run in the games takes about 200,000 instructions
+    jr a1
+    addiu sp, sp, -32 // C code that is called may use this
+cx4_leave:
+    addiu sp, sp, 32
+    sw s0, 0(s3)
+    sw s1, FLAGS(s3)
+    sw s2, FLAGS + 4(s3)
+    sw s5, POINTER(s3)
+    move v0, s7
+    ld s0, 0(sp)
+    ld s1, 8(sp)
+    ld s2, 16(sp)
+    ld s3, 24(sp)
+    ld s4, 32(sp)
+    ld s5, 40(sp)
+    ld s6, 48(sp)
+    ld s7, 56(sp)
+    ld ra, 64(sp)
+    jr ra
+    addiu sp, sp, 72

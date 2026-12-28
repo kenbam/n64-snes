@@ -9,19 +9,26 @@
 void cx4_step(uint32_t bank, uint32_t pc, uint32_t nz, uint32_t carry); // For tools/cx4/replay.c
 #endif
 
-static const uint32_t table[1024] = {
+const uint32_t cx4_table[1024] = {
 #include "table.inc"
+};
+
+const uint32_t cx4_constants[16] = {
+	0x000000, 0xFFFFFF, 0x00FF00, 0xFF0000, 0x00FFFF, 0xFFFF00, 0x800000, 0x7FFFFF,
+	0x008000, 0x007FFF, 0xFF7FFF, 0xFFFF7F, 0x010000, 0xFEFFFF, 0x000100, 0x00FEFF
 };
 
 static uint32_t rom_offset(uint32_t address) { return (address >> 1 & 0x3F8000) | (address & 0x7FFF); }
 
-static uint32_t bus_read(struct cx4 *c, uint32_t address)
+uint32_t cx4_bus_read(struct cx4 *c, uint32_t address)
 {
 	uint32_t low = address & 0xFFFF;
 	if (low & 0x8000) return c->rom[rom_offset(address) & c->rom_mask];
 	if (!(address & 0x400000) && low >= 0x6000 && low < 0x6000 + RAM_SIZE) return c->ram[low - 0x6000];
 	return 0;
 }
+
+const uint8_t *cx4_code(struct cx4 *c, uint32_t address) { return c->rom + (rom_offset(address) & c->rom_mask); }
 
 static uint32_t read24(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16; }
 
@@ -38,7 +45,7 @@ uint32_t cx4_run(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc)
 	uint32_t *r = c->r, nz = c->nz, carry = c->carry, count = 0;
 	uint8_t *ram = c->ram;
 	const uint8_t *code;
-#define ENTER(b) do { bank = (b) & 0x7FFF; code = c->rom + (rom_offset(base + bank * 512) & c->rom_mask); } while (0)
+#define ENTER(b) do { bank = (b) & 0x7FFF; code = cx4_code(c, base + bank * 512); } while (0)
 #define SET(v) do { r[A] = nz = (v) & MASK; } while (0)
 #define SUM(x, y) do { uint32_t s_ = (x) + (y); carry = s_ >> 24; SET(s_); } while (0)
 #define LESS(x, y) do { uint32_t s_ = (x) - (y); carry = ~s_ >> 31; nz = s_ & MASK; } while (0)
@@ -90,7 +97,7 @@ uint32_t cx4_run(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc)
 			else if ((op >> 8 & 3) == 2) SET((int32_t)(int16_t)r[A]);
 			else goto unknown;
 			break;
-		case 0x18: x = low == BUS_READ ? bus_read(c, r[BUS_ADDRESS]) : r[low]; goto load;
+		case 0x18: x = low == BUS_READ ? cx4_bus_read(c, r[BUS_ADDRESS]) : r[low]; goto load;
 		case 0x19: x = low;
 		load:
 			switch (op >> 8 & 3) {
@@ -112,8 +119,8 @@ uint32_t cx4_run(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc)
 			default: goto unknown;
 			}
 			break;
-		case 0x1C: r[TABLE_DATA] = table[r[low] & 0x3FF]; break;
-		case 0x1D: r[TABLE_DATA] = table[op & 0x3FF]; break;
+		case 0x1C: r[TABLE_DATA] = cx4_table[r[low] & 0x3FF]; break;
+		case 0x1D: r[TABLE_DATA] = cx4_table[op & 0x3FF]; break;
 		case 0x1E: x = r[low] & 0xFF; goto page;
 		case 0x1F: x = low;
 		page:
@@ -182,12 +189,8 @@ stop:
 
 void cx4_init(struct cx4 *c, const uint8_t *rom, uint32_t rom_mask, uint8_t *ram)
 {
-	static const uint32_t constants[16] = {
-		0x000000, 0xFFFFFF, 0x00FF00, 0xFF0000, 0x00FFFF, 0xFFFF00, 0x800000, 0x7FFFFF,
-		0x008000, 0x007FFF, 0xFF7FFF, 0xFFFF7F, 0x010000, 0xFEFFFF, 0x000100, 0x00FEFF
-	};
 	for (uint32_t i = 0; i < sizeof *c / 4; i++) ((uint32_t *)c)[i] = 0;
-	for (int i = 0; i < 16; i++) c->r[0x50 + i] = constants[i];
+	for (int i = 0; i < 16; i++) c->r[0x50 + i] = cx4_constants[i];
 	c->rom = rom;
 	c->rom_mask = rom_mask;
 	c->ram = ram;
@@ -198,7 +201,7 @@ static uint32_t transfer(struct cx4 *c)
 {
 	const uint8_t *port = c->ram + 0x1F40;
 	uint32_t from = read24(port), length = port[3] | port[4] << 8, to = (port[5] | port[6] << 8) & 0x1FFF;
-	for (uint32_t i = 0; i < length; i++, to++) if (to < RAM_SIZE) c->ram[to] = bus_read(c, from + i);
+	for (uint32_t i = 0; i < length; i++, to++) if (to < RAM_SIZE) c->ram[to] = cx4_bus_read(c, from + i);
 	return length;
 }
 
@@ -210,7 +213,11 @@ uint32_t cx4_write(struct cx4 *c, uint32_t address, uint32_t value)
 	if (address != 0x1F4F) return 0;
 	for (int i = 0; i < 16; i++) c->r[R0 + i] = read24(ram + 0x1F80 + i * 3);
 	c->page = (ram[0x1F4D] | ram[0x1F4E] << 8) & 0x7FFF;
+#ifdef CX4_RUN
+	uint32_t count = CX4_RUN(c, read24(ram + 0x1F49), c->page, value);
+#else
 	uint32_t count = cx4_run(c, read24(ram + 0x1F49), c->page, value);
+#endif
 	for (int i = 0; i < 16; i++) {
 		uint8_t *p = ram + 0x1F80 + i * 3;
 		uint32_t v = c->r[R0 + i];

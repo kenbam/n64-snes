@@ -23,7 +23,8 @@ typedef volatile uint32_t reg;
 
 // What is in the memory above the copy of the game:
 //   80700000 the sound, see src/sound/core.c      80770000 color math, see src/math/color_math.c
-//   80740000 CX4_RAM, in games with that chip    807C0000 the lab block
+//   80600000 to 80742000: CX4_CODE and CX4_RAM, in games with that chip
+//      807C0000 the lab block
 //   80742000 GRAPHICS_DATA
 //   80748000 registers and stacks of src/upper.S
 //   80750000 code, see src/upper/memory.ld

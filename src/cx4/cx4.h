@@ -20,3 +20,9 @@ struct cx4 {
 void cx4_init(struct cx4 *c, const uint8_t *rom, uint32_t rom_mask, uint8_t *ram);
 uint32_t cx4_write(struct cx4 *c, uint32_t address, uint32_t value); // After value was stored in ram. Returns the number of instructions or copied bytes
 uint32_t cx4_run(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc); // Returns the number of instructions
+int cx4_run_fast(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc); // See translate.c
+int cx4_run_both(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc);
+
+const uint8_t *cx4_code(struct cx4 *c, uint32_t address);
+uint32_t cx4_bus_read(struct cx4 *c, uint32_t address);
+extern const uint32_t cx4_table[1024], cx4_constants[16];

@@ -60,7 +60,7 @@ ifeq ($(ALL_PICTURES),1)
 UPPER_FLAGS += -DALL_PICTURES
 endif
 ifneq ($(OLD_MATH),1)
-OFILES += $(patsubst %,$(BUILD_DIR)/src/%.o,upper upper/jobs math math/color_math skip math/skip mosaic/hook mosaic/mode7 cx4/hook cx4/cx4 cx4/setup rsp_math rsp_combine)
+OFILES += $(patsubst %,$(BUILD_DIR)/src/%.o,upper upper/jobs math math/color_math skip math/skip mosaic/hook mosaic/mode7 cx4/hook cx4/cx4 cx4/translate cx4/setup rsp_math rsp_combine)
 endif
 ifneq ($(LAB),0)
 OFILES += $(BUILD_DIR)/src/lab.o
@@ -243,7 +243,7 @@ define COMPILE_UPPER
 	$(N64_OBJCOPY) --rename-section .text=upper.text --rename-section .rodata=upper.rodata --rename-section .data=upper.data --rename-section .bss=upper.bss,alloc,load,data,contents $@
 endef
 $(BUILD_DIR)/src/rsp_math.o: src/rsp_main.S
-$(BUILD_DIR)/src/upper.o $(BUILD_DIR)/src/math.o $(BUILD_DIR)/src/mosaic/hook.o $(BUILD_DIR)/src/cx4/hook.o: src/upper/bridge.inc
+$(BUILD_DIR)/src/upper.o $(BUILD_DIR)/src/math.o $(BUILD_DIR)/src/mosaic/hook.o $(BUILD_DIR)/src/cx4/hook.o: src/upper/bridge.inc src/cx4/memory.h
 $(BUILD_DIR)/src/upper/%.o $(BUILD_DIR)/src/math/%.o: src/upper/jobs.h Makefile
 $(BUILD_DIR)/src/upper/%.o: src/upper/%.c
 	$(COMPILE_UPPER)
@@ -251,7 +251,9 @@ $(BUILD_DIR)/src/math/%.o: src/math/%.c
 	$(COMPILE_UPPER)
 $(BUILD_DIR)/src/mosaic/mode7.o: src/mosaic/mode7.c src/upper/jobs.h Makefile
 	$(COMPILE_UPPER)
-$(BUILD_DIR)/src/cx4/%.o: src/cx4/%.c src/cx4/cx4.h src/cx4/table.inc src/upper/jobs.h Makefile
+# The second lab build runs the interpreter too and compares
+$(BUILD_DIR)/src/cx4/%.o: UPPER_FLAGS += $(if $(filter 2,$(LAB)),-DCX4_COMPARE -DCX4_RUN=cx4_run_both,-DCX4_RUN=cx4_run_fast)
+$(BUILD_DIR)/src/cx4/%.o: src/cx4/%.c src/cx4/memory.h src/cx4/cx4.h src/cx4/table.inc src/upper/jobs.h Makefile
 	$(COMPILE_UPPER)
 
 %.elf: $(N64_LIBDIR)/n64.ld
