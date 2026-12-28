@@ -4,7 +4,7 @@ This repository continues [ironangelo/sodium64](https://github.com/ironangelo/so
 
 - Branch `master`: Iron Angelo's branch, unchanged.
 - Branch `main`: `master` plus our commits.
-- Base: `89ecbde625223c7d8d1467764fc9f6c3078c1f8e` of 2026-12-27.
+- Base: `e4385fd2491f6d5d4fd46c5e803ca61a02e28499` of 2026-12-28.
 
 ## How new work comes in
 
@@ -117,7 +117,7 @@ The starting point was `1c52fc08` of 2026-12-22 with everything before it. The s
 
 ### After the common base `ed21d60a`
 
-All of these up to `89ecbde6` are part of our history since the merge of 2026-12-27. Merge commits without own changes are left out.
+All of these up to `e4385fd2` are part of our history since the merge of 2026-12-28. Merge commits without own changes are left out.
 
 | Commit | Subject | In ours |
 |---|---|---|
@@ -138,5 +138,7 @@ All of these up to `89ecbde6` are part of our history since the merge of 2026-12
 | `1d42f2c9` | DMA of single bytes from work RAM to one VRAM port | As theirs. |
 | `77032830` | Colors added over the last part of a picture | As theirs, but the new section is marked as data (`"aw"`) like all other code there. `n64sym` of our pinned tools stops otherwise, with their plain commit too. |
 | `89ecbde6` | DMA of byte pairs to VRAM from a cartridge page or mapped work RAM | As theirs. The new file is linked last. Otherwise it moves our code behind it, and F-Zero takes 0.2 ms more per picture in gopher64. |
+| `fb13a97e` | Mode 7 rows that lie outside the map skip the map lookup | As theirs. The new file is linked last and marked as data (`"aw"`), for the same reasons as the two before. Their check now has our address of the rows. |
+| `e4385fd2` | One exception for a 16-bit read from the DSP-1 | As theirs, but the Makefile puts the new file into the gap before `memory.o` and checks the six instructions in `cpu_lda16` and `cpu_bit16m` that it relies on. Behind the other code it shares instruction cache lines with busy code of our core. Then both DSP-1 games get slower: in gopher64 Pilotwings runs at 87.6 % of full speed instead of 89.6 %, Super Mario Kart at 90.1 % instead of 90.3 %. |
 
 After every import, a trial merge shows what stands in the way of the next one: `git merge-tree --write-tree main upstream/master`. On 2026-12-27 it found 9 places in 7 files of `src` before this merge and none after it.
