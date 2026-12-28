@@ -1,0 +1,78 @@
+name: Game compatibility / bug report
+description: Share a tested game or help reproduce a graphics, audio, input, performance or boot issue.
+title: "[Game] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Sodium64! Successful tests are just as useful as bug reports.
+        Please search existing issues first. Report one game and one reproducible issue or tested route per report.
+        Everything you submit here is public. Do not upload game ROMs, cartridge data, private saves or personal information.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Test result
+      options:
+        - "Runs well in the tested section"
+        - "Playable with issues or slowdown"
+        - "Major problem or crash"
+        - "Does not boot"
+        - "Not sure"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: SNES game and revision
+      description: Exact title, region and revision (or SHA-256/CRC32 of your own ROM if known). Do not upload the ROM.
+      placeholder: "Game title (USA), Rev 1; checksum if known"
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Sodium64 build
+      description: PR number or short commit if known, otherwise the download date or unknown. Rolling releases are replaced; an optional SHA-256 of the unconverted bundled sodium64.z64 helps identify the exact build. Do not upload the file.
+      placeholder: "PR / commit, download date, or unknown; SHA-256 optional"
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Test setup
+      description: Include console region, flashcart and firmware, Expansion Pak or Jumper Pak, and whether you launched a converted ROM or the external emulator. If tested in a desktop emulator rather than on real N64 hardware, include its name and version.
+      placeholder: "NTSC N64, Expansion Pak, flashcart / firmware, converted ROM"
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Emulator settings
+      description: Frames Skipped, Audio Output, APU Underclock, Frame Precision; report any changes to defaults. If unknown, say so.
+      placeholder: "Frames Skipped 0; Audio Output On; APU Underclock Off; Frame Precision Medium"
+    validations:
+      required: true
+  - type: textarea
+    id: scene_repro
+    attributes:
+      label: Scene and steps
+      description: Describe the tested level, menu, race, boss or sequence; include how to reach it, approximate play duration and how often the issue happens. For successful tests, say how far you played.
+      placeholder: |
+        1. Start a new game...
+        2. Reach...
+        3. Observe...
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: What happened?
+      description: Note graphics, audio, input/controller response, boot/crashes and slowdown. Give FPS only if you measured it (scene and method); distinguish the in-game counter from perceived frame pacing. For bugs, describe the expected result and actual result.
+      placeholder: "What worked? What did not? Expected vs actual..."
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional screenshots or short video
+      description: Attach screenshots, a short clip or a link that demonstrates the behavior, if available. No ROMs, cartridge data or private save files.
