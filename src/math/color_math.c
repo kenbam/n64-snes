@@ -463,9 +463,10 @@ int math_continue(void) {
     DMEM(FRAMEBUFFER + q) = UNCACHED(SCREEN);
     DMEM(DIRTY_PTR + q) = PHYSICAL(nothing);
     DMEM(PALETTE_PTR + q) = DMEM(PALETTE_PTR + (q ^ 4));
-    // The list of src/vram_copy.S is used up. This one copies 64 bytes that are there already
+    // The list of src/vram_copy.S is used up. This one copies 64 bytes onto themselves: the game may write to its own
+    // video memory by now
     DMEM(VRAM_COPY_LAST) = 63;
-    DMEM(VRAM_COPY_LAST + 4) = DMEM(VRAM_ADDRS + 4);
+    DMEM(VRAM_COPY_LAST + 4) = DMEM(VRAM_ADDRS);
     DMEM(VRAM_COPY_LAST + 8) = DMEM(VRAM_ADDRS);
     DMEM(VRAM_COPY_HEAD) = 0;
     // Sync Pipe, before the renderer changes the RDP's picture
