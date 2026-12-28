@@ -622,7 +622,7 @@ def exterior_rows(path):
                     max_steps=10000)
         assert cpu.blob(PIXELS, 256) == expected, (x, y, step)
         assert [a[:2] for a in cpu.memory_writes] == [
-            (0xb6200 + j, 8) for j in range(0, 256, 8)]
+            ((PIXELS & 0x1fffffff) + j, 8) for j in range(0, 256, 8)]
         assert cpu.regs[8] & 0xffffffff == cursor
         assert cpu.regs[14] & 0xffffffff == PIXELS + 256
         assert cpu.regs[15] & 0xffffffff == PIXELS + 256
