@@ -88,10 +88,13 @@ jobs:
         run: python3 scripts/test_dsp_koff_release.py build/sodium64.elf --json-output koff-release-normal.json
 
       - name: Check RSP branch delay slots
-        run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf build/src/rsp_zrows.elf
+        run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf build/src/rsp_zrows.elf build/src/rsp_clip.elf
 
       - name: Check linked window spans against the pixel reference
         run: python3 scripts/test_window_linked.py build/src/rsp_main.elf build/src/rsp_mode7.elf
+
+      - name: Verify guarded full-add suffix and RSP range
+        run: python3 scripts/test_suffix_add.py build/sodium64.elf build/src/rsp_clip.elf
 
       - name: Verify regular background rows at the scissor boundary
         run: python3 scripts/test_rsp_bg_start.py build/src/rsp_main.elf
@@ -175,7 +178,7 @@ jobs:
         run: python3 scripts/test_dsp1_op02_clip.py build/sodium64.elf
 
       - name: Check profiling RSP branch delay slots
-        run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf build/src/rsp_zrows.elf
+        run: python3 scripts/check_rsp_branch_delay_slots.py build/src/rsp_main.elf build/src/rsp_mode7.elf build/src/rsp_zrows.elf build/src/rsp_clip.elf
 
       - name: Record profiling build metrics
         run: |
