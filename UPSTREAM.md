@@ -4,7 +4,7 @@ This repository continues [ironangelo/sodium64](https://github.com/ironangelo/so
 
 - Branch `master`: Iron Angelo's branch, unchanged.
 - Branch `main`: `master` plus our commits.
-- Base: `89ecbde625223c7d8d1467764fc9f6c3078c1f8e` of 2026-12-27.
+- Base: `fb13a97ec4a28045a8f51950e5b6468c0d722b6d` of 2026-12-28.
 
 ## How new work comes in
 
@@ -111,7 +111,7 @@ The starting point was `1c52fc08` of 2026-12-22 with everything before it. The s
 
 ### After the common base `ed21d60a`
 
-All of these up to `89ecbde6` are part of our history since the merge of 2026-12-27. Merge commits without own changes are left out.
+All of these up to `fb13a97e` are part of our history since the merge of 2026-12-28. Merge commits without own changes are left out.
 
 | Commit | Subject | In ours |
 |---|---|---|
@@ -132,5 +132,6 @@ All of these up to `89ecbde6` are part of our history since the merge of 2026-12
 | `1d42f2c9` | DMA of single bytes from work RAM to one VRAM port | As theirs. |
 | `77032830` | Colors added over the last part of a picture | As theirs, but the new section is marked as data (`"aw"`) like all other code there. `n64sym` of our pinned tools stops otherwise, with their plain commit too. |
 | `89ecbde6` | DMA of byte pairs to VRAM from a cartridge page or mapped work RAM | As theirs. The new file is linked last. Otherwise it moves our code behind it, and F-Zero takes 0.2 ms more per picture in gopher64. |
+| `fb13a97e` | Mode 7 rows that lie outside the map skip the map lookup | As theirs. The new file is linked last and marked as data (`"aw"`), for the same reasons as the two before. Our README stays. |
 
 After every import, a trial merge shows what stands in the way of the next one: `git merge-tree --write-tree main upstream/master`. On 2026-12-27 it found 9 places in 7 files of `src` before this merge and none after it.

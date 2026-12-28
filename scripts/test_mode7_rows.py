@@ -580,5 +580,62 @@ def rows(main_path, rsp_path):
     print('Mode 7 linked rows, affine projection, cache invalidation and RSP submission passed')
 
 
+def exterior_rows(path):
+    """Run the linked static row selector with signed and wrapping coordinates."""
+    memory, symbols = load_elf(path)
+    cpu = CPU(memory.copy())
+    vram = bytes((i * 37 + (i >> 5) * 19 + (i >> 11) * 73) & 255
+                 for i in range(65536))
+    cpu.memory.update(enumerate(vram, symbols['vram'] & 0x1fffffff))
+    xs = [-2147483648, -262145, -262144, -2049, -2048, -257, -256,
+          -1, 0, 1, 255, 256, 2047, 2048, 262143, 262144, 2147483647]
+    ys = [-2147483648, -1025, -1024, -9, -8, -1, 0, 7, 8, 1023,
+          1024, 1025, 2047, 2147483647]
+    steps = [-32768, -878, -1, 0, 1, 255, 256, 877, 878, 879, 2047,
+             2048, 32765, 32766, 32767]
+    cases = [(x, y, steps[(i * 3 + j) % len(steps)])
+             for i, y in enumerate(ys) for j, x in enumerate(xs)]
+    rng = random.Random(419)
+    cases.extend((rng.randrange(-2**31, 2**31), rng.choice(ys),
+                  rng.randrange(-32768, 32768)) for _ in range(32))
+    count = 0
+    for i, (x, y, step) in enumerate(cases):
+        valid_y = 0 <= y < 1024
+        row, mapbase = (y & 7) * 16, (y & 0x3f8) * 32
+        expected = bytearray()
+        cursor = x & 0xffffffff
+        for _ in range(256):
+            tile = (vram[mapbase + ((cursor >> 10) & 254) + 1]
+                    if valid_y and cursor < 0x40000 else 0)
+            expected.append(vram[tile * 128 + row + ((cursor >> 7) & 14)])
+            cursor = (cursor + step) & 0xffffffff
+        cpu.pattern(i)
+        cpu.steps = 0
+        cpu.regs[8], cpu.regs[9], cpu.regs[13] = sx32(x), sx32(y), sx32(step)
+        cpu.regs[23] = sx32(PIXELS)
+        cpu.regs[4] = sx32(symbols['vram'] + mapbase)
+        cpu.regs[5] = sx32(symbols['vram'] + row)
+        preserve = (4, 5, 13, *range(16, 26), 28, 29, 30, 31)
+        live = [cpu.regs[j] for j in preserve], cpu.hi, cpu.lo
+        cpu.memory_writes.clear()
+        cpu.execute(symbols['m7_pixels'] - 12, stop=symbols['m7_next'],
+                    max_steps=10000)
+        assert cpu.blob(PIXELS, 256) == expected, (x, y, step)
+        assert [a[:2] for a in cpu.memory_writes] == [
+            (0xb6200 + j, 8) for j in range(0, 256, 8)]
+        assert cpu.regs[8] & 0xffffffff == cursor
+        assert cpu.regs[14] & 0xffffffff == PIXELS + 256
+        assert cpu.regs[15] & 0xffffffff == PIXELS + 256
+        assert cpu.regs[6] == int(valid_y)
+        assert cpu.regs[3] & 0xffffffffffffffff == int.from_bytes(expected[-8:], "big")
+        assert ([cpu.regs[j] for j in preserve], cpu.hi, cpu.lo) == live
+        if not valid_y:
+            assert cpu.steps < 2300, (x, y, step, cpu.steps)
+            count += 1
+    assert len(cases) == 270 and count == 189
+    print('Mode 7 linked exterior/in-range rows (270 cases) passed')
+
+
 if __name__ == '__main__':
     rows(sys.argv[1], sys.argv[2])
+    exterior_rows(sys.argv[1])

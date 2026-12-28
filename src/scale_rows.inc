@@ -341,9 +341,12 @@ m7_render:
     andi t2, t1, 0x3f8
     sll t2, t2, 5
     addu a0, a0, t2
+    // Keep the original pixel loop and every following label in place.
+    // The cold selector skips map fetch only for a wholly exterior Y row.
+    j m7_row_select
     sltiu a2, t1, 1024
-    move t6, s7
-    addiu t7, t6, 256
+    nop
+.globl m7_pixels, m7_next
 m7_pixels:
     .rept 8
     srl t1, t0, 10
