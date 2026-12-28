@@ -494,7 +494,8 @@ reset_interrupt:
 clock_setup:
     // Maintain the old pair for other TV types and unknown boot info.
     li t2, 525
-    li t3, 48681812 / (60 * 262 * 341 * 4 / DSP_SAMPLE) + 1
+    // The register has to be odd: a console plays an odd divisor like the next even one, 1528 here.
+    li t3, 48681812 / (60 * 262 * 341 * 4 / DSP_SAMPLE) + 2
     lbu t4, 0xA4000009 // Modern IPL3 boot-info TV type, still in DMEM.
     bne t4, 1, clock_return
     lui t5, 1
