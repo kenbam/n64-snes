@@ -1,6 +1,8 @@
 /* Keep the executable, initialized data and BSS clear of the Mode 7 arrays. */
-ASSERT(__bss_end <= m7_rows_start, "Image overlaps fixed Mode 7 row records")
-ASSERT(m7_rows_end <= m7_rows_limit, "The Mode 7 arrays overlap the colors of the frame")
+/* Only the lower half of the addresses: the upper one differs between symbols from code and from here. */
+ASSERT((ABSOLUTE(__data_start) & 0x1FFFFFFF) == 0x10000, "The code reaches into the data")
+ASSERT((ABSOLUTE(__bss_end) & 0x1FFFFFFF) <= (ABSOLUTE(m7_rows_start) & 0x1FFFFFFF), "Image overlaps fixed Mode 7 row records")
+ASSERT((ABSOLUTE(m7_rows_end) & 0x1FFFFFFF) <= (ABSOLUTE(m7_rows_limit) & 0x1FFFFFFF), "The Mode 7 arrays overlap the colors of the frame")
 
 /* HDMA indexed bases use a shared signed HI16 relocation. Fail closed
    if future layouts split a byte/word field group across that bank. */
