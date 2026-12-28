@@ -10,8 +10,9 @@ from pathlib import Path
 from linked_cpu_regression import CPU, load_elf, signed, sx32
 
 
-# The place of the rows is defined in the source only
-PIXELS = int(re.search(r'#define RUN_PIXELS (0x[0-9A-Fa-f]+)', (Path(__file__).parents[1] / 'src/scale_rows.inc').read_text()).group(1), 16)
+# The places of the rows and of their records are defined in the source only
+RECORDS, PIXELS = (int(re.search(rf'#define {name} (0x[0-9A-Fa-f]+)', (Path(__file__).parents[1] / 'src/scale_rows.inc').read_text()).group(1), 16)
+                   for name in ('RUN_RECORDS', 'RUN_PIXELS'))
 ROWS = PIXELS & 0x1fffffff
 COMMANDS = 0xa00f0040
 AFFINE_COUNT = 0x4000e8c
@@ -407,7 +408,7 @@ def rows(main_path, rsp_path):
     cpu = CPU(memory)
     cpu.allow_rcp_writes = True
     cpu.enforce_hilo_spacing = True
-    assert s['__bss_end'] <= 0x800b5400 and s['m7a'] % 8 == s['m7_saved'] % 8 == 0
+    assert s['__bss_end'] <= RECORDS and s['m7a'] % 8 == s['m7_saved'] % 8 == 0
     imem, r = load_elf(rsp_path)
     rsp = CPU(imem)
     assert rsp.blob(0x4000f58, 8) == bytes.fromhex('2900000000000000')
@@ -468,7 +469,7 @@ def rows(main_path, rsp_path):
         cpu.memory_writes.clear()
         cached = cpu.read(s['m7_cached'])
         cpu.execute(s['m7_latch'], s['m7_latched'], 100)
-        span, record = s['m7_span'] & 0x1fffffff, 0xb5400 + 16 * y
+        span, record = s['m7_span'] & 0x1fffffff, (RECORDS & 0x1fffffff) + 16 * y
         ranges = [(s[k] & 0x1fffffff, 4) for k in ('m7_affine', 'm7_affine_sel', 'm7_flip', 'm7_flip_sel')]
         for addr, size, value in cpu.memory_writes:
             if addr == (s['m7_cached'] & 0x1fffffff):
