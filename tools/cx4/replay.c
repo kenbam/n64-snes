@@ -19,10 +19,11 @@ static void show(const char *what, const struct state *s)
 		s->a, s->flags >> 16 & 1, s->flags >> 17 & 1, s->flags >> 18 & 1, s->mul_high, s->mul_low, s->table, s->ram, s->bus, s->address, s->pointer);
 }
 
+// Not the bus data: here a byte is there at once, on the chip only after the instruction that waits for it
 static int differs(const struct state *s, const struct state *o)
 {
 	return s->page != o->page || ((s->flags ^ o->flags) & 0x700FF) || s->a != o->a || ((s->mul_low ^ o->mul_low) & 0xFFFFFF) || s->ram != o->ram || s->table != o->table
-		|| s->bus != o->bus || s->address != o->address || s->pointer != o->pointer;
+		|| s->address != o->address || s->pointer != o->pointer;
 }
 
 static void ours(struct state *o, uint32_t bank, uint32_t pc, uint32_t nz, uint32_t carry)

@@ -1,0 +1,21 @@
+# The Cx4 of Mega Man X2 and X3
+
+The chip calculates sprites, wireframes and distances. Its program lies in the cartridge. `src/cx4/cx4.c` runs that program, one instruction after the other. This needs 8 MB of memory.
+
+- **Memory:** the SNES sees 8 KB at `$6000` to `$7FFF` in banks `$00` to `$3F` and `$80` to `$BF`. Reads and DMA go at full speed. A write raises an exception, as writes to the cartridge do. It stores the byte, and at `$7F47` (copy) and `$7F4F` (start) the chip does its work at once. So the busy bit in `$7F5E` is never set.
+- **Other games:** nothing in the core changes. `cx4_setup` looks for `$F3` and `$10` in the header, puts the 8 KB into the memory map and two instructions into `tlbm_exception`.
+- **The numbers in the chip:** `tools/cx4/table.py` calculates all 1,024 of them. They are the same as those in MesenCE.
+
+It is written from the description in [fullsnes](https://problemkaputt.de/fullsnes.txt). No code comes from another emulator.
+
+## What is missing
+
+- The time that the chip takes. Results are there at once.
+- Skipping on overflow, and the instructions that fullsnes doesn't describe. The two games use none of them. A program that does is stopped, and lab builds count it.
+- The memory at `$7000` to `$7F3F` and the chip's registers between runs are plain memory.
+
+## Check
+
+`tools/cx4/replay.c` runs the same code on a PC. It takes a recording of MesenCE: the chip's state at each start and stop, and before each instruction for the first 25 runs of each function. A recording contains parts of the game, so none is in the repository.
+
+Both games were played for 7,200 frames with pressed buttons. All 12,672 runs of the chip, 87.7 million instructions, end with the same registers and the same memory.
