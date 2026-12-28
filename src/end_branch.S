@@ -15,6 +15,17 @@
 
 .align 5
 rsp_first_upload: // a0 and a1 as for rsp_upload
+    // The save memory's timing, as games set it. It starts at the slowest one, and the 32 KB
+    // took 104 ms, during which no interrupt came through. Now it is 4 ms.
+    lui t0, 0xA460 // PI registers
+    li t1, 0x05
+    sw t1, 0x0024(t0) // PI_BSD_DOM2_LAT
+    li t1, 0x0C
+    sw t1, 0x0028(t0) // PI_BSD_DOM2_PWD
+    li t1, 0x0D
+    sw t1, 0x002C(t0) // PI_BSD_DOM2_PGS
+    li t1, 0x02
+    sw t1, 0x0030(t0) // PI_BSD_DOM2_RLS
     move t4, ra
     jal end_rsp_branch
     nop
