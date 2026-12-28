@@ -326,6 +326,8 @@ lab_start: // In place of the first jump to cpu_execute
     j cpu_execute
     sw t1, LAB_OFFSET_EVENT(t0)
 
+// The Mode 7 arrays begin right behind the data. These two fit in front of it.
+.pushsection .lab_low, "ax", @progbits
 .align 5
 lab_registers: // t0: block. Changes t1
     sll t1, s7, 8
@@ -401,9 +403,11 @@ lab_frame: // In place of input_flush, at the start of vertical blank
     sw t1, LAB_OFFSET_EVENT(t0)
     lw t1, END(t0)
     sltu t1, t2, t1
-    beqz t1, lab_done
+    bnez t1, 3f
     nop
-    lbu t1, nmitimen
+    j lab_done
+    nop
+3:  lbu t1, nmitimen
     andi t1, t1, 1
     sw t1, FRESH(t0)
     lw t2, LAB_OFFSET_INPUT_SOURCE(t0)
@@ -418,7 +422,9 @@ lab_frame: // In place of input_flush, at the start of vertical blank
     nop
 1:  j input_flush
     nop
+.popsection
 
+.align 2
 lab_done:
     mtc0 zero, $12 // Status
     li t1, LAB_STATE_DONE
