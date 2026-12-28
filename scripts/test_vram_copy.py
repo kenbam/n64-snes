@@ -111,7 +111,12 @@ def check(path):
             assert r[key] == r0[key]
         assert sp.read(r['vram_addrs']) == shadow and sp.read(head, 8) == 0
         assert sp.read(r['vram_loop']) & 0xffff == limit - RECORD.size - dmem
-    assert cpu.blob(s['rsp_main_data_start'], 4096) == sp0.blob(dmem, 4096)
+    # The background part for mosaic lies in a table that the renderer fills before it reads it, see the Makefile
+    data, expected = cpu.blob(s['rsp_main_data_start'], 4096), sp0.blob(dmem, 4096)
+    image, r = load_elf(path.parent / 'src' / 'rsp_mosaic.elf')
+    slot = CPU(image).blob(r['_start'] + 0x3a8, 1000)
+    assert data[64:64 + 1000] == slot
+    assert data[:64] == expected[:64] and data[64 + 1000:] == expected[64 + 1000:]
 
     rng = random.Random(0x766d)
     source = rng.randbytes(PAGE * PAGES)
