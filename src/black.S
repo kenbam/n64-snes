@@ -61,12 +61,12 @@ next:
     lbu t0, 55(t7) // CGWSEL
     andi t1, t0, 0xC0
     beqz t1, 1f
+    addiu t3, t1, -0xC0
+    beqz t3, 1f
     lui t2, %hi(windowed)
-    beq t1, 0xC0, 1f
-    nop
     sb t1, %lo(windowed)(t2)
 1:
-    bne t1, 0xC0, skip
+    bnez t3, skip
     lbu t1, 56(t7) // CGADSUB
 
     // Nothing is added to black without color math, and subtracting leaves it black
@@ -74,7 +74,10 @@ next:
     beq t2, 0x30, all_black
     andi t2, t1, 0x80
     bnez t2, all_black
-    andi t2, t1, 0x3F
+    lbu t3, 58(t7) // TM
+    andi t3, t3, 0x1F
+    ori t3, t3, 0x20 // Only the backdrop and layers on the main screen take part
+    and t2, t1, t3
     beqz t2, all_black
     andi t2, t0, 0x2
     beqz t2, black_and_fixed
@@ -95,9 +98,8 @@ black_and_fixed:
     sb zero, 58(t7)
     sh zero, 40(t7)
     li t2, 0x20
-    sb t2, 56(t7)
     b skip
-    nop
+    sb t2, 56(t7)
 
 all_black:
     sb zero, 57(t7)
