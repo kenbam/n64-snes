@@ -128,6 +128,8 @@ def test(elf):
     print('PASS', cases, 'paired/scalar comparisons and fallback guards')
     from test_vram_fixed_dma import test as check_fixed
     check_fixed(elf)
+    from test_vram_pair_mapped import test as check_mapped
+    check_mapped(elf)
 
 
 if __name__ == '__main__':

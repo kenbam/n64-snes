@@ -43,7 +43,7 @@ ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
 # New code comes last, so that the core keeps its addresses.
-LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o $(BUILD_DIR)/src/voice_state.o $(BUILD_DIR)/src/end_branch.o
+LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o $(BUILD_DIR)/src/voice_state.o $(BUILD_DIR)/src/end_branch.o $(BUILD_DIR)/src/zz_dma_pair_mapped.o
 OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(BUILD_DIR)/src/rsp_columns.o $(BUILD_DIR)/src/columns.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
 # This one fills the room that rsp_mode7.o leaves, see SLOTS.
 OFILES := $(subst $(BUILD_DIR)/src/rsp_mode7.o,$(BUILD_DIR)/src/rsp_mode7.o $(BUILD_DIR)/src/columns.o,$(OFILES))

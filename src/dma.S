@@ -30,6 +30,7 @@
 .globl write_mdmaen
 .globl hdmaen
 .globl hdma_mask
+.globl a1tbx, dastbx, dma_block_done, cpu_io
 .globl read_dmapx
 .globl read_bbadx
 .globl read_a1txl
@@ -322,6 +323,7 @@ hdma_end:
     jr gp
     nop
 
+
 .align 5
 write_mdmaen: // a1: value
     // Backup registers and set initial DMA values
@@ -453,27 +455,27 @@ dma_vram:
     lw a0, a1tbx(t0)
     lhu t2, dastbx + 2(t0)
     srl t0, a0, 17
-    bne t0, 0x3F, cpu_io // banks 7E and 7F only
+    bne t0, 0x3F, dma_pair_alt_entry // banks 7E and 7F only
     andi t0, a0, 1
-    bnez t0, cpu_io // both bytes must share a TLB page
+    bnez t0, dma_pair_alt_entry // both bytes must share a TLB page
     andi t0, t2, 3
-    bnez t0, cpu_io
+    bnez t0, dma_pair_alt_entry
     sltiu t0, t2, 16 // includes zero (65536 bytes)
-    bnez t0, cpu_io
+    bnez t0, dma_pair_alt_entry
     andi t0, a0, 0xFFFF
     addu t0, t0, t2
     addiu t0, t0, -1
     srl t0, t0, 16
-    bnez t0, cpu_io // would read across a source bank boundary
+    bnez t0, dma_pair_alt_entry // would read across a source bank boundary
     nop
     lw t0, vram_trans
-    bnez t0, cpu_io
+    bnez t0, dma_pair_alt_entry
     nop
     lbu t0, vram_incl
-    bnez t0, cpu_io
+    bnez t0, dma_pair_alt_entry
     nop
     lbu t0, vram_inch
-    bne t0, 1, cpu_io
+    bne t0, 1, dma_pair_alt_entry
     lui t1, 0xA404
 
     // No new RSP copy can be launched during a synchronous DMA channel.
