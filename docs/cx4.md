@@ -29,4 +29,4 @@ It is written from the description in [fullsnes](https://problemkaputt.de/fullsn
 
 A build with `LAB=2` runs both for every start of the chip and counts the ones that end differently.
 
-Both games were played for 7,200 frames with pressed buttons. All 12,672 runs of the chip, 87.7 million instructions, end with the same registers and the same memory. In the lab build the translated code ended every one of 13,076 starts and copies like the interpreter.
+Both games were played for 7,200 frames with pressed buttons. All 12,672 runs of the chip, 87.7 million instructions, end with the same registers and the same memory. In the lab build the translated code ended every start in the same script like the interpreter.
