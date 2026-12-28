@@ -60,6 +60,9 @@ jobs:
       - name: Verify DSP-1 clipped projection parameters
         run: python3 scripts/test_dsp1_op02_clip.py build/sodium64.elf
 
+      - name: Verify DSP-1 paired I/O read semantics
+        run: python3 scripts/test_dsp1_read_pair.py build/sodium64.elf
+
       - name: Check linked video and audio initialization for all TV types
         run: python3 scripts/test_ntsc_cadence.py build/sodium64.elf
 

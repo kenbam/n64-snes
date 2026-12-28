@@ -19,6 +19,7 @@
 
 #include <regdef.h>
 
+.globl dsp1_sr, dsp1_dr, sr_toggle, dsp1_execute
 .globl read_dsp1sr
 .globl read_dsp1dr
 .globl write_dsp1dr

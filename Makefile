@@ -43,7 +43,7 @@ ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
 # New code comes last, so that the core keeps its addresses.
-LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o $(BUILD_DIR)/src/voice_state.o $(BUILD_DIR)/src/end_branch.o $(BUILD_DIR)/src/zz_dma_pair_mapped.o $(BUILD_DIR)/src/zzzz_m7_exterior.o
+LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o $(BUILD_DIR)/src/voice_state.o $(BUILD_DIR)/src/end_branch.o $(BUILD_DIR)/src/zz_dma_pair_mapped.o $(BUILD_DIR)/src/zzzz_m7_exterior.o $(BUILD_DIR)/src/zzz_dsp1_read_pair.o
 OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(BUILD_DIR)/src/rsp_columns.o $(BUILD_DIR)/src/columns.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
 # This one fills the room that rsp_mode7.o leaves, see SLOTS.
 OFILES := $(subst $(BUILD_DIR)/src/rsp_mode7.o,$(BUILD_DIR)/src/rsp_mode7.o $(BUILD_DIR)/src/columns.o,$(OFILES))
@@ -217,6 +217,18 @@ all: $(PROJ_NAME).z64
 $(BUILD_DIR)/$(PROJ_NAME).elf: $(OFILES)
 
 $(OFILES): $(HFILES)
+
+# src/zzz_dsp1_read_pair.S returns into the middle of these two and relies on their first six words
+WORD_READ := 92020000 22b5fff0 00403025 92020001 00021200 00461025
+$(PROJ_NAME).z64: | $(BUILD_DIR)/word_reads.ok
+$(BUILD_DIR)/word_reads.ok: $(BUILD_DIR)/$(PROJ_NAME).elf
+	for f in cpu_lda16 cpu_bit16m; do \
+		found=$$($(N64_OBJDUMP) -d $< | grep -A6 "<$$f>:$$" | awk 'NR > 1 {print $$2}' | xargs); \
+		if [ "$$found" != "$(WORD_READ)" ]; then \
+			echo "error: $$f begins with $$found, src/zzz_dsp1_read_pair.S needs $(WORD_READ)"; exit 1; \
+		fi; \
+	done
+	touch $@
 
 # Tells the tools where the block is: address and size with 8 MB, then with 4 MB
 $(BUILD_DIR)/lab.dfs: src/lab_block.inc
