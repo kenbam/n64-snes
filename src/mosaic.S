@@ -44,8 +44,12 @@ write_mosaic: // a1: value
     move t0, zero
     srl t0, a1, 2
     andi t0, t0, 0x3C
-    lui t2, %hi(mosaic_used)
-    sb t1, %lo(mosaic_used)(t2)
+    // From the first mosaic on, frames go through mosaic_frame. Before, they don't pay for it
+    lw t3, mosaic_call
+    la t2, hook_frame
+    sw t3, 0(t2)
+    cache 0x19, 0(t2)
+    cache 0x10, 0(t2)
     b 2f
     sll t1, t1, 4
 1:
@@ -87,7 +91,7 @@ mosaic_wobjlog: // a1: value
     j write_wobjlog
     or a1, a1, t0
 
-mosaic_used: .byte 0
+mosaic_call: jal mosaic_frame
 
 .align 3
 saved: .space 104
@@ -98,13 +102,7 @@ saved: .space 104
 
 .align 5
 mosaic_frame: // t5: queue, keeps t0 and t1, returns the height in t2. The RSP is halted
-    lui t2, %hi(mosaic_used)
-    lbu t2, %lo(mosaic_used)(t2)
-    bnez t2, 1f
     lui t3, %hi(saved)
-    j columns_frame
-    nop
-1:
     addiu t3, t3, %lo(saved)
     sd ra, 0(t3)
     jal columns_frame

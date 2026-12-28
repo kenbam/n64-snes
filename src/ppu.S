@@ -849,7 +849,9 @@ hook_rate:
     // Update/reset values for the next frame
     lbu t0, layer_set
     lbu t1, fb_border
-    jal mosaic_frame // Goes on to columns_frame, black_frame, hires_frame and submitted_height
+.globl hook_frame
+hook_frame:
+    jal columns_frame // Or mosaic_frame, see write_mosaic. Goes on to black_frame, hires_frame and submitted_height
     nop
     lw t3, sect_queues(t5)
     lw t7, oam_queues(t5)
