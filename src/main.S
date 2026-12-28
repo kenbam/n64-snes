@@ -248,7 +248,7 @@ pi_wait1:
 
     // Upload the RSP code and data
     la a1, rsp_main_text_start
-    jal rsp_upload
+    jal rsp_first_upload
     li a0, 0x1000 // IMEM address
     la a1, rsp_main_data_start
     jal rsp_upload
@@ -298,6 +298,7 @@ pi_wait1:
 #endif
     mtc0 t0, $12 // Status
 
+.globl rsp_upload
 .align 5
 rsp_upload: // a0: RSP address, a1: DRAM address
     // Transfer data to the RSP via DMA
@@ -486,7 +487,7 @@ reset_interrupt:
 
 loop:
     // Wait until the system resets
-    b loop
+    j reset_wait
     nop
 
 .pushsection .text.clock_setup, "ax", @progbits
