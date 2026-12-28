@@ -29,9 +29,9 @@ Leaving out pictures only saves drawing. It doesn't help a game whose chip keeps
 ## Order
 
 1. **Cx4.** Two games, little work per frame. The program is in the cartridge. The chip also has 1,024 fixed numbers inside, and all of them follow from six formulas (1/x, square root, sine, arcsine, tangent, cosine), so nothing has to be shipped.
-2. **S-DD1.** One small decoder. Unpacked data can be kept in the upper memory.
-3. **DSP-4, ST010, DSP-2, OBC1.** One game each. These chips have a program inside that can't be shipped. So the core has to do what their commands do, as it does for the DSP-1. No player needs a dump then.
-4. **Super FX.** First an interpreter to get the games right, then the translator. A frame uses at most 18 KB of Super FX code, so translated code fits easily.
+2. **Super FX, a proof.** One routine of Yoshi's Island is translated to MIPS code and measured on a console. That shows whether the numbers above hold. Then an interpreter to get the games right, then the whole translator. A frame uses at most 18 KB of Super FX code, so translated code fits easily.
+3. **S-DD1.** One small decoder. Unpacked data can be kept in the upper memory.
+4. **DSP-4, ST010, DSP-2, OBC1.** One game each. These chips, except the OBC1, have a program inside that can't be shipped. So the core has to do what their commands do, as it does for the DSP-1. No player needs a dump then.
 5. **SA-1.** The CPU core exists, but it keeps its state in fixed places and has to work for a second CPU. The SA-1 waits in a loop for two thirds to three quarters of its time in the Kirby games and Super Mario RPG. Those loops must be found and skipped, or no game gets near full speed.
 
 SA-1 before Super FX is possible too. The Super FX comes first here because Yoshi's Island and Star Fox need less, and the chip is simpler to check: it starts, runs, and stops.
@@ -44,7 +44,7 @@ With 4 MB these games stay unsupported.
 
 ## Where the knowledge comes from
 
-- [MesenCE](https://github.com/nesdev-org/MesenCE), GPL version 3 or later: Cx4, Super FX, SA-1, S-DD1, OBC1. This fork has the same license, so code may be used with the names of its authors.
+- [MesenCE](https://github.com/nesdev-org/MesenCE), GPL version 3 or later: Cx4, Super FX, SA-1, S-DD1, OBC1. Used to compare results. No code is taken from it.
 - [ares](https://github.com/ares-emulator/ares), ISC license: the same chips, and the processor inside the DSP-2, DSP-4 and ST010.
 - The S-DD1 decoder by Andreas Naive in MesenCE is in the public domain.
 - [fullsnes](https://problemkaputt.de/fullsnes.txt) describes the registers and commands of most chips. Facts only, no text from it.
