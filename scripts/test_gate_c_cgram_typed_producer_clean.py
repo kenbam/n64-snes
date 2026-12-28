@@ -154,10 +154,10 @@ def prove_source() -> None:
 
     begin = extract(ppu, "hcomp_cgram_begin_frame:", ".align 5\nupdate_frame:")
     for anchor in (
-        "lw t5, hcomp_raw_pal_queues(t0)",
-        "sw t2, hcomp_cgram_event_ptr",
-        "sh zero, hcomp_cgram_event_count",
-        "sb zero, hcomp_cgram_event_overflow",
+        "lw t5, %lo(hcomp_raw_pal_queues)(t7)",
+        "sw t2, %lo(hcomp_cgram_event_ptr)(t6)",
+        "sh zero, %lo(hcomp_cgram_event_count)(t6)",
+        "sb zero, %lo(hcomp_cgram_event_overflow)(t6)",
         "li t4, 0x200",
         "andi t3, t3, 0x7FFF",
         "sh t3, 0(t1)",
@@ -214,8 +214,8 @@ def prove_source() -> None:
 
     cg = extract(ppu, "write_cgdata:", ".align 5\nwrite_w12sel:")
     for anchor in (
-        "lbu t2, hvbjoy",
-        "lbu t2, frame_done",
+        "lbu t2, %lo(hvbjoy)($1)",
+        "lbu t2, %lo(frame_done)($1)",
         "li t3, HCOMP_CGRAM_EVENT_CAPACITY",
         "bge t2, t3, cg_epoch_overflow",
         "ori t3, t3, 0x1",
@@ -232,7 +232,7 @@ def prove_source() -> None:
             raise AssertionError(f"typed color event drift: {anchor!r}")
     if cg.index("bge t2, t3, cg_epoch_overflow") > cg.index("sw t3, 0(t4)"):
         raise AssertionError("color overflow guard occurs after store")
-    if cg.index("lbu t2, frame_done") > cg.index("sw t3, 0(t4)"):
+    if cg.index("lbu t2, %lo(frame_done)($1)") > cg.index("sw t3, 0(t4)"):
         raise AssertionError("early-frame-close guard occurs after store")
 
     rf = extract(ppu, "rsp_frame:", "ignore_frame:")

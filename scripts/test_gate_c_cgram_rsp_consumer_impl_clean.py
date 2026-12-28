@@ -74,9 +74,9 @@ def prove_inherited_typed_producer() -> None:
 
     begin = extract(ppu, "hcomp_cgram_begin_frame:", ".align 5\nupdate_frame:")
     for required in (
-        "lw t5, hcomp_raw_pal_queues(t0)",
-        "sh zero, hcomp_cgram_event_count",
-        "sb zero, hcomp_cgram_event_overflow",
+        "lw t5, %lo(hcomp_raw_pal_queues)(t7)",
+        "sh zero, %lo(hcomp_cgram_event_count)(t6)",
+        "sb zero, %lo(hcomp_cgram_event_overflow)(t6)",
         "dsll t7, t6, 16",
         "dsll32 t7, t6, 0",
         "sd t6, 0(t5)",

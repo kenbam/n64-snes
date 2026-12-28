@@ -46,9 +46,8 @@ math_first: // t5: queue, v1: 0 if the core has no step of its own
     lui $1, %hi(return)
     lw ra, %lo(return)($1)
 1:
-    lui t0, %hi(vram)
-    jr ra
-    addiu t0, t0, %lo(vram)
+    j palette_lease_finish // As half_finish does, t6 is still from palette_ready
+    addu t2, t6, t5
 2:
     CALL math_look
 

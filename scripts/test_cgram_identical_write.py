@@ -30,6 +30,9 @@ def commit(cpu, s, index, previous, raw, phase, parity, *, wrap=False):
     cursor = queue + 4*count
     marker = 0xfeed8000
     pending_section = 0x100 if parity else 0
+    put('queue_id', parity*4, 1)
+    cpu.write(s['pal_epoch_flags'], 1)
+    cpu.write(s['pal_epoch_flags']+4, 1)
     put('cgadd', address, 2)
     put('cg_lsb', 0xff, 1)
     put('hvbjoy', 0x80 if phase == 'vblank' else 0, 1)
@@ -69,7 +72,11 @@ def commit(cpu, s, index, previous, raw, phase, parity, *, wrap=False):
                          owner('hcomp_cgram_event_ptr',4), owner('sect_status',2)))
     if overflow:
         expected.update((owner('hcomp_cgram_event_overflow',1),owner('sect_status',2)))
+    if append or overflow:
+        expected.add(((s['pal_epoch_flags']+parity*4)&0x1fffffff,4))
     assert {(at, n) for at, n, _ in cpu.memory_writes} == expected, 'wrong epoch writes'
+    assert cpu.read(s['pal_epoch_flags']+parity*4)==(2 if append or overflow else 1)
+    assert cpu.read(s['pal_epoch_flags']+(parity^1)*4)==1
     assert get('hcomp_cgram_event_count', 2) == count + int(append)
     assert get('hcomp_cgram_event_ptr', 4) == cursor + 4*int(append)
     assert get('hcomp_cgram_event_overflow', 1) == int(overflow)

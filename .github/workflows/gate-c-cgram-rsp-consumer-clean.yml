@@ -8,6 +8,8 @@ on:
       - src/defines.h
       - src/main.S
       - src/ppu.S
+      - src/zzzz_palette_epoch.S
+      - src/mode7_memory.ld
       - src/rsp_main.S
       - src/rsp_mode7.S
       - scripts/test_gate_c_cgram_rsp_consumer_clean_contract.py
@@ -18,6 +20,9 @@ on:
       - scripts/test_rsp_decode_cursor.py
       - scripts/test_cgram_base_snapshot.py
       - scripts/test_mode1_layer_rows.py
+      - scripts/test_palette_epoch_reuse.py
+      - scripts/test_palette_epoch_lifecycle.py
+      - scripts/test_vram_writeback.py
       - .github/workflows/gate-c-cgram-rsp-consumer-clean.yml
   pull_request:
     branches:
@@ -26,6 +31,8 @@ on:
       - src/defines.h
       - src/main.S
       - src/ppu.S
+      - src/zzzz_palette_epoch.S
+      - src/mode7_memory.ld
       - src/rsp_main.S
       - src/rsp_mode7.S
       - scripts/test_gate_c_cgram_rsp_consumer_clean_contract.py
@@ -36,6 +43,9 @@ on:
       - scripts/test_rsp_decode_cursor.py
       - scripts/test_cgram_base_snapshot.py
       - scripts/test_mode1_layer_rows.py
+      - scripts/test_palette_epoch_reuse.py
+      - scripts/test_palette_epoch_lifecycle.py
+      - scripts/test_vram_writeback.py
       - .github/workflows/gate-c-cgram-rsp-consumer-clean.yml
   workflow_dispatch:
 
@@ -85,6 +95,31 @@ jobs:
       - name: Check Mode 1 row grouping and layer bounds in both linked banks
         run: python3 scripts/test_mode1_layer_rows.py build/sodium64.elf
 
+      - name: Compare exact linked palette reuse and producer lifecycle against scalar #106
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          : "${N64_INST:?Pinned toolchain setup must precede this step}"
+          base=e4385fd2491f6d5d4fd46c5e803ca61a02e28499
+          git fetch --no-tags --depth=1 origin "$base"
+          test "$(git rev-parse FETCH_HEAD)" = "$base"
+          scalar="$RUNNER_TEMP/palette-scalar-106"
+          git worktree add --detach "$scalar" "$base"
+          trap 'git worktree remove --force "$scalar"' EXIT
+          test "$(git -C "$scalar" rev-parse HEAD)" = "$base"
+          # Both linked inputs use the exact toolchain already pinned above.
+          # These are bare emulator builds: no game image or external save.
+          make -C "$scalar" -j$(nproc)
+          make -C "$scalar" REMOTE=1 -j$(nproc)
+          make REMOTE=1 -j$(nproc)
+          python3 scripts/test_palette_epoch_reuse.py "$scalar/build/sodium64.elf" build/sodium64.elf > palette-reuse-normal.json
+          python3 scripts/test_palette_epoch_lifecycle.py "$scalar/build/sodium64.elf" build/sodium64.elf > palette-lifecycle-normal.json
+          python3 scripts/test_palette_epoch_reuse.py "$scalar/build_usb_bench/sodium64-usb-bench.elf" build_usb_bench/sodium64-usb-bench.elf > palette-reuse-remote.json
+          python3 scripts/test_palette_epoch_lifecycle.py "$scalar/build_usb_bench/sodium64-usb-bench.elf" build_usb_bench/sodium64-usb-bench.elf > palette-lifecycle-remote.json
+          python3 scripts/test_vram_writeback.py build_usb_bench/sodium64-usb-bench.elf
+          sha256sum palette-{reuse,lifecycle}-{normal,remote}.json
+
       - name: Prove binary layout and delay slots
         run: |
           python3 scripts/test_gate_c_cgram_rsp_consumer_impl_clean.py \
@@ -108,6 +143,10 @@ jobs:
           retention-days: 30
           path: |
             consumer-build.log
+            palette-reuse-normal.json
+            palette-lifecycle-normal.json
+            palette-reuse-remote.json
+            palette-lifecycle-remote.json
             rsp-decoder-cursor-proof.json
             consumer-hashes.txt
             rsp-main.nm

@@ -123,6 +123,11 @@
 
 .globl frame_done,layer_set,vblank_line,fb_border,brightness,hcomp_cgram_event_count,hcomp_cgram_event_overflow
 .globl clip_frame
+.globl pal_epoch_flags, pal_epoch_owner, hcomp_cgram_base_loop, palette_ready
+.globl vram_table, section_ptr, oam_ptr, vram_trans
+.globl hcomp_cgram_event_overflow, hcomp_cgram_event_ptr, hcomp_cgram_sideband_ptr
+.globl hcomp_cgram_base_queues, hcomp_cgram_event_queues, hcomp_cgram_sideband_queues, hcomp_raw_pal_queues, pal_queues
+.globl hcomp_cgram_event_count, queue_id, hvbjoy, cgram
 .data
 
 .align 4
@@ -143,6 +148,15 @@ brightness: .byte 0
 queue_id: .byte 0
 frame_done: .byte 0
 oam_count: .byte 0
+
+// Two 32-bit witnesses in existing alignment, one for each producer slot.
+// 0 = unknown legacy, 1 = completed raw+legacy witness,
+// 2 = cold boot or active color mutation, 3 = warm raw prepared/pending,
+// 4 = cold raw rebuilt this begin, legacy needs scalar publication.
+.balign 4
+pal_epoch_flags: .word 2:2
+// Single producer lease: signed HI16 base + queue index; zero means no owner.
+pal_epoch_owner: .word 0
 
 .align 4
 vram_trans: .word 0
@@ -522,24 +536,35 @@ hcomp_cgram_marker_done:
 
 .align 5
 hcomp_cgram_begin_frame:
-    // Select producer buffers with the existing section/OAM queue parity.
-    // The raw shadow is now the handed frame's historical-base workspace,
-    // not a frame-final diagnostic snapshot.
-    lbu t0, queue_id
-    lw t1, hcomp_cgram_base_queues(t0)
-    lw t2, hcomp_cgram_event_queues(t0)
-    lw t3, hcomp_cgram_sideband_queues(t0)
-    lw t5, hcomp_raw_pal_queues(t0)
-    sw t2, hcomp_cgram_event_ptr
-    sw t3, hcomp_cgram_sideband_ptr
-    sh zero, hcomp_cgram_event_count
-    sb zero, hcomp_cgram_event_overflow
-
-    // Snapshot all 256 live CGRAM words after VBlank writes as canonical
-    // RGB555 and initialize the aligned 8-byte raw RGBA5551 workspace from
-    // exactly the same historical base, including entry0/backdrop.
-    la t0, cgram
+    // Every field below shares the signed HI16 bank (linker asserted).
+    // Queue parity is 0/4, exactly the index of the two witnesses.
+    lui t6, %hi(queue_id)
+    lbu t0, %lo(queue_id)(t6)
+    addu t7, t6, t0
+    lw t1, %lo(hcomp_cgram_base_queues)(t7)
+    lw t2, %lo(hcomp_cgram_event_queues)(t7)
+    lw t3, %lo(hcomp_cgram_sideband_queues)(t7)
+    lw t5, %lo(hcomp_raw_pal_queues)(t7)
+    sw t2, %lo(hcomp_cgram_event_ptr)(t6)
+    sw t3, %lo(hcomp_cgram_sideband_ptr)(t6)
+    sh zero, %lo(hcomp_cgram_event_count)(t6)
+    sb zero, %lo(hcomp_cgram_event_overflow)(t6)
+    lw t4, %lo(pal_epoch_flags)(t7)
+    sw t7, %lo(pal_epoch_owner)(t6)
+    addiu t0, t6, %lo(cgram)
+    li t6, 1
+    bne t4, t6, hcomp_epoch_cold
+    nop
+    j hcomp_epoch_sparse
+    nop
+hcomp_epoch_cold:
+    // Explicit cold-prepared witness, never supplied by startup or invalidation.
+    li t3, 4
+    sw t3, %lo(pal_epoch_flags)(t7)
     li t4, 0x200
+    nop
+    nop
+    nop
 hcomp_cgram_base_loop:
     lhu t3, 0(t0)
     addi t4, t4, -2
@@ -877,11 +902,17 @@ hook_render:
     sw t0, 0x0010(t1) // SP_STATUS
 
 ignore_frame:
-    // Reset the section pointers and reuse them for the next frame
+    // Reset pointers and consume the skipped producer lease. Shared HI16
+    // asserted: same instruction count, even for a second VBlank without begin.
     lw t0, sect_queues(t5)
     lw t1, oam_queues(t5)
-    sw t0, section_ptr
-    sw t1, oam_ptr
+.set push
+.set noat
+    lui $1, %hi(section_ptr)
+    sw t0, %lo(section_ptr)($1)
+    sw t1, %lo(oam_ptr)($1)
+    sw zero, %lo(pal_epoch_owner)($1)
+.set pop
     // An unsubmitted frame cannot carry its VRAM invalidations forward.
     lui t0, %hi(m7_cached)
 .globl hook_ignore
@@ -1698,8 +1729,14 @@ cg_high:
     lbu t1, cg_lsb
     sll t2, a1, 8
     or t1, t1, t2
-    lhu t2, cgram(t0)
-    sh t1, cgram(t0)
+    // Reuse the same effective address and only the existing assembler scratch.
+.set push
+.set noat
+    lui $1, %hi(cgram)
+    addu $1, $1, t0
+    lhu t2, %lo(cgram)($1)
+    sh t1, %lo(cgram)($1)
+.set pop
 
     // An identical raw color leaves the current palette epoch intact.
     beq t2, t1, cg_epoch_done
@@ -1707,18 +1744,25 @@ cg_high:
 
     // VBlank writes fold into the next frame's base snapshot. During the
     // active frame, append each changed color before sectioning.
-    lbu t2, hvbjoy
+    // Same signed HI16 bank, and the assembled length stays unchanged.
+.set push
+.set noat
+    lui $1, %hi(hvbjoy)
+    lbu t2, %lo(hvbjoy)($1)
     andi t2, t2, 0x80
     bnez t2, cg_epoch_done
     nop
-    // A late force-blank may have already handed this frame to the RSP before
-    // HVBJOY enters VBlank. Treat that tail exactly like VBlank: its palette
-    // writes belong to the next frame's base snapshot, not the closed slot.
-    lbu t2, frame_done
+    // Late force-blank writes belong to the following producer.
+    lbu t2, %lo(frame_done)($1)
     bnez t2, cg_epoch_done
     nop
-
-    lhu t2, hcomp_cgram_event_count
+    // Even overflow cannot leave a reusable witness for this slot.
+    lbu t2, %lo(queue_id)($1)
+    addu t2, t2, $1
+    li t3, 2
+    sw t3, %lo(pal_epoch_flags)(t2)
+    lhu t2, %lo(hcomp_cgram_event_count)($1)
+.set pop
     li t3, HCOMP_CGRAM_EVENT_CAPACITY
     bge t2, t3, cg_epoch_overflow
     nop
@@ -2576,7 +2620,7 @@ fixed_pack:
 fixed_done:
     lbu t0, brightness
 fixed_return:
-    jr ra
+    j palette_epoch_return
     nop
 
 // Normal submissions end at cur_line. Extend early ones to the
@@ -2744,8 +2788,12 @@ half_confirmed:
 half_skip:
     move v1, zero
 half_finish:
-    la t0, vram
-    jr ra
+    // Sole caller palette_ready passes t6=HI16(vram_table), preserved here.
+    // Every real submitted frame consumes its producer; no-owner fixed
+    // submissions also invalidate the completed slot's stale witness.
+    j palette_lease_finish
+    addu t2, t6, t5
+    nop
     nop
 half_first:
     // Broadcast all ten bits, including character 1023. The sign stays clear.

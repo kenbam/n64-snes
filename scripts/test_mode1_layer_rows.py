@@ -8,7 +8,7 @@ import argparse
 from itertools import product
 from pathlib import Path
 
-from linked_cpu_regression import CPU, load_elf
+from linked_cpu_regression import CPU, load_elf, sx32
 
 
 def vcount(elf):
@@ -184,11 +184,15 @@ def color_addition(elf):
                     cpu.write(fault, prev ^ (0x20 if fault in (obj + 508, rows + 50) else 1), 1)
                 cpu.pattern()
                 cpu.regs[13:15] = [slot, slot ^ 4]
+                if 'pal_epoch_owner' in s:
+                    cpu.regs[14] = sx32((s['vram_table']+0x8000)&0xffff0000)
+                    cpu.write(s['pal_epoch_owner'], ((s['pal_epoch_owner']+0x8000)&0xffff0000)+slot)
                 saved = cpu.regs[12:15]
                 cpu.memory_writes.clear()
                 cpu.cache_ops.clear()
                 cpu.execute(s['half_screen'])
-                assert not cpu.memory_writes and cpu.regs[12:15] == saved
+                expected_writes = [(s['pal_epoch_owner']&0x1fffffff,4,0)] if 'pal_epoch_owner' in s else []
+                assert cpu.memory_writes == expected_writes and cpu.regs[12:15] == saved
                 assert cpu.regs[8] & 0xffffffff == s['vram']
                 assert cpu.regs[3] == (length if fault is None else 0), fault
                 if fault is None:
@@ -252,6 +256,9 @@ def covered_addition(elf):
                 before = bytearray(cpu.blob(rows, 64))
                 cpu.pattern()
                 cpu.regs[13:15] = [slot, slot ^ 4]
+                if 'pal_epoch_owner' in s:
+                    cpu.regs[14] = sx32((s['vram_table']+0x8000)&0xffff0000)
+                    cpu.write(s['pal_epoch_owner'], ((s['pal_epoch_owner']+0x8000)&0xffff0000)+slot)
                 saved = cpu.regs[12:15]
                 cpu.execute(s['half_screen'])
                 assert cpu.regs[3] == 0 and cpu.blob(rows, 64) == before
@@ -411,7 +418,11 @@ def fixed_subtraction(elf):
             c.pattern()
             c.regs[8], c.regs[13], c.regs[14] = 0, slot, slot ^ 4
             c.write(symbols['section_ptr'], src + 192)
+            if 'pal_epoch_flags' in symbols:
+                c.write(symbols['pal_epoch_flags'] + slot, 3 if not mask else 0, 4)
             c.execute(symbols['skip_reset'], stop=symbols['palette_ready'])
+            if 'pal_epoch_flags' in symbols and not mask:
+                assert c.read(symbols['pal_epoch_flags'] + slot, 4) == 3
             assert c.blob(src, 128) == current and c.regs[13] == slot
             for i, (r, g, b) in enumerate(colors[1:], 1):
                 if not mask and (32 <= i < 128 or i >= 192):
@@ -439,7 +450,11 @@ def fixed_subtraction(elf):
                 c.pattern()
                 c.regs[8], c.regs[13], c.regs[14] = 0, slot, slot ^ 4
                 c.write(symbols['section_ptr'], src + 192)
+                if 'pal_epoch_flags' in symbols:
+                    c.write(symbols['pal_epoch_flags'] + slot, 3 if not bad else 0, 4)
                 c.execute(symbols['skip_reset'], stop=symbols['palette_ready'])
+                if 'pal_epoch_flags' in symbols and not bad:
+                    assert c.read(symbols['pal_epoch_flags'] + slot, 4) == 3
                 assert bool(c.read(src + 38, 2)) == bad, (slot, sc, x, y, page)
 
 
