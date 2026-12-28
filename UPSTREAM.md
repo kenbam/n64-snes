@@ -130,6 +130,6 @@ All of these up to `77032830` are part of our history since the merge of 2026-12
 | `79f6bd58`, `99e01b95` | README and roadmap | Their roadmap. Our README stays, theirs of the common base is in `docs/README-ironangelo.md`. |
 | `972790be` | HDMA, SPC writes, BRR decoding, DSP-1 normalization | As theirs, with our time for HDMA table reads. |
 | `1d42f2c9` | DMA of single bytes from work RAM to one VRAM port | As theirs. |
-| `77032830` | Colors added over the last part of a picture | As theirs. |
+| `77032830` | Colors added over the last part of a picture | As theirs, but the new section is marked as data (`"aw"`) like all other code there. `n64sym` of our pinned tools stops otherwise, with their plain commit too. |
 
 After every import, a trial merge shows what stands in the way of the next one: `git merge-tree --write-tree main upstream/master`. On 2026-12-27 it found 9 places in 7 files of `src` before this merge and none after it.

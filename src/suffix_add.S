@@ -2,7 +2,7 @@
 // Full-add suffix: main BG3 + sub BG1/2/OBJ on one final
 // suffix, preceded only by main BG3 without math. All rejects are read-only.
 // Must be called after halted SP, preserving t4/t5/t6 and a0 for UI.
-.pushsection keep.data.suffix_add,"ax",@progbits
+.pushsection keep.data.suffix_add,"aw",@progbits
 .align 3
 .set noreorder
 .globl suffix_add_install,suffix_add_commit,suffix_add_reject
