@@ -187,6 +187,10 @@ class CPU:
                 if (r[rs] == r[rt]) == (op == 4): target = pc + 4 + (offset << 2)
             elif op in (6, 7):
                 if (signed(r[rs]) <= 0) == (op == 6): target = pc + 4 + (offset << 2)
+            elif op in (20, 21, 22, 23): # Branch likely, from the C compiler: not taken, it skips the delay slot
+                value = signed(r[rs])
+                if (value == signed(r[rt])) == (op == 20) if op < 22 else (value <= 0) == (op == 22): target = pc + 4 + (offset << 2)
+                else: pc += 4
             elif op in (8, 9): r[rt] = sx32(r[rs] + offset)
             elif op == 10: r[rt] = int(signed(r[rs]) < offset)
             elif op == 11: r[rt] = int(r[rs] < (offset & MASK64))
