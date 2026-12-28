@@ -121,6 +121,8 @@
 .globl write_vtimel
 .globl write_vtimeh
 
+.globl frame_done,layer_set,vblank_line,fb_border,brightness,hcomp_cgram_event_count,hcomp_cgram_event_overflow
+.globl clip_frame
 .data
 
 .align 4
@@ -2825,7 +2827,7 @@ half_table:
     j update_menu
     sw t2, LAYER_CHART+136(t3)
 half_normal:
-    j clip_frame
+    j suffix_add_install
     nop
 
 // Mode 3 can put a 4bpp BG2 on main and an 8bpp BG1 on sub. Add only

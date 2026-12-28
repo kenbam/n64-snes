@@ -53,6 +53,13 @@
 .align 4
 lab_base: .word 0
 lab_ra: .word 0
+
+// Runs once, before the Mode 7 arrays are used. It may lie where they begin, so
+// it comes behind all data and init_end clears it.
+.pushsection .lab_once, "aw", @progbits
+.align 5
+.globl lab_once
+lab_once:
 lab_commit: .byte LAB_COMMIT
 .align 4
 lab_memories: // id and form, address, size
@@ -196,7 +203,7 @@ lab_init: // In place of section_init. t8: address of the game in the cartridge
     li t9, 0xB0000000 + LAB_JOB_ROM
     lw t0, 0(t9)
     li t1, LAB_JOB_MAGIC
-    bne t0, t1, init_end
+    bne t0, t1, to_init_end
     nop
     lw t0, LAB_JOB_END(t9)
     sw t0, END(v0)
@@ -260,12 +267,12 @@ lab_init: // In place of section_init. t8: address of the game in the cartridge
     la t7, lab_fill_sram // Everything else is zero already
 fill_next:
     la t0, lab_fills_end
-    beq t7, t0, init_end
+    beq t7, t0, to_init_end
     nop
     la t0, lab_fill_sram
     bne t7, t0, 1f
     nop
-    bnez t6, init_end
+    bnez t6, to_init_end
     nop
 1:  lw t0, 0(t7)
     lw t1, 4(t7)
@@ -308,8 +315,24 @@ fill_loop:
     nop
     b fill_next
     nop
+to_init_end:
+    j init_end
+    nop
 
+.align 5
+lab_once_end:
+.popsection
+
+.align 5
 init_end:
+    la t0, lab_once
+    la t1, lab_once_end
+1:  sd zero, 0(t0)
+    sd zero, 8(t0)
+    cache 0x15, 0(t0) // To memory and out of the cache
+    addiu t0, t0, 16
+    bne t0, t1, 1b
+    nop
     lw ra, lab_ra
     j section_init
     nop
@@ -327,6 +350,8 @@ lab_start: // In place of the first jump to cpu_execute
     j cpu_execute
     sw t1, LAB_OFFSET_EVENT(t0)
 
+// The Mode 7 arrays begin right behind the data. These two fit in front of it.
+.pushsection .lab_low, "ax", @progbits
 .align 5
 lab_registers: // t0: block. Changes t1
     sll t1, s7, 8
@@ -402,9 +427,11 @@ lab_frame: // In place of input_flush, at the start of vertical blank
     sw t1, LAB_OFFSET_EVENT(t0)
     lw t1, END(t0)
     sltu t1, t2, t1
-    beqz t1, lab_done
+    bnez t1, 3f
     nop
-    lbu t1, nmitimen
+    j lab_done
+    nop
+3:  lbu t1, nmitimen
     andi t1, t1, 1
     sw t1, FRESH(t0)
     lw t2, LAB_OFFSET_INPUT_SOURCE(t0)
@@ -419,7 +446,9 @@ lab_frame: // In place of input_flush, at the start of vertical blank
     nop
 1:  j input_flush
     nop
+.popsection
 
+.align 2
 lab_done:
     mtc0 zero, $12 // Status
     li t1, LAB_STATE_DONE

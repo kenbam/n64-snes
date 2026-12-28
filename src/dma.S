@@ -30,6 +30,7 @@
 .globl write_mdmaen
 .globl hdmaen
 .globl hdma_mask
+.globl a1tbx, dastbx, dma_block_done, cpu_io
 .globl read_dmapx
 .globl read_bbadx
 .globl read_a1txl
@@ -322,6 +323,7 @@ hdma_end:
     jr gp
     nop
 
+
 .align 5
 write_mdmaen: // a1: value
     // Backup registers and set initial DMA values
@@ -444,7 +446,7 @@ dma_route:
     andi t1, t0, 0x80
     bnez t1, io_cpu
     addiu t1, t0, -1
-    bnez t1, dma_oam
+    bnez t1, dma_fixed_entry
     andi t1, t0, 0x1D // OAM: incrementing source, fixed port (modes 0 and 2)
 dma_vram:
     lbu t0, bbadx(t9)
@@ -453,27 +455,27 @@ dma_vram:
     lw a0, a1tbx(t0)
     lhu t2, dastbx + 2(t0)
     srl t0, a0, 17
-    bne t0, 0x3F, cpu_io // banks 7E and 7F only
+    bne t0, 0x3F, dma_pair_alt_entry // banks 7E and 7F only
     andi t0, a0, 1
-    bnez t0, cpu_io // both bytes must share a TLB page
+    bnez t0, dma_pair_alt_entry // both bytes must share a TLB page
     andi t0, t2, 3
-    bnez t0, cpu_io
+    bnez t0, dma_pair_alt_entry
     sltiu t0, t2, 16 // includes zero (65536 bytes)
-    bnez t0, cpu_io
+    bnez t0, dma_pair_alt_entry
     andi t0, a0, 0xFFFF
     addu t0, t0, t2
     addiu t0, t0, -1
     srl t0, t0, 16
-    bnez t0, cpu_io // would read across a source bank boundary
+    bnez t0, dma_pair_alt_entry // would read across a source bank boundary
     nop
     lw t0, vram_trans
-    bnez t0, cpu_io
+    bnez t0, dma_pair_alt_entry
     nop
     lbu t0, vram_incl
-    bnez t0, cpu_io
+    bnez t0, dma_pair_alt_entry
     nop
     lbu t0, vram_inch
-    bne t0, 1, cpu_io
+    bne t0, 1, dma_pair_alt_entry
     lui t1, 0xA404
 
     // No new RSP copy can be launched during a synchronous DMA channel.
@@ -508,6 +510,9 @@ dma_block_done:
     sh zero, dastbx + 2(t0)
     b dma_end
     move a0, t2
+dma_fixed_entry:
+    j dma_fixed_route
+    nop
 .popsection
 
 write_hdmaen: // a1: value
@@ -633,3 +638,79 @@ DMA_REG a2axl,   a2abx+3,  2, 0x1C
 DMA_REG a2axh,   a2abx+2,  2, 0x1C
 DMA_REG ntrlx,   ntrlx,    4, 7
 DMA_REG unusedx, unusedx,  4, 7
+
+// A synchronous, incrementing-source MDMA mode-0 channel to a single VRAM
+// byte port has no observable intermediate guest registers. Leave all other
+// mappings and remapped VRAM on the scalar path. Preserve the source TLB
+// reads (including page refill behavior), guest cycles, per-byte dirty tags,
+// the selected port increment, and 15-bit VMADD wrap. One semaphore acquire
+// per channel is already used for normal paired VRAM DMA above.
+.pushsection keep.data.dma_fixed_vram,"aw",@progbits
+.balign 4
+dma_fixed_route:
+    bnez t0, dma_fixed_fallback
+    nop
+    lbu t6, bbadx(t9)
+    addiu t7, t6, -0x18
+    sltiu t6, t7, 2
+    beqz t6, dma_fixed_fallback
+    nop
+    sll t0, t9, 2
+    lw a0, a1tbx(t0)
+    lhu t2, dastbx + 2(t0)
+    sltiu t0, t2, 16
+    bnez t0, dma_fixed_scalar // includes zero (65536 bytes)
+    andi t1, a0, 0xFFFF
+    addu t1, t1, t2
+    addiu t1, t1, -1
+    srl t0, a0, 17
+    beq t0, 0x3F, dma_fixed_bank_end
+    srl t0, t1, 16
+    srl t0, a0, 17
+    andi t0, t0, 0x20
+    bnez t0, dma_fixed_scalar
+    srl t0, t1, 13 // normal 8KiB system WRAM mirrors only
+dma_fixed_bank_end:
+    bnez t0, dma_fixed_scalar
+    nop
+    lw t0, vram_trans
+    bnez t0, dma_fixed_scalar
+    nop
+    // t7=0 low / 1 high. The increment and byte offset are fixed for this
+    // entire synchronous channel; neither register is modified by WRAM reads.
+    la t1, vram_incl
+    addu t1, t1, t7
+    lbu t4, (t1)
+    xori t5, t7, 1
+    lui t1, 0xA404
+dma_fixed_wait:
+    lw t0, 0x001C(t1)
+    bnez t0, dma_fixed_wait
+    nop
+    sw zero, 0x001C(t1)
+    lhu t1, vmadd
+dma_fixed_byte:
+    lbu v0, (a0)
+    sll t3, t1, 1
+    addu t0, t3, t5
+    sb v0, vram(t0)
+    srl t3, t3, 6
+    li t0, 0x1F
+    sb t0, vram_table(t3)
+    addu t1, t1, t4
+    andi t1, t1, 0x7FFF
+    addiu a0, a0, 1
+    addiu t2, t2, -1
+    bnez t2, dma_fixed_byte
+    addi s5, s5, -RAM_CYCLE
+    sh t1, vmadd
+    addiu t2, t7, 0x18
+    j dma_block_done
+    nop
+dma_fixed_scalar:
+    j cpu_io
+    nop
+dma_fixed_fallback:
+    j dma_oam
+    andi t1, t0, 0x1D
+.popsection

@@ -116,6 +116,10 @@ skip:
     lw t0, OVERLAY_MODE7_SRC(t3)
     la t1, rsp_mode7_text_start + 0x3A8
     la t2, black_slot
+    // Another chart than the usual one here: the core draws this frame in a shorter way
+    lbu t7, LAYER_CHART + 0x88(t3)
+    bne t7, 0x83, without
+    nop
     lbu t7, windowed
     beqz t7, without
     nop
@@ -156,6 +160,9 @@ without:
     li t1, 0x83460000
 charts:
     sw t0, LAYER_CHART + 0x18(t3)
+    lbu t0, LAYER_CHART + 0x88(t3)
+    bne t0, 0x83, set
+    nop
     sw t1, LAYER_CHART + 0x88(t3)
 set:
     lui t3, %hi(saved)

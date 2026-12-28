@@ -171,6 +171,19 @@ sum_sync:
     addu t2, t2, t0
     addiu t2, t2, 8*560+24
     li t3, 224
+    // Special ordered BG3-first chart only: sum the final section, never HUD.
+    lhu t0,LAYER_CHART+128
+    bne t0,0x0646,sum_range_ready
+    nop
+    sll t0,k0,9
+    sll t5,k0,5
+    addu t0,t0,t5
+    sll t5,k0,4
+    addu t0,t0,t5
+    addu t1,t1,t0
+    addu t2,t2,t0
+    subu t3,k1,k0
+sum_range_ready:
     lqv $v15, 0, -0xD0, zero
     // Invalidate both overwritten BG cache tags, including the unused BG4.
     sw zero, CACHE_BASES+4
@@ -280,10 +293,17 @@ sum_written:
     bnez t3, sum_line
     nop
 sum_end:
-    // Resume at the high-priority BG3 entry via the normal BG overlay load.
-    li t3, 2
+    // The suffix chart already emitted BG3 before the auxiliary target.
+    // Restore the ordinary renderer, then skip disabled BG4 and terminate.
+    lhu t0,LAYER_CHART+128
+    beq t0,0x0646,sum_suffix_end
+    li t3,2
     jr t9
-    li v0, 0x46
+    li v0,0x46
+sum_suffix_end:
+    li t3,3
+    jr t9
+    li v0,0x47
 
 .org 0x3E0
 clip_entry:

@@ -27,6 +27,7 @@
 .globl skip_emulate
 .globl frame_count
 
+.globl vi_interrupt
 .globl _start
 
 .data
@@ -248,7 +249,7 @@ pi_wait1:
 
     // Upload the RSP code and data
     la a1, rsp_main_text_start
-    jal rsp_upload
+    jal rsp_first_upload
     li a0, 0x1000 // IMEM address
     la a1, rsp_main_data_start
     jal rsp_upload
@@ -300,6 +301,7 @@ hook_start:
 #endif
     mtc0 t0, $12 // Status
 
+.globl rsp_upload
 .align 5
 rsp_upload: // a0: RSP address, a1: DRAM address
     // Transfer data to the RSP via DMA
@@ -481,16 +483,9 @@ set_buffer:
 
 .align 5
 reset_interrupt:
-    // Stop the RSP and prepare the RDP for reset
-    li t0, 0x00000002 // Set halt
-    sw t0, 0xA4040010 // SP_STATUS
-    li t0, 0x00000001 // Use RDRAM
-    sw t0, 0xA410000C // DP_STATUS
-
-loop:
-    // Wait until the system resets
-    b loop
+    j reset_seen
     nop
+    .space 24 // Keep the code that follows at its address
 
 .pushsection .text.clock_setup, "ax", @progbits
 clock_setup:
