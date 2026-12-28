@@ -7,7 +7,8 @@ in the middle of each save, EVERY pictures between two saves. FINE moves everyth
 a picture. The number of the newest save is in work RAM at 0, the pictures since the start at 2.
 
 With SHOW 1 the screen is blue while it saves. A save memory that is not full of FF was written before
-a reset: two seconds of green if that save is whole and red if not, then it goes on saving."""
+a reset: two seconds of green if that save is whole and red if not, then it goes on saving.
+With SHOW 2 every picture has color math on a layer."""
 import struct
 import sys
 
@@ -35,7 +36,10 @@ def program(pause, every, fine, show):
     put(0xA2, 0xFF, 0x1F, 0x9A)              # LDX #$1FFF, TXS
     put(0x9C, 0x00, 0x42)                    # STZ $4200
     put(0x64, 0, 0x64, 2, 0x64, 3)           # STZ 0, 2, 3
-    if show:
+    if show == 2:
+        for value, register in ((0x0F, 0x00), (0x00, 0x05), (0x01, 0x2C), (0x21, 0x31), (0xE1, 0x32)):
+            put(0xA9, value, 0x8D, register, 0x21)
+    if show == 1:
         put(0x9C, 0x05, 0x21, 0x9C, 0x2C, 0x21)  # STZ $2105, STZ $212C: the backdrop only
         put(0xAF, 0x00, 0x00, 0x70)          # LDA $700000
         put(0x85, 0)                         # STA 0
@@ -65,7 +69,7 @@ def program(pause, every, fine, show):
     branch(0x10, 'fine')                     # BPL
     label('save')
     put(0xE6, 0)                             # INC 0
-    if show:
+    if show == 1:
         put(0xA5, 0, 0xC9, 0xFF)             # LDA 0, CMP #$FF: never a number
         branch(0xD0, 'number')               # BNE
         put(0xA9, 1, 0x85, 0)                # LDA #1, STA 0

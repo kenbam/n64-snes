@@ -682,6 +682,8 @@ remote_guest_count_done:
     xori t6, t5, 4 // Current
 
     // Skip rendering frames based on the setting
+.globl hook_skip
+hook_skip:
     lbu t0, skipped_set
     srl t0, t0, 2
     lbu t1, skip_emulate
@@ -689,6 +691,7 @@ remote_guest_count_done:
     li t0, 0
     addi t0, t1, 1
 
+.globl skip_reset
 skip_reset:
     // Update the skip counter and the section pointers if not skipped
     la t1, skip_emulate
@@ -803,6 +806,8 @@ frame_mask:
     lbu t1, fps_emulate
     addi t0, t0, 1
     sb t0, frame_count
+.globl hook_rate
+hook_rate:
     lbu t2, skipped_set
     addi t1, t1, 1
     srl t2, t2, 2
@@ -849,6 +854,7 @@ set_buffer:
     sw t0, DMEM(VRAM_ADDRS + 4)
     lw t0, 0xA404001C
 
+.globl frame_wait
 frame_wait:
     // Wait for a framebuffer to be available
     lbu t0, frame_count

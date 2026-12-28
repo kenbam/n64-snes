@@ -186,7 +186,11 @@ upper_render: // t4: return address, t5: queue. Starts the RSP on a frame
     b 3f
     nop
 2:
+#ifdef ALL_PICTURES
     CALL math_prepare
+#else
+    CALL skip_render
+#endif
 3:
 #endif
     li t0, 1 // GRAPHICS

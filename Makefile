@@ -43,7 +43,7 @@ ifeq ($(REMOTE),1)
 OFILES += $(BUILD_DIR)/src/remote_control_c.o
 endif
 # These lie in the upper 4 MB, together with the C code. See src/upper/memory.ld
-UPPER_OBJS := $(patsubst %,$(BUILD_DIR)/src/%.o,upper math rsp_math rsp_combine)
+UPPER_OBJS := $(patsubst %,$(BUILD_DIR)/src/%.o,upper math skip rsp_math rsp_combine)
 # New code comes last, so that the core keeps its addresses.
 LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o $(BUILD_DIR)/src/voice_state.o $(BUILD_DIR)/src/end_branch.o $(BUILD_DIR)/src/zz_dma_pair_mapped.o
 OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(UPPER_OBJS) $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(BUILD_DIR)/src/rsp_columns.o $(BUILD_DIR)/src/columns.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
@@ -55,8 +55,12 @@ ifneq ($(filter 1,$(REMOTE) $(PROFILE)),)
 OLD_MATH := 1
 endif
 UPPER_FLAGS := -DOLD_SOUND
+# ALL_PICTURES=1 never skips one, see src/math/skip.c
+ifeq ($(ALL_PICTURES),1)
+UPPER_FLAGS += -DALL_PICTURES
+endif
 ifneq ($(OLD_MATH),1)
-OFILES += $(patsubst %,$(BUILD_DIR)/src/%.o,upper upper/jobs math math/color_math rsp_math rsp_combine)
+OFILES += $(patsubst %,$(BUILD_DIR)/src/%.o,upper upper/jobs math math/color_math skip math/skip rsp_math rsp_combine)
 endif
 ifneq ($(LAB),0)
 OFILES += $(BUILD_DIR)/src/lab.o

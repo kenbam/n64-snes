@@ -8,7 +8,7 @@
 extern const uint8_t rsp_main_text_start[], rsp_main_data_start[];
 
 volatile uint32_t job_phase;
-uint32_t job_restored;
+uint32_t job_restored, job_idle;         // When the last job was done
 static uint32_t kept;                   // GRAPHICS_DATA is in use
 
 #ifndef OLD_MATH
@@ -83,6 +83,7 @@ void jobs_interrupt(void) {
 #endif
 #ifndef OLD_SOUND
     if (phase == PLAYING) {
+        job_idle = ticks();
         restore();
         sound_ended();
         return;
@@ -92,6 +93,7 @@ void jobs_interrupt(void) {
         return;
     }
 #endif
+    job_idle = ticks();
     if (kept) restore();
     else job_phase = IDLE;
 }

@@ -424,6 +424,7 @@ pi_wait2:
     bnez k1, pi_wait2
     nop
 
+.globl check_frame
 check_frame:
     // Ignore V-blanks to match the frames being skipped
     la k1, skipped_set
@@ -441,6 +442,8 @@ skip_reset:
     sb k0, (k1)
 
     // Continue if the next frame is ready; otherwise just update input
+.globl next_picture
+next_picture:
     la k0, frame_count
     lbu k1, (k0)
     beqz k1, input_update
