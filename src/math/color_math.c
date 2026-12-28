@@ -78,7 +78,7 @@ enum { ADD, ADD_HALF, SUBTRACT, SUBTRACT_HALF, REPLACE, BLACK, WITH_SCREEN, KEEP
 static const uint8_t nothing[0x400] __attribute__((aligned(16)));    // No part of the video memory has changed
 struct record math_list[241] __attribute__((aligned(16)));
 uint32_t math_records;                  // For the job behind this picture, see src/upper/jobs.c
-uint32_t math_frame;                    // The frame that is being handed over needs all this, bit 1: the sub screen, bit 2: palette changes
+extern uint32_t math_frame;             // The frame that is being handed over needs all this, bit 1: the sub screen, bit 2: palette changes
 uint32_t math_loaded;                   // The renderer's program is the one for color math
 uint32_t math_screen;                   // From the picture to the sub screen's buffer, or 0
 static uint32_t screen_queue, drawn;
@@ -375,7 +375,7 @@ static void load(const uint8_t *text, const uint8_t *data, const uint32_t words[
 }
 
 // The renderer has stopped, and the frame starts right after this. queue: 0 or 4
-uint32_t math_marks;                    // The renderer marks pixels, or its last picture did
+extern uint32_t math_marks;             // The renderer marks pixels, or its last picture did
 
 void math_prepare(uint32_t queue) {
     // Set Other Modes, Set Blend Color, Set Combine: see src/rsp_main.S

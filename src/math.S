@@ -38,18 +38,16 @@
 
 .align 5
 math_first: // t5: queue, v1: 0 if the core has no step of its own
-    lui t0, %hi(math_frame)
+    lui $1, %hi(math_frame) // The others are next to it, see src/upper.S
     bnez v1, 1f
-    sw zero, %lo(math_frame)(t0)
+    sw zero, %lo(math_frame)($1)
     // Most frames are done here. If the last section has mode 5 to 7, nothing is needed
-    lui t0, %hi(last_mode)
-    lw t0, %lo(last_mode)(t0)
+    lw t0, %lo(last_mode)($1)
     andi t0, t0, 0xF
     addiu t0, t0, -5
     sltiu t0, t0, 3
     bnez t0, 1f
-    lui t0, %hi(math_seen)
-    lw t0, %lo(math_seen)(t0)
+    lw t0, %lo(math_seen)($1)
     bnez t0, 3f
     addu t0, t6, t5 // Colors changed within the picture need it too. 1: there were none, see prepare_palette
     lw t0, %lo(pal_epoch_flags)(t0)
@@ -120,6 +118,4 @@ math_black_frame:
 
 .align 2
 return: .word 0
-math_seen: .word 0
-last_mode: .word 0
 #endif

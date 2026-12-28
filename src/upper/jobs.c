@@ -9,8 +9,8 @@ extern const uint8_t rsp_main_text_start[], rsp_main_data_start[];
 
 volatile uint32_t job_phase;
 uint32_t job_restored, job_idle;         // When the last job was done
-uint32_t job_kept;                      // GRAPHICS_DATA is in use
-uint32_t job_plain;                     // Nothing follows this picture, and nobody measures it. See src/upper.S
+extern uint32_t job_kept;               // GRAPHICS_DATA is in use
+extern uint32_t job_plain;              // Nothing follows this picture, and nobody measures it. See src/upper.S
 
 #ifndef OLD_MATH
 extern const uint8_t rsp_combine_text_start[], rsp_combine_data_start[];

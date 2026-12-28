@@ -173,6 +173,23 @@ call:
     jr ra
     nop
 
+// Read in every frame, so they share few lines of the data cache. One lui reaches all of them
+.globl skip_idle, math_frame, math_marks, job_plain, last_mode, math_seen, job_kept, skip_asked
+.globl skip_pending, skip_due, skip_vis, skip_extra
+.align 6
+skip_idle: .word 0
+math_frame: .word 0
+math_marks: .word 0
+job_plain: .word 0
+last_mode: .word 0
+math_seen: .word 0
+job_kept: .word 0
+skip_asked: .word 0
+skip_pending: .word 0
+skip_due: .word 0
+skip_vis: .word 0
+skip_extra: .word 0
+
 .align 5
 upper_render: // t4: return address, t5: queue. Starts the RSP on a frame
 #ifndef OLD_MATH
@@ -190,18 +207,14 @@ upper_render: // t4: return address, t5: queue. Starts the RSP on a frame
     lui t1, %hi(job_plain)
     sw zero, %lo(job_plain)(t1)
     // Nothing to do without color math, unless its version of the renderer has to go
-    lui t2, %hi(skip_idle)
-    lw t2, %lo(skip_idle)(t2)
+    lw t2, %lo(skip_idle)(t1)
     beqz t2, 1f
-    lui t2, %hi(math_frame)
-    lw t2, %lo(math_frame)(t2)
+    lw t2, %lo(math_frame)(t1)
     bnez t2, 1f
-    lui t2, %hi(math_marks)
-    lw t2, %lo(math_marks)(t2)
+    lw t2, %lo(math_marks)(t1)
     bnez t2, 1f
 #ifdef OLD_SOUND
-    lui t2, %hi(job_kept)
-    lw t2, %lo(job_kept)(t2)
+    lw t2, %lo(job_kept)(t1)
     sltiu t2, t2, 1
     jr ra
     sw t2, %lo(job_plain)(t1)
@@ -210,6 +223,7 @@ upper_render: // t4: return address, t5: queue. Starts the RSP on a frame
     jr ra
     nop
 #endif
+    nop
 1:
     move t1, zero
 #endif

@@ -26,10 +26,10 @@ extern const uint8_t oam[544];           // In pairs of bytes, the second one fi
 extern void math_prepare(uint32_t queue);
 
 int32_t skip_times[4];                  // For each framebuffer: how many more VIs its picture stays
-uint32_t skip_idle;                      // src/skip.S and src/upper.S then leave out the calls
-uint32_t skip_extra, skip_pending, skip_asked;
-volatile uint32_t skip_vis;             // Pictures of the TV
-uint32_t skip_due;                      // From then on the next picture need not wait for the one before it
+extern uint32_t skip_idle;              // src/skip.S and src/upper.S then leave out the calls
+extern uint32_t skip_extra, skip_pending, skip_asked;
+extern volatile uint32_t skip_vis;      // Pictures of the TV
+extern uint32_t skip_due;               // From then on the next picture need not wait for the one before it
 
 static uint32_t on, next, began, submitted, handed, work, guests, prepare, calm, without, since;
 static int32_t load, gain, behind, blinking;
