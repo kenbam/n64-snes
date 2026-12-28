@@ -6,7 +6,7 @@ The SNES picture is drawn by the N64's RSP, which prepares the tiles, and the RD
 
 Milliseconds per picture, from pictures recorded in gopher64 and replayed in the simulator described below. **These are calculated, not measured on a console.** On a console the RSP took 0.90 to 0.92 times the calculated time. The RDP's share uses gopher64's assumptions and is not confirmed.
 
-| Recorded pictures | before | now |
+| Recorded pictures | before | after the changes below |
 |---|---|---|
 | F-Zero, race (7) | 23.0 | 19.5 |
 | F-Zero, title (7) | 7.3 | 6.3 |
@@ -14,7 +14,7 @@ Milliseconds per picture, from pictures recorded in gopher64 and replayed in the
 | Super Mario World (14) | 9.1 | 8.6 |
 | Donkey Kong Country (14) | 6.9 | 6.4 |
 
-So F-Zero's race is still too slow for 60 pictures per second. The others fit, unless the RDP needs far more time than assumed: with twice the time, Super Mario World would need about 15 ms.
+So F-Zero's race is still too slow for 60 pictures per second. The others fit, unless the RDP needs far more time than assumed: with twice the time, Super Mario World would need about 15 ms. The speeds measured on a console are in the [README](../README.md#speed).
 
 What was made faster:
 

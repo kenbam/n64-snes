@@ -31,6 +31,11 @@ SHA-256, C locale. Each was built twice with identical results.
 | Iron Angelo `ed21d60a`, and this repository before its first change to the core | `a96a61b5270c3b8c59181b87443023d7f46f7c993712edd5b796a9dedc2e49a1` | `5e383950345675e76e2402b95d98b92f6228f33eb6a0ea53785927f84290508f` |
 | lithium64 `d7c1bfdb` | `8a3afb8cc63ca13ba37839276e7ac9c0cf9aac5c1ee4c176b7a530303ae2d818` | `32b54a42f1a2774557222dd1a511253526502fbf328d506e121300d6e14aa658` |
 
+## Before a build goes on a card
+
+- `tools/repro/check.sh` passes for exactly these bytes.
+- The games in the README's speed table have run on a console, and the table has their numbers and the commit.
+
 ## Keep addresses when you change code
 
 The CPU's caches are direct mapped, so the place of code and tables decides which of them push each other out. A table of 256 bytes and a few instructions in the audio CPU's translator moved the main CPU's tables and the sound code. That alone made F-Zero 6 % slower: 45.49 instead of 48.39 frames a second (gopher64, frames 1500 to 2990). With the same code behind everything else it runs at 48.50.

@@ -39,6 +39,8 @@ Measured on a console with 8 MB, 50 to 60 seconds each, commit `2b49c24d`:
 | Donkey Kong Country, level 16 | 98.55 % | 3600 | 3064 |
 | Donkey Kong Country, level 31 | 97.96 % | 3600 | 2838 |
 
+With commit `53ae26ef`, Super Mario World has 99.90 %, Zelda 99.94 % and level 31 97.91 % with 2827 pictures. That is slightly slower than above. The README has the current speeds.
+
 Without skipping, the same code runs level 16 at 91.6 % and level 31 at 72.6 %. In a test program with a sprite that blinks every frame, the sprite is on the screen 50.2 % of the time.
 
 An emulator is too fast in scenes with color math: gopher64 gave 96.7 % and 81.7 % for the same two levels without skipping. Without color math it is within one percentage point of the console. So numbers for color math only count from a console.
