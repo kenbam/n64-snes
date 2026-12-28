@@ -93,7 +93,7 @@ static int halves(const struct section *s) { return s->math & 0x40 && (uses_scre
 
 static int behind(const struct section *s);
 
-static int needed(const struct section *s) {
+static int needed(const struct section *s) { // 0 or 1
     if (s->status & BLANK || (s->select >> 4 & 3) == 3) return 0;
     if (uses_screen(s)) {
         const uint32_t takes_part = s->math & (0x20 | (s->main & ALL_LAYERS));
@@ -132,17 +132,20 @@ static int palette_changes(uint32_t queue) {
 
 // Does the finished frame need this? The renderer may still be busy with the one before. end: its last section's
 void math_look(uint32_t queue, uint32_t end) {
-    int found = 0;
+    int found = 0, screen = 0;
     uint32_t first = sect_queues[queue / 4];
     math_frame = 0;
     for (int i = 0; i < 240; i++, first += sizeof(struct section)) {
         const struct section *s = cached(first, 32);   // Everything that decides lies behind the scroll values
         const uint32_t mode = s->mode & 0xF;
         if (mode >= 5 && mode <= 7) return;
-        if (needed(s)) found |= uses_screen(s) ? 3 : 1;
+        found |= needed(s);
+        screen |= !(s->status & BLANK) && uses_screen(s);
         if (s->end == end) break;
     }
     if (palette_changes(queue)) found |= 4;
+    // If one section needs it, all of them are calculated here, also those that could have done without
+    if (found && screen) found |= 2;
     math_frame = found;
 }
 
@@ -453,6 +456,9 @@ void math_prepare(uint32_t queue) {
         add(&first, &s);
         if (line == end) break;
     }
+    // The renderer reads on until a section ends with the picture, and with a list that has no such section it never stops
+    first.last->end = end;
+    if (second.last) second.last->end = end;
     math_records = r - math_list;
     for (struct record *p = math_list; p < r; p++) {
         p->next = p + 1 < r ? p[1].line : 0;
@@ -463,7 +469,7 @@ void math_prepare(uint32_t queue) {
     DMEM(EVENT_CURSOR) = PHYSICAL(BLOCKS);
     math_screen = 0;
     for (uint32_t a = (uint32_t)math_list; a < (uint32_t)r; a += 16) __asm__ volatile("cache 0x19, 0(%0)" :: "r"(a));
-    if (!screen) return;
+    if (!screen || !second.last) return;    // Never without a list for this picture. math_look should have seen to it
 
     // The renderer goes on with the other queue, so its entries are for the sub screen. The CPU sets most of them anew
     // for the next frame, and math_continue the others

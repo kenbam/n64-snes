@@ -176,6 +176,7 @@ class CPU:
                 elif fn == 60: r[rd] = (r[rt] << (shamt + 32)) & MASK64
                 elif fn == 62: r[rd] = r[rt] >> (shamt + 32)
                 elif fn == 63: r[rd] = (signed(r[rt]) >> (shamt + 32)) & MASK64
+                elif fn == 52: assert r[rs] != r[rt], ('trap', hex(pc))  # TEQ
                 else: raise AssertionError(('unhandled SPECIAL', hex(pc), hex(word)))
             elif op in (2, 3):
                 if op == 3: r[31] = sx32(pc + 8)

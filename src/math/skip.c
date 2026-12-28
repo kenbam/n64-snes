@@ -77,7 +77,7 @@ void skip_look(void) {
     gain += (need - left - gain) / 16;
     work = guests = 0;
 
-    without = math_frame ? 0 : without + 1;
+    without = math_frame & 3 ? 0 : without + 1;    // Changed colors alone are no color math
     if (skipped_set) on = 0;
     else if (!on) {
         on = !without && load > LATE && gain > WORTH;
