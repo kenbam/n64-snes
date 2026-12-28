@@ -25,7 +25,7 @@ rsp_first_upload: // a0 and a1 as for rsp_upload
 // middle of a save, and half of a new one must not replace a whole old one. So it goes on
 // until it has not written for RESET_QUIET pictures, at most for RESET_LONGEST in all.
 .equ RESET_QUIET, 8
-.equ RESET_LONGEST, 18 // 300 ms at 60 Hz, 360 ms at 50 Hz
+.equ RESET_LONGEST, 18 // 300 ms. The core draws 60 pictures a second on every console
 
 .align 4
 reset_state: .word 0 // To be saved, pictures without a write, pictures in all
