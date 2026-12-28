@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""endless_rom.py ROM: a SNES program that starts Cx4 programs which never end, or return without a call.
+"""endless_rom.py ROM [NUMBER]: a SNES program that starts Cx4 programs which never end, or return without a call.
 
 The core has to stop each of them. The screen is green when all are done, and otherwise shows red
-with the number of the one that hangs as its brightness, in steps of 4."""
+with the number of the one that hangs as its brightness, in steps of 4.
+With NUMBER, from 0, only that program runs."""
 import struct
 import sys
 
@@ -24,6 +25,9 @@ programs = [  # The pages that belong together: number, instructions. The first 
     [(6, [RETURN])],
     [(7, [w for i in range(16) for w in (call(2 * i + 2), RETURN)] + [RETURN])],  # Fills the stack, then only returns
 ]
+
+if len(sys.argv) > 2:
+    programs = [programs[int(sys.argv[2])]]
 
 code = bytearray((0x78, 0x18, 0xFB, 0xE2, 0x20, 0xC2, 0x10, 0x9C, 0x00, 0x42))
 
