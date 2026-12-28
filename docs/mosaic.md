@@ -14,6 +14,7 @@
 
 - Frames with their own scroll position per column (modes 2, 4 and 6), and mode 5, are drawn without mosaic.
 - When a game changes the size within the picture, the SNES first finishes the row of squares it is in. Here the next row begins at the right line too, but the rest of the old row already has the new width, and with size 1 it ends at once.
+- With the sound on the RSP (a build without `OLD_SOUND`), `src/mosaic.S` needs a hook where it loads its version of the background part, like `hook_columns` in `src/columns.S`. Without it, mosaic is drawn wrong from the second picture on. The Makefile always sets `OLD_SOUND` today.
 
 ## Check
 
