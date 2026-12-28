@@ -27,6 +27,20 @@ Some scenes need more time per picture than the N64 has at 60 Hz. The game would
 
 `make ALL_PICTURES=1` builds without skipping.
 
+Measured on a console with 8 MB, 50 to 60 seconds each, commit `2b49c24d`:
+
+| Game | Speed | Frames | Pictures shown |
+|---|---|---|---|
+| Super Mario World | 99.96 % | 3000 | all |
+| Zelda: A Link to the Past | 99.97 % | 3000 | all |
+| Donkey Kong Country, level A5 | 99.18 % | 3600 | all |
+| Donkey Kong Country, level 16 | 98.55 % | 3600 | 3064 |
+| Donkey Kong Country, level 31 | 97.96 % | 3600 | 2838 |
+
+Before pictures were skipped, level 16 ran at 91.5 % and level 31 at 72.4 %. In a test program with a sprite that blinks every frame, the sprite is on the screen 50.2 % of the time.
+
+An emulator is too fast in scenes with color math: gopher64 gave 96.7 % and 81.7 % for the same two levels without skipping. Without color math it is within one percentage point of the console. So numbers for color math only count from a console.
+
 ## What is missing
 
 - Pictures with modes 5 to 7 are drawn the old way.
