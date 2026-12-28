@@ -8,7 +8,10 @@
 
 enum { ZERO = 0, T0 = 8, T1, T2, T3, V0 = 2, A0 = 4, A1, A2, RA = 31, SP = 29,
 	ACC = 16, NZ, CARRY, CHIP, RAM_BASE, POINTER, LOW24, LEFT }; // s0 to s7
+// The program is in the cartridge, so translated code stays right. The two games use pages 0 to 15
 #define PAGES 16
+#define LONGEST 24      // Words that one instruction can become
+_Static_assert(PAGES * (256 * LONGEST + 2) * 4 <= CX4_CODE_SIZE, "There is room for all pages");
 #define OFFSET(field) ((uint32_t)__builtin_offsetof(struct cx4, field))
 
 extern int cx4_enter(struct cx4 *c, uint32_t code); // hook.S. Below 0 if it took too long
@@ -22,6 +25,7 @@ static uint32_t (*const entry_space)[256] = (uint32_t (*)[256])(CX4_CODE + CX4_C
 static uint32_t *out;
 static struct { uint32_t *at; uint32_t target; } fixes[512];
 static uint32_t fix_count;
+uint32_t cx4_most;              // Words that an instruction became, for lab builds
 
 static void put(uint32_t word) { *out++ = word; }
 static void r_type(uint32_t f, uint32_t d, uint32_t s, uint32_t t) { put(s << 21 | t << 16 | d << 11 | f); }
@@ -120,16 +124,17 @@ static int needed(const uint8_t *code, uint32_t pc, uint64_t reads, uint64_t set
 	return 1;
 }
 
-static uint32_t translate(uint32_t bank);
+static void translate(uint32_t bank);
 
 // The page register has changed, or a program begins
 static uint32_t enter(struct cx4 *c, uint32_t pc)
 {
 	uint32_t bank = c->page;
-	if (bank >= PAGES || (!entries[bank] && !translate(bank))) {
+	if (bank >= PAGES) {
 		if (!c->unknown) c->unknown = 0x20000 | bank;
 		return (uint32_t)cx4_leave;
 	}
+	if (!entries[bank]) translate(bank);
 	return entries[bank][pc];
 }
 
@@ -393,16 +398,15 @@ static void one(const uint8_t *code, uint32_t pc)
 	nop();
 }
 
-// Returns 0 if there is no room
-static uint32_t translate(uint32_t bank)
+static void translate(uint32_t bank)
 {
 	const uint8_t *code = cx4_code(chip, page_base + bank * 512);
 	uint32_t *start = out = buffer + used, *e = entry_space[bank];
-	if (used + 256 * 24 > CX4_CODE_SIZE / 4) return 0;
 	fix_count = 0;
 	for (uint32_t pc = 0; pc < 256; pc++) {
 		e[pc] = (uint32_t)out;
 		one(code, pc);
+		if (out - (uint32_t *)e[pc] > (int32_t)cx4_most) cx4_most = out - (uint32_t *)e[pc];
 	}
 	to_entry(2u << 26, 0);
 	for (uint32_t i = 0; i < fix_count; i++) {
@@ -414,7 +418,6 @@ static uint32_t translate(uint32_t bank)
 	for (uint32_t a = (uint32_t)start & ~15u; a < (uint32_t)out; a += 16)
 		__asm__ volatile("cache 0x19, 0(%0); cache 0x10, 0(%0)" : : "r"(a));
 	entries[bank] = e;
-	return 1;
 }
 
 int cx4_run_fast(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc)
@@ -425,6 +428,7 @@ int cx4_run_fast(struct cx4 *c, uint32_t base, uint32_t bank, uint32_t pc)
 		used = 0;
 		for (int i = 0; i < PAGES; i++) entries[i] = 0;
 	}
+	if (bank >= PAGES) return cx4_run(c, base, bank, pc);
 	uint32_t page = c->page;
 	c->page = bank;
 	uint32_t code = enter(c, pc);

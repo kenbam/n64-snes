@@ -12,6 +12,7 @@ extern uint32_t *const cx4_place;
 extern const uint32_t cx4_jump[2];
 
 static struct cx4 chip;
+extern uint32_t cx4_most;
 uint32_t cx4_wrong, cx4_first;   // From cx4_run_both
 
 void cx4_written(uint32_t address, uint32_t value)
@@ -23,6 +24,7 @@ void cx4_written(uint32_t address, uint32_t value)
 	KEEP_COUNT(123, chip.unknown);
 	KEEP_COUNT(124, cx4_wrong);
 	KEEP_COUNT(125, cx4_first);
+	KEEP_COUNT(126, cx4_most);
 }
 
 void cx4_setup(void)
