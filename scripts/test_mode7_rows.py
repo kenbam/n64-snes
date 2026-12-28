@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check linked Mode 7 row sampling, reuse and scalar RSP command submission."""
 import random
+import re
 import struct
 import sys
 from pathlib import Path
@@ -9,7 +10,10 @@ from pathlib import Path
 from linked_cpu_regression import CPU, load_elf, signed, sx32
 
 
-PIXELS, COMMANDS = 0xa00b6300, 0xa00f0040
+# The place of the rows is defined in the source only
+PIXELS = int(re.search(r'#define RUN_PIXELS (0x[0-9A-Fa-f]+)', (Path(__file__).parents[1] / 'src/scale_rows.inc').read_text()).group(1), 16)
+ROWS = PIXELS & 0x1fffffff
+COMMANDS = 0xa00f0040
 AFFINE_COUNT = 0x4000e8c
 FIRST = 128
 
@@ -193,7 +197,7 @@ def retirement(memory, s):
         if case == 'retire':
             expected.append((0x4300000, 4, 0x800))
         assert [w for w in cpu.memory_writes if w[0] >= 0x4000000] == expected
-        assert not any(0xb6300 <= a < 0xbd300 or 0xf0000 <= a < 0xf2300
+        assert not any(ROWS <= a < ROWS + 0x7000 or 0xf0000 <= a < 0xf2300
                        for a, _, _ in cpu.memory_writes)
 
 
@@ -501,7 +505,7 @@ def rows(main_path, rsp_path):
 
         expected, commands = bytearray(sections), bytearray()
         allowed = [(s['m7_cached'] & 0x1fffffff, 4), (s['m7_saved'] & 0x1fffffff, 144),
-                   (0xbd300, count * 16)]
+                   (ROWS + 0x7000, count * 16)]
         for i in range(2, len(ends)):
             if ends[i] > FIRST + count:
                 break
@@ -524,8 +528,8 @@ def rows(main_path, rsp_path):
         allowed.append((COMMANDS & 0x1fffffff, len(commands)))
         stores = []
         for addr, size, _ in cpu.memory_writes:
-            if 0xb6300 <= addr < 0xbd300:
-                stores.append((addr - 0xb6300, size))
+            if ROWS <= addr < ROWS + 0x7000:
+                stores.append((addr - ROWS, size))
             else:
                 assert any(p <= addr and addr + size <= p + n for p, n in allowed), hex(addr)
         assert stores == [(256 * i + j, 8) for i in changed for j in range(0, 256, 8)]
@@ -622,7 +626,7 @@ def exterior_rows(path):
                     max_steps=10000)
         assert cpu.blob(PIXELS, 256) == expected, (x, y, step)
         assert [a[:2] for a in cpu.memory_writes] == [
-            ((PIXELS & 0x1fffffff) + j, 8) for j in range(0, 256, 8)]
+            (ROWS + j, 8) for j in range(0, 256, 8)]
         assert cpu.regs[8] & 0xffffffff == cursor
         assert cpu.regs[14] & 0xffffffff == PIXELS + 256
         assert cpu.regs[15] & 0xffffffff == PIXELS + 256
