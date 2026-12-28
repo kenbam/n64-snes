@@ -4,7 +4,7 @@ The SNES can add a second picture, the sub screen, or one fixed color to the mai
 
 With 8 MB of memory the RSP now calculates it, in a job behind the drawing:
 
-1. When a picture is done, `src/math/color_math.c` looks through its sections. If no layer takes part, or one of the original special cases fits, nothing changes.
+1. When a picture is done, `src/math/color_math.c` looks through its sections. If no layer takes part, or one of the original special cases fits, nothing changes. Nothing changes either if the sub screen is only added to a black backdrop: its layers then look as if they were behind the main screen's, and the original drawing does that. Super Mario World uses it this way. `tools/math/test_needed.py` checks when color math comes on.
 2. Otherwise a variant of the drawing program (`src/rsp_math.S`) draws the main screen. The lowest bit of each pixel, which the picture itself doesn't need, says if it takes part.
 3. If the sub screen is needed, the same program draws it into its own buffer. There the bit says if a layer is at that pixel.
 4. `src/rsp_combine.S` calculates the picture line by line, 32 pixels at a time, with the five bits per color of the SNES. Windows for the color math split a line into up to seven parts.

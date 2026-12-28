@@ -67,6 +67,8 @@ Outside that block:
 | `$4214/5`, `$4216/7` | `rddiv`, `rdmpy` | |
 | `$4218` to `$421F` | `joyxlh` | four 16-bit values, player 1 first |
 
+Brightness N shows a color as color * (N + 1) / 16, and 0 is black, as [fullsnes](https://problemkaputt.de/fullsnes.txt) describes `$2100`. MesenCE calculates color * N / 15, so its fades are up to 2 of 31 steps darker. That is not a fault of the core.
+
 **DMA**, eight entries each: `dmapx` (`$43x0`), `bbadx` (`$43x1`), `a1tbx` (bank and address, 24 bits in 32), `dastbx` (indirect bank and size or address, 24 in 32), `a2abx` (HDMA table bank and address, 24 in 32), `ntrlx`, `unusedx`. `hdmaen` is `$420C`.
 
 ## Form 4: the CPU
