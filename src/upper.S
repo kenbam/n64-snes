@@ -285,7 +285,15 @@ upper_boot: // Last step of main. Interrupts are on
     CALL sound_start
 #endif
 2:
+    lui $1, %hi(return)
+    sw ra, %lo(return)($1)
+    jal 3f
+    nop
+    lui $1, %hi(return)
+    lw ra, %lo(return)($1)
     CALL jobs_start
+3:
+    CALL cx4_setup
 
 .align 5
 upper_interrupt: // From vi_interrupt, before it looks at the VI
