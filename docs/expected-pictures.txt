@@ -1,5 +1,6 @@
 Expected pictures of the release check, where color math changes them. One line per frame: game, frame, hash of the picture.
 No buttons are pressed, so the frames are from the intros and demos. The hashes are from gopher64 with the settings of the release check.
+For a comparison with MesenCE: Zelda's demo runs at another time there. The flashing title, 1134 to 1164 here, comes 275 to 305 frames earlier in MesenCE.
 
 dkc 1655 f21649bd8aa48ed4
 dkc 1656 9be952303e622085
