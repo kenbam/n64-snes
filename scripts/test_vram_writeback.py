@@ -26,6 +26,7 @@ def check(path):
         cpu.pattern()
         cpu.regs[13] = slot
         cpu.write(s['pal_epoch_owner'], 0)
+        if 'suffix_submit_end' in s:cpu.write(s['suffix_submit_end'], 0xA016C700)
         before = cpu.regs.copy()
         cpu.memory_writes.clear()
         cpu.cache_ops.clear()
@@ -39,10 +40,14 @@ def check(path):
         writes = {(address, n) for address, n, _ in cpu.memory_writes}
         assert cpu.read(s['pal_epoch_owner']) == 0
         assert cpu.read(s['pal_epoch_flags'] + slot) == 0
+        extra = set()
+        if 'suffix_submit_end' in s:
+            assert cpu.read(s['suffix_submit_end']) == 0
+            extra.add((s['suffix_submit_end'] & 0x1fffffff, 4))
         assert writes == {((base & 0x1fffffff) + i, 8)
                           for base in (table, queue) for i in range(0, 1024, 8)} | {
             (s['pal_epoch_owner'] & 0x1fffffff, 4),
-            ((s['pal_epoch_flags'] + slot) & 0x1fffffff, 4)}
+            ((s['pal_epoch_flags'] + slot) & 0x1fffffff, 4)} | extra
         assert cpu.regs[5:8] == before[5:8] and cpu.regs[12:14] == before[12:14]
         assert cpu.regs[3] == 0
     # The accepted half-screen route must keep its result through the loop.

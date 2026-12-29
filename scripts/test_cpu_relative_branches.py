@@ -204,10 +204,17 @@ def check_result_flags(memory, symbols):
                     assert not cpu.memory_writes
 
 
-def check_negative_poll(memory, symbols):
+def check_negative_poll(memory, symbols, fast=False):
     """A taken BMI -4 may re-enter LDA dp while both deadlines permit it."""
-    memory = memory.copy()
+    patcher = CPU(memory.copy())
     acc = symbols["accumulator"]
+    if fast:
+        for site in range(symbols["__start_fast_sites"], symbols["__stop_fast_sites"], 8):
+            at, change = patcher.read(site), patcher.read(site + 4)
+            op = patcher.read(at)
+            patcher.write(at, (op & ~0xFFFF) | ((op + change) & 0xFFFF))
+    memory = patcher.memory
+    code = 6 if fast else 8  # An access to the program
 
     def check(budget, apu, *, pc=0x008040, dp=0x120, data=0x80,
               mode=0xB2, opcode=0xA5, offset=0xFC):
@@ -218,8 +225,10 @@ def check_negative_poll(memory, symbols):
         cpu.memory_writes.clear()
         table = "e" if mode & 0x100 else ("16", "r8", "a8", "8")[(mode >> 4) & 3]
         table = symbols["opcodes_" + table + ("d" if mode & 8 else "")]
-        cpu.regs[19:24] = [apu, mode, budget + 8, table, pc + 2]
-        cpu.regs[30] = dp
+        cpu.regs[19:24] = [apu, mode, budget + code + (6 if mode & 0x80 else 0), table, pc + 2]
+        penalty = 6 if dp & 0xFF else 0
+        cpu.regs[30] = penalty << 16 | dp
+        lda = 2 * code + 8 + penalty
         cpu.execute(symbols["cpu_bmi"], stop=symbols["cpu_execute"], max_steps=760)
 
         target = pc + 4
@@ -228,12 +237,12 @@ def check_negative_poll(memory, symbols):
         expected_reads = [pc + 3]
         remaining = budget
         pairs = 0
-        # APU before fetch, PPU after fetch. LDA costs 24 and BMI costs 16.
+        # APU before fetch, PPU after fetch. BMI costs two accesses and an internal cycle.
         bank = pc >> 16
         safe = (bank < 0x20 or 0x80 <= bank < 0xA0) and (pc & 0xFFFF) >= 0x8000
         if (safe and target == pc and (mode & 0x120) == 0x20
                 and pc >> 13 == (pc + 4) >> 13):
-            while remaining - 24 > apu and remaining - 24 > 8:
+            while remaining - lda > apu and remaining - lda > code:
                 expected_reads.append(pc)
                 if opcode != 0xA5:
                     break
@@ -244,7 +253,7 @@ def check_negative_poll(memory, symbols):
                 if data < 128:
                     break
                 expected_reads.extend((pc + 2, pc + 3))
-                remaining -= 40
+                remaining -= lda + 2 * code + 6
                 pairs += 1
 
         assert signed(cpu.regs[21], 32) == remaining
@@ -258,7 +267,9 @@ def check_negative_poll(memory, symbols):
         for n in range(4):
             for edge in (-1, 0, 1):
                 for flags in (0xA0, 0xB2, 0xBA):
-                    check(max(8, apu) + 24 + 40 * n + edge, apu, mode=flags)
+                    for dp in (0x100, 0x120):
+                        lda = 2 * code + 8 + (6 if dp & 0xFF else 0)
+                        check(max(code, apu) + lda + (lda + 2 * code + 6) * n + edge, apu, dp=dp, mode=flags)
     for value in range(256):
         check(241, 13, pc=(value << 16) | 0x80A4)
         check(241, 13, data=value)
@@ -306,6 +317,7 @@ def main():
     check_native_poll(memory, symbols)
     check_result_flags(memory, symbols)
     check_negative_poll(memory, symbols)
+    check_negative_poll(memory, symbols, fast=True)
     instruction_count = f", {shorter} one-instruction reductions against reference" if reference else ""
     print(f"CPU_RELATIVE_BRANCHES PASS: {total} branch cases, 1024 mode selections, two BEQ idle cases, 120 N/Z cases, 1352 BMI polling cases, one emitted fault rejected{instruction_count}")
 
