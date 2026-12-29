@@ -231,10 +231,10 @@ def check_ram_pages(memory, symbols):
     state = symbols['apu_cycle1']
     assert ram + 65536 == symbols['apu_rom']
     assert ram + 65536 + 64 + 2*64 == symbols['apu_map']
-    assert symbols['apu_map'] + 1024 == state
+    assert symbols['apu_map'] + 1024 == tags
     assert state + 48 == symbols['apu_count']
-    assert state + 64 == tags
-    assert tags + 4096 == symbols['jit_lookup']
+    assert tags + 4096 == state
+    assert state + 64 == symbols['jit_lookup']
     count = 0
     for page in range(1024):
         tag = tags + 4*page

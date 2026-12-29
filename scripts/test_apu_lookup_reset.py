@@ -25,8 +25,8 @@ def check(memory, symbols):
     # Guard the entire SPC state, all 1024 tags and the last two map lines.
     # Reset must clear only the poll byte in that state, exactly once.
     state = symbols['apu_cycle1']
-    assert state + 64 == symbols['jit_tags'] == start - 4096
-    assert state == symbols['apu_map'] + 1024
+    assert symbols['apu_map'] + 1024 == symbols['jit_tags'] == state - 4096
+    assert state + 64 == start
     guard = bytearray([0xa5]) * (32 + 64 + 4096)
     cpu.memory.update((i, 0xa5) for i in range(lo-len(guard), hi+32))
     if poll is not None:
