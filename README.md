@@ -5,7 +5,9 @@ A Super Nintendo emulator for the Nintendo 64, written in MIPS and RSP assembly.
 - **[Sodium64](https://github.com/Hydr8gon/sodium64)** by Hydr8gon (Sean Maas) is the original emulator.
 - **[ironangelo/sodium64](https://github.com/ironangelo/sodium64)** by Iron Angelo is what this repository continues. The much better Mode 7, the color effects and most of the speed come from there. Their description of the emulator, its controls and its limits is in [docs/README-ironangelo.md](docs/README-ironangelo.md).
 
-If you just want to play, use a release from Iron Angelo's project. This repository exists to include the emulator in a menu for flash carts and to try larger changes: use of the Expansion Pak, measurement on the console, and comparison with accurate SNES emulators. Nothing here has been released yet.
+**[Download the latest build](https://github.com/kenbam/n64-snes/releases/tag/latest-build)**, for [Atomic64Menu](https://github.com/kenbam/Atomic64Menu). It is replaced with every tested build. To play without that menu, use a release from Iron Angelo's project.
+
+This repository exists to include the emulator in a menu for flash carts and to try larger changes: use of the Expansion Pak, measurement on the console, and comparison with accurate SNES emulators.
 
 What differs from Iron Angelo's version, and how new work is taken over, is in [UPSTREAM.md](UPSTREAM.md). Please don't report problems with this version to either author.
 
