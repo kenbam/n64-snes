@@ -33,4 +33,6 @@ A build with `LAB=2` runs both for every start of the chip and counts the ones t
 
 Both games were played for 7,200 frames with pressed buttons. All 12,672 runs of the chip, 87.7 million instructions, end with the same registers and the same memory. In the lab build the translated code ended every start in the same script like the interpreter.
 
+On a console with 8 MB, 68 seconds of play ran at 97.9 % of full speed in Mega Man X2 and at 90.8 % in Mega Man X3, without a gap in the sound.
+
 `tools/cx4/endless_rom.py` writes a SNES program that starts Cx4 programs which never end: a loop, two pages that jump to each other, a page without an end, a skip from the end of a page to its start, a return without a call, and returns that go around in a full stack. The screen turns green when the core has stopped all of them.
