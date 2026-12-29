@@ -7,9 +7,40 @@ A Super Nintendo emulator for the Nintendo 64, written in MIPS and RSP assembly.
 
 **[Download the latest build](https://github.com/kenbam/n64-snes/releases/tag/latest-build)**, for [Atomic64Menu](https://github.com/kenbam/Atomic64Menu). It is replaced with every tested build. To play without that menu, use a release from Iron Angelo's project.
 
-This repository exists to include the emulator in a menu for flash carts and to try larger changes: use of the Expansion Pak, measurement on the console, and comparison with accurate SNES emulators.
+Please don't report problems with this version to either author.
 
-What differs from Iron Angelo's version, and how new work is taken over, is in [UPSTREAM.md](UPSTREAM.md). Please don't report problems with this version to either author.
+## What this version adds
+
+Compared with [Iron Angelo's version](https://github.com/ironangelo/Sodium64-Plus) as of December 29, 2026. It includes their work up to pull request #113.
+
+**Games**
+
+- Mega Man X2 and X3 run, with their [Cx4 chip](docs/cx4.md). They need the Expansion Pak.
+
+**Picture**
+
+- [Color math](docs/color-math.md) between whole layers, for water, fog, shadows and light. Iron Angelo's version draws a set of common cases. This one calculates the rest too, with the Expansion Pak.
+- [Mosaic](docs/mosaic.md), the effect that turns the picture into large squares between scenes.
+- Columns that scroll on their own in modes 2 and 4.
+- Both halves of the tiles in the high-resolution modes 5 and 6, at half width.
+- Single colors that change from line to line, with the Expansion Pak.
+
+**Sound**
+
+- Games can read back how loud each voice is and whether it has ended.
+- The fastest attack rises as quickly as on a SNES, and volume changes reach a voice that is already playing.
+
+**Accuracy**
+
+- [The CPU takes the time it takes on a SNES](docs/cpu-time.md): internal cycles, memory refresh, fast ROM and the fixed part of DMA. Before, games got more done in a frame than on the real console.
+- The main CPU sees answers from the sound CPU at the right time.
+- Several rare CPU cases are fixed, such as 16-bit decimal addition and jumps that wrap within a bank.
+
+**Memory**
+
+- With the Expansion Pak the whole game is read into memory at the start.
+
+What is still wrong in the picture is listed in [docs/picture-faults.md](docs/picture-faults.md), and the missing chips, such as the Super FX and SA-1, in [docs/extra-chips.md](docs/extra-chips.md). The two versions have not been timed side by side, so the table below doesn't say which one is faster.
 
 ## Speed
 
