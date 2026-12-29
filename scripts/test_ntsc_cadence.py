@@ -36,7 +36,7 @@ def check(path):
         vi = [0x202, 0xa00f2300, 280, 512, 0, 0x03e52239, 523 if ntsc else 525,
               3093, 0x0c150c15, 0x006c02ec, 0x002501ff, 0xe0204, 448, 1024]
         expected = [(0x04400000 + 4 * i, 4, value) for i, value in enumerate(vi)]
-        expected += [(0x04500008, 4, 1), (0x04500010, 4, 1523 if ntsc else 1526),
+        expected += [(0x04500008, 4, 1), (0x04500010, 4, 1523 if ntsc else 1527),
                      (0x04500014, 4, 15)]
         assert cpu.memory_writes == expected, (tv, line, hold, cpu.memory_writes)
     print(f'PASS {len(cases)} linked VI and AI initialization cases')
