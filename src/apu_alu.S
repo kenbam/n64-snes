@@ -746,13 +746,14 @@ jit_ret_stack:
     // Match RET's two successive reads even at 01FF -> 0200.
     // Both addresses are always below the IPL and above all I/O.
     andi a0, a0, 0xFF
+    lbu t2, apu_clock
     ori a0, a0, 0x100
     lui t1, %hi(apu_ram)
     addu t1, t1, a0
-    addi s3, s3, -APU_CYCLE
+    sub s3, s3, t2
     lbu s0, %lo(apu_ram)(t1)
     addi a0, a0, 1
-    addi s3, s3, -APU_CYCLE
+    sub s3, s3, t2
     lbu v0, %lo(apu_ram + 1)(t1)
     addi s2, s2, 2
     sll t0, v0, 8

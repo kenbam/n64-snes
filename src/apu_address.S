@@ -85,7 +85,12 @@ dir_cycles_done:
     sltiu t1, v0, 0xF0 // load_flags preserves t1
 
     // Only reads below F0 are RAM on both possible direct pages.
+    // The short routine counts the normal clock.
+    lbu t0, apu_clock
     and t1, t1, t8
+    xori t0, t0, APU_CYCLE
+    sltiu t0, t0, 1
+    and t1, t1, t0
     bnez t1, emit_direct_read
     lui t0, SLL(A0, S1, 3) >> 16
     jal emit_op
@@ -105,6 +110,9 @@ dir_skip:
 // Both emitted JALs retain one guest bus cycle and the original delay slot.
 emit_fixed_read:
     beqz t1, emit_jal_guest_bus
+    nop
+    lbu t1, apu_clock
+    bne t1, APU_CYCLE, emit_jal_guest_bus // It counts the normal clock
     nop
     lui t0, %hi(apu_read8_ram)
     j emit_jal_guest_bus
