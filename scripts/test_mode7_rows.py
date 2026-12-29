@@ -373,6 +373,38 @@ def early_blank(memory, s):
     assert cpu.read(s['sect_status'], 2) == 23 >> cpu.read(s['section_vals'] + 9, 1)
 
 
+def gather_links(code, slot):
+    """Use the runtime IMEM address to check each BLTZAL return PC."""
+    words = struct.unpack('>250I', code)
+    # On a map change, mask out the 32-byte IMEM segment, scale it down
+    # and read the current pixel offset from the A30 halfword array.
+    decode = (0x33e60fe0, 0x00063102, 0x94c609da)
+    decoders = [i for i in range(len(words)) if words[i:i + 3] == decode]
+    assert len(decoders) == 1 and words[decoders[0] - 1] == 0x916f0501
+    calls = [i for i, op in enumerate(words) if op >> 26 == 1 and op >> 16 & 31 == 16]
+    assert len(calls) == 8
+    targets = set()
+    for lane, i in enumerate(calls):
+        op = words[i]
+        reg = 10 if lane % 2 == 0 else 12
+        assert op >> 21 & 31 == reg
+        assert words[i + 1] == 0x02c05821 | (reg << 16)  # addu t3, s6, descriptor
+        target = i + 1 + signed(op, 16)
+        targets.add(target)
+        assert 0 <= target < len(words) and words[target] == 0x01764823  # subu t1, t3, s6
+        link = slot + 4 * i + 8
+        address = ((link & 0xfe0) >> 4) + (decode[2] & 0xffff)
+        assert address == 0xa30 + 2 * lane, (lane, hex(link), hex(address))
+    assert len(targets) == 1
+    # Each texel is gathered in order before the next cache lookup.
+    gathers = [i for i, op in enumerate(words) if op & ~0x780 == 0xc9740000]
+    assert [words[i] for i in gathers] == [0xc9740000 | (lane << 7) for lane in range(8)]
+    assert words.count(0xeb94181f) == 1
+    store = words.index(0xeb94181f)
+    for call, read, limit in zip(calls, gathers, calls[1:] + [store]):
+        assert call + 1 < read < limit
+
+
 def overlay(memory, s, rsp_path):
     # The prepass is linked at the start of IMEM but loaded into the
     # renderer slot. Check the resident jump ABI against both executables.
@@ -389,6 +421,7 @@ def overlay(memory, s, rsp_path):
         # is in the ELF file; the image has other slots there, see the Makefile.
         imem = CPU(rsp).blob(symbols['main'], 4096)
         assert cpu.blob(s[name + '_text_start'] + 0x3a8, 0x3e8) == imem[0x3a8:0x790]
+        gather_links(code, addresses["draw_bg"])
         fixed = imem[:0x3a8] + imem[0x790:]
         assert resident is None or fixed == resident
         resident = fixed

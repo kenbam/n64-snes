@@ -41,8 +41,11 @@
     .endif
 .endm
 
-// $v13 = 0 for a pixel in the same map entry as the one before, and the offset with bit 15 set for the others.
-// The offsets go to A50 in memory, behind the last one of the eight pixels before, to shift them by a pixel.
+// A nonnegative halfword selects a pixel from the current character.
+// Negative halfwords carry the map key. Only a change needs a second
+// load from the parallel array of character offsets.
+// Shift the keys in A50 by one pixel using the preceding group's last
+// key in A4E. Save all eight offsets in A30 for the slow path.
 .macro compare_lanes
     sqv $v05, 0, 16, s7
     vor $v17, $v05, $v15, 15
@@ -50,7 +53,7 @@
     lrv $v12, 0, 16, s5
     ssv $v05, 14, 0, s5
     veq $v12, $v05, $v12, 0
-    vmrg $v13, $v14, $v17, 0
+    vmrg $v13, $v07, $v17, 0
 .endm
 
 .data
@@ -114,7 +117,11 @@ clear_tags:
     lqv $v15, 0, 32, s0
     lqv $v18, 0, 48, s0
     lqv $v19, 0, 64, s0
+    // Preserve the gather register in the slot just consumed by v19.
+    sqv $v20, 0, 64, s0
     vxor $v14, $v14, $v14, 0
+    // Consume the alignment gap just once, before the first row.
+    .org 0x108
 line:
     li a0, 0xa10
     move a1, s2
@@ -148,94 +155,91 @@ line:
     compare_lanes
     sqv $v13, 0, 0, s0
     sqv $v07, 0, 16, s0
-    lh t1, 0xa20
-    lhu t2, 0xa30
+    lh t2, 0xa20
+    lh t4, 0xa22
+    // Pin the eight return addresses used by character. Keep the padding
+    // out of the per-group loop. Overlay byte 0 goes to IMEM 0x13a8.
+    .org 0x1c8
 group:
-    // Six cycles for each pixel. The vector unit works on the next eight.
+    // t2 and t4 are the even and odd descriptors. The next use of each
+    // follows its load by two lanes, keeping the branch clear of load stalls.
     affine_op 0
-    bltzal t1, fetch
+    bltzal t2, fetch
     addu t3, s6, t2
+lane0:
     affine_op 1
-    lh t1, 0xa22
+    lh t2, 0xa24
     affine_op 2
-    lhu t2, 0xa32
-    affine_op 3
-    lbu t4, 0(t3)
+    lbv $v20, 0, 0, t3
 
+    affine_op 3
+    bltzal t4, fetch
+    addu t3, s6, t4
+lane1:
     affine_op 4
-    bltzal t1, fetch
-    addu t3, s6, t2
+    lh t4, 0xa26
     affine_op 5
-    sb t4, 256(gp)
+    lbv $v20, 1, 0, t3
+
     affine_op 6
-    lh t1, 0xa24
+    bltzal t2, fetch
+    addu t3, s6, t2
+lane2:
     affine_op 7
-    lhu t2, 0xa34
+    lh t2, 0xa28
     affine_op 8
-    lbu t4, 0(t3)
+    lbv $v20, 2, 0, t3
 
     affine_op 9
-    bltzal t1, fetch
-    addu t3, s6, t2
+    bltzal t4, fetch
+    addu t3, s6, t4
+lane3:
     affine_op 10
-    sb t4, 257(gp)
-    affine_op 11
-    lh t1, 0xa26
-    affine_op 12
-    lhu t2, 0xa36
-    vmudn $v05, $v05, $v15, 10
-    lbu t4, 0(t3)
-
+    lh t4, 0xa2a
     affine_op 13
-    bltzal t1, fetch
+    lbv $v20, 3, 0, t3
+
+    vmudn $v05, $v05, $v15, 10
+    bltzal t2, fetch
     addu t3, s6, t2
-    affine_op 14
-    sb t4, 258(gp)
-    affine_op 15
-    lh t1, 0xa28
+lane4:
+    affine_op 11
+    lh t2, 0xa2c
+    affine_op 12
+    lbv $v20, 4, 0, t3
+
     vmrg $v05, $v05, $v15, 11
-    lhu t2, 0xa38
-    lbu t4, 0(t3)
+    bltzal t4, fetch
+    addu t3, s6, t4
+lane5:
+    affine_op 14
+    lh t4, 0xa2e
+    affine_op 15
+    lbv $v20, 5, 0, t3
 
-    bltzal t1, fetch
-    addu t3, s6, t2
     vor $v17, $v05, $v15, 15
-    sb t4, 259(gp)
-    sqv $v05, 0, 16, s7
-    lh t1, 0xa2a
-    lhu t2, 0xa3a
-    lbu t4, 0(t3)
-
-    bltzal t1, fetch
+    bltzal t2, fetch
     addu t3, s6, t2
-    sb t4, 260(gp)
+lane6:
+    sqv $v05, 0, 16, s7
     lqv $v12, 0, 0, s5
     lrv $v12, 0, 16, s5
-    lh t1, 0xa2c
-    lhu t2, 0xa3c
-    lbu t4, 0(t3)
-
-    veq $v12, $v05, $v12, 0
-    bltzal t1, fetch
-    addu t3, s6, t2
-    vmrg $v13, $v14, $v17, 0
-    sb t4, 261(gp)
-    ssv $v05, 14, 0, s5
-    lh t1, 0xa2e
-    lhu t2, 0xa3e
-    lbu t4, 0(t3)
-
-    bltzal t1, fetch
-    addu t3, s6, t2
-    sb t4, 262(gp)
-    sqv $v13, 0, 0, s0
-    sqv $v07, 0, 16, s0
-    lh t1, 0xa20
-    lhu t2, 0xa30
-    lbu t4, 0(t3)
+    lbv $v20, 6, 0, t3
     addiu gp, gp, 8
+
+    bltzal t4, fetch
+    addu t3, s6, t4
+lane7:
+    veq $v12, $v05, $v12, 0
+    lbv $v20, 7, 0, t3
+    vmrg $v13, $v07, $v17, 0
+    ssv $v05, 14, 0, s5
+    sqv $v07, 0, 16, s0
+    sqv $v13, 0, 0, s0
+    sdv $v20, 0, 248, gp
+    lh t2, 0xa20
     bnez gp, group
-    sb t4, 255(gp)
+    lh t4, 0xa22
 
     move a0, zero
     move a1, s3
@@ -244,6 +248,9 @@ group:
     addiu s1, s1, -1
     bnez s1, line
     addiu s3, s3, 256
+    // Preserve the final scalar result and the incoming vector file.
+    lbu t4, 255(zero)
+    lqv $v20, 0, 64, s0
     li a0, VRAM_TABLE
     move a1, s8
     .word 0x0c0007d1 // jal dma_read
@@ -252,8 +259,9 @@ group:
     .word 0x0800041d // j resume_dirty
     li a2, 1023
 
-fetch: // t1: map offset with bit 15 set, or an odd number for the exterior
-    // Returns the address of the pixel t2 in t3. No other transfer is outstanding.
+fetch:
+    // Undo the delay-slot addition to recover the signed map key.
+    subu t1, t3, s6
     andi t6, t1, 1
     bnez t6, exterior
     srl t6, t1, 5
@@ -279,13 +287,15 @@ fetch: // t1: map offset with bit 15 set, or an odd number for the exterior
 map_hit:
     lbu t7, 0x501(t3)
 character:
+    // Links 157c 1598 15b4 15d0 15ec 1608 1624 1640 select offsets
+    // A30..A3E. The linked row test checks every branch and its delay slot.
+    andi a2, ra, 0xfe0
+    srl a2, a2, 4
+    lhu a2, (0xa30 - 0x56)(a2)
     // Neighboring map entries often reference the same character. Only
     // this path can replace a character, so s6 still addresses the last one.
-    bne t7, a3, 2f
+    beq t7, a3, return_texel
     move a3, t7
-    jr ra
-    addu t3, s6, t2
-2:
     srl t6, t7, 2
     xor t6, t6, t7
     andi t6, t6, 7
@@ -306,7 +316,7 @@ character:
     nop
 return_texel:
     jr ra
-    addu t3, s6, t2
+    addu t3, s6, a2
 exterior:
     b character
     move t7, zero

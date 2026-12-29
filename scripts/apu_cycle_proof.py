@@ -115,6 +115,32 @@ def continue_to_breakpoint(client: RSPClient, address: int, label: str) -> bytes
         set_breakpoint(client, address, False)
 
 
+def executable_block(code: bytes, start: int, symbols: argparse.Namespace) -> bytes:
+    """Include the terminal J's delay slot but exclude unexecuted JIT capacity."""
+    if (start | len(code)) & 3:
+        raise ValueError("unaligned SPC700 block")
+    # Only the block return uses J. Calls use JAL and conditional charges
+    # precede the return. The shared NZ exit reserves the previous inline
+    # extent, so a reused allocation can still contain old ADDIs after it.
+    for offset in range(0, len(code), 4):
+        word = int.from_bytes(code[offset : offset + 4], "big")
+        if word >> 26 != 2:
+            continue
+        target = ((start + offset + 4) & 0xF0000000) | ((word & 0x03FFFFFF) << 2)
+        end = offset + 8
+        debit = int.from_bytes(code[offset + 4 : end], "big")
+        if end > len(code) or debit >> 16 != 0x2273:
+            raise ValueError("missing ADDI s3,s3 in SPC700 return delay slot")
+        if target == symbols.jit_exit_nz:
+            # The queued Z test consumes one of the nine reserved words.
+            if len(code) - end not in (32, 36):
+                raise ValueError("unexpected shared NZ return extent")
+        elif target not in (symbols.cpu_execute, symbols.apu_poll_return) or end != len(code):
+            raise ValueError("unexpected SPC700 return target or extent")
+        return code[:end]
+    raise ValueError("missing SPC700 return jump")
+
+
 def find_cycle_debit(code: bytes) -> tuple[int | None, list[dict[str, int]]]:
     """Find emitted ADDI s3,s3,imm instructions and return their signed immediates."""
     matches: list[dict[str, int]] = []
@@ -289,7 +315,8 @@ def compile_one_case(
             f"{name}: implausible generated-code range "
             f"0x{code_start:08X}..0x{end_cached:08X}"
         )
-    generated = client.read_memory(code_start, end_cached - code_start, 0x400)
+    allocation = client.read_memory(code_start, end_cached - code_start, 0x400)
+    generated = executable_block(allocation, code_start, addresses)
     debit, debit_matches = find_cycle_debit(generated)
 
     result: dict[str, object] = {
@@ -298,7 +325,9 @@ def compile_one_case(
         "source_bytes": len(code),
         "lookup_block": block,
         "generated_code_start": code_start,
-        "generated_code_end": end_cached,
+        "allocation_end": end_cached,
+        "reserved_bytes": len(allocation) - len(generated),
+        "generated_code_end": code_start + len(generated),
         "generated_bytes": len(generated),
         "header_start_tag_offset": start_tag_offset,
         "header_end_tag_offset": end_tag_offset,
@@ -666,6 +695,8 @@ def main() -> int:
     parser.add_argument("--apu-read8", type=parse_int, required=True)
     parser.add_argument("--compile-block", type=parse_int, required=True)
     parser.add_argument("--cpu-execute", type=parse_int, required=True)
+    parser.add_argument("--apu-poll-return", type=parse_int, required=True)
+    parser.add_argument("--jit-exit-nz", type=parse_int, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
