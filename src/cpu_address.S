@@ -142,6 +142,20 @@ cpu_abx: // nnnn,X
 cpu_idl: // [nn]
     // Get the 8-bit immediate value added to the direct offset as an address
     FETCH8 1(s7)
+#if INTERNAL_CYCLE
+    srl t1, s8, 16 // Penalty for an unaligned direct page
+    subu s5, s5, t1
+#endif
+    add s0, s8, v0
+    andi s0, s0, 0xFFFF
+
+    // Read a 24-bit value from memory as an address
+    MEM_READ8 2(s0)
+    sll s1, v0, 16
+    MEM_READ16
+    or s0, s1, v0
+    jr gp
+    addi s7, s7, 2
 
 .align 5
 cpu_lng: // nnnnnn
@@ -207,7 +221,6 @@ cpu_idx: // (nn,X)
 cpu_ily: // [nn],Y
     // Get the 8-bit immediate value added to the direct offset as an address
     FETCH8 1(s7)
-
 #if INTERNAL_CYCLE
     srl t1, s8, 16 // Penalty for an unaligned direct page
     subu s5, s5, t1
@@ -215,12 +228,13 @@ cpu_ily: // [nn],Y
     add s0, s8, v0
     andi s0, s0, 0xFFFF
 
-    // Get a 16-bit value from memory plus register Y added to the data bank as an address
-    MEM_READ16 internal=1
-    lw s0, data_bank
+    // Read a 24-bit value from memory plus register Y as an address
+    MEM_READ8 2(s0)
+    sll s1, v0, 16
+    MEM_READ16
     lhu t0, register_y
-    add s0, s0, v0
-    add s0, s0, t0
+    add t0, t0, v0
+    add s0, s1, t0
     jr gp
     addi s7, s7, 2
 
@@ -251,26 +265,10 @@ cpu_aby: // nnnn,Y
     jr gp
     addi s7, s7, 3
 
-#if INTERNAL_CYCLE
-    srl t1, s8, 16 // Penalty for an unaligned direct page
-    subu s5, s5, t1
-#endif
-    add s0, s8, v0
-    andi s0, s0, 0xFFFF
-
-    // Read a 24-bit value from memory as an address
-    MEM_READ8 2(s0)
-    sll s1, v0, 16
-    MEM_READ16
-    or s0, s1, v0
-    jr gp
-    addi s7, s7, 2
-
 .align 5
 cpu_idy: // (nn),Y
     // Get the 8-bit immediate value added to the direct offset as an address
     FETCH8 1(s7)
-
 #if INTERNAL_CYCLE
     srl t1, s8, 16 // Penalty for an unaligned direct page
     subu s5, s5, t1
@@ -278,13 +276,12 @@ cpu_idy: // (nn),Y
     add s0, s8, v0
     andi s0, s0, 0xFFFF
 
-    // Read a 24-bit value from memory plus register Y as an address
-    MEM_READ8 2(s0)
-    sll s1, v0, 16
-    MEM_READ16
+    // Get a 16-bit value from memory plus register Y added to the data bank as an address
+    MEM_READ16 internal=1
+    lw s0, data_bank
     lhu t0, register_y
-    add t0, t0, v0
-    add s0, s1, t0
+    add s0, s0, v0
+    add s0, s0, t0
     jr gp
     addi s7, s7, 2
 

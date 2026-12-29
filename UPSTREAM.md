@@ -118,7 +118,7 @@ The starting point was `1c52fc08` of 2026-12-22 with everything before it. The s
 
 ### After the common base `ed21d60a`
 
-All of these up to `3f20f41f` are part of our history since the merges of 2026-12-28. Merge commits without own changes are left out.
+All of these up to `813563fb` are part of our history since the merges of 2026-12-28 and 2026-12-29. Merge commits without own changes are left out.
 
 | Commit | Subject | In ours |
 |---|---|---|
@@ -142,5 +142,10 @@ All of these up to `3f20f41f` are part of our history since the merges of 2026-1
 | `fb13a97e` | Mode 7 rows that lie outside the map skip the map lookup | As theirs. The new file is linked last and marked as data (`"aw"`), for the same reasons as the two before. Their check now has our address of the rows. |
 | `e4385fd2` | One exception for a 16-bit read from the DSP-1 | As theirs, but the Makefile puts the new file into the gap before `memory.o` and checks the six instructions in `cpu_lda16` and `cpu_bit16m` that it relies on. Behind the other code it shares instruction cache lines with busy code of our core. Then both DSP-1 games get slower: in gopher64 Pilotwings runs at 87.6 % of full speed instead of 89.6 %, Super Mario Kart at 90.1 % instead of 90.3 %. |
 | `3f20f41f` | Palette: convert only the groups that changed since the last picture of the same buffer | As theirs. `half_finish` now ends in `palette_lease_finish`. Color math replaces its instructions, so `math_first` in `src/math.S` ends there too, and `tools/math/test_changes.py` checks that. Their tests `test_palette_epoch_reuse.py` and `test_palette_epoch_lifecycle.py` need a build from before for comparison and are not in `check.sh`. |
+| `cb800dad` | Bounds check for the colors added over the last part of a picture | As theirs. Their fixed layer and precision settings are left out: ours stay in the menu. So are the tests for them. |
+| `f630175c` | Handlers moved in the instruction cache, shorter exits of SPC700 blocks | As theirs. |
+| `27de1320` | More handlers moved, one shared exit for SPC700 flags, Mode 7 rows partly outside the map | Their places with our handlers, which count internal cycles and fast ROM. The Mode 7 arrays and the queues for colors lie 8 KB higher, because the new code didn't fit under them. |
+| `602e4aa1` | Eight pixels per store in turned Mode 7 pictures | As theirs. |
+| `813563fb` | Shorter flag code, loops that wait for a negative value, DSP fields from one base | The loops count our CPU time, with fast ROM and unaligned direct pages. Their code lies behind the other data, because our settings take its place. The DSP still checks the sound setting. |
 
 After every import, a trial merge shows what stands in the way of the next one: `git merge-tree --write-tree main upstream/master`. On 2026-12-27 it found 9 places in 7 files of `src` before this merge and none after it.
