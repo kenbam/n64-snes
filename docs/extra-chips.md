@@ -1,6 +1,6 @@
 # Games with extra chips
 
-Apart from the DSP-1, none of these chips are supported yet. This page is a plan, with counts from real play. The first step should be the Cx4, for Mega Man X2 and X3.
+The core has the DSP-1 and the [Cx4](cx4.md). None of the other chips are supported yet. This page is a plan for them, with counts from real play.
 
 | Chip | US games | Work per frame in play (usual / 95 %) | Expected time on the N64's CPU | Expected speed |
 |---|---|---|---|---|
@@ -28,7 +28,7 @@ Leaving out pictures only saves drawing. It doesn't help a game whose chip keeps
 
 ## Order
 
-1. **Cx4.** Two games, little work per frame. The program is in the cartridge. The chip also has 1,024 fixed numbers inside, and all of them follow from six formulas (1/x, square root, sine, arcsine, tangent, cosine), so nothing has to be shipped.
+1. **Cx4, done.** Two games, little work per frame. The program is in the cartridge. The chip also has 1,024 fixed numbers inside, and all of them follow from six formulas (1/x, square root, sine, arcsine, tangent, cosine), so nothing has to be shipped.
 2. **Super FX, a proof.** One routine of Yoshi's Island is translated to MIPS code and measured on a console. That shows whether the numbers above hold. Then an interpreter to get the games right, then the whole translator. A frame uses at most 18 KB of Super FX code, so translated code fits easily.
 3. **S-DD1.** One small decoder. Unpacked data can be kept in the upper memory.
 4. **DSP-4, ST010, DSP-2, OBC1.** One game each. These chips, except the OBC1, have a program inside that can't be shipped. So the core has to do what their commands do, as it does for the DSP-1. No player needs a dump then.
