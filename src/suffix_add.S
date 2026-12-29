@@ -26,15 +26,17 @@ suffix_add_install:
     bnez t0,suffix_add_reject
     nop
     lhu a1,hcomp_cgram_event_count
-    addiu a1,a1,-1
-    addiu t0,a1,-2
-    sltiu t0,t0,31
+    addiu t0,a1,-4
+    sltiu t0,t0,223 // 4..226: row0, distinct closed visible lines, extra open.
     beqz t0,suffix_add_reject
     nop
-    lw t1,sect_queues(t5)
-    sll t0,a1,6
-    addu a2,t1,t0
-    addiu a2,a2,-SECTION_SIZE // Final candidate descriptor.
+    j suffix_add_extent
+    nop
+    // Leave the existing scan, commit and later performance-sensitive
+    // helpers at their original linked addresses.
+    .org suffix_add_install + 0xa0
+.globl suffix_add_first
+suffix_add_first:
     lbu t0,63(t1)
     bnez t0,suffix_add_reject
     lbu t0,62(t1)

@@ -125,7 +125,7 @@
 .globl write_vtimeh
 
 .globl frame_done,layer_set,vblank_line,fb_border,brightness,hcomp_cgram_event_count,hcomp_cgram_event_overflow
-.globl clip_frame
+.globl clip_frame, suffix_submit_end, suffix_retired_policy_boundary
 .globl pal_epoch_flags, pal_epoch_owner, hcomp_cgram_base_loop, palette_ready
 .globl vram_table, section_ptr, oam_ptr, vram_trans
 .globl hcomp_cgram_event_overflow, hcomp_cgram_event_ptr, hcomp_cgram_sideband_ptr
@@ -239,9 +239,13 @@ hcomp_cgram_sideband_ptr: .word HCOMP_CGRAM_SIDEBAND_QUEUE1
 hcomp_cgram_event_count: .hword 0
 hcomp_cgram_event_overflow: .byte 0
 .byte 0
+// Exact submitted descriptor pointer (past extra open section); invalidated
+// on a submission without the matching producer lease. Existing padding.
+suffix_submit_end: .word 0
 
 .align 4
 // Values that control the cooldown between frame sections (shift, minimum, increment)
+suffix_retired_policy_boundary:
 section_vals: .word 0x000401, 0x010801, 0x021001, 0x000400, 0x000200, 0x000100
 
 .align 4
@@ -2444,9 +2448,10 @@ clip_chart:
 // palette marker. Close that descriptor so the RSP clears the tail
 // instead of showing stale rows from the last use of the framebuffer.
 prepare_palette:
-    lbu t0, frame_done
+    lui t3, %hi(frame_done)
+    lbu t0, %lo(frame_done)(t3)
     beqz t0, fixed_subtract
-    nop
+    sw a0, %lo(suffix_submit_end)(t3) // Capture submitted extent before a0 is reused.
     lbu t0, vblank_line
     addiu t0, t0, -1
     sb t0, -1(a0)

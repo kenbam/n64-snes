@@ -34,3 +34,8 @@ ASSERT(((ABSOLUTE(queue_id) + 0x8000) & 0xFFFF0000) == ((ABSOLUTE(section_ptr) +
 ASSERT(((ABSOLUTE(queue_id) + 0x8000) & 0xFFFF0000) == ((ABSOLUTE(oam_ptr) + 0x8000) & 0xFFFF0000), "palette lease HI16 owner split: oam_ptr")
 ASSERT(((ABSOLUTE(queue_id) + 0x8000) & 0xFFFF0000) == ((ABSOLUTE(vram_table) + 0x8000) & 0xFFFF0000), "palette lease HI16 owner split: vram_table")
 ASSERT(ABSOLUTE(pal_epoch_owner) == ABSOLUTE(pal_epoch_flags) + 8 && ABSOLUTE(pal_epoch_owner) + 4 <= ABSOLUTE(vram_trans), "palette lease must fit existing padding")
+
+/* Exact handoff extent is initialized in existing PPU padding, not guest fields. */
+ASSERT(((ABSOLUTE(section_ptr) + 0x8000) & 0xFFFF0000) == ((ABSOLUTE(suffix_submit_end) + 0x8000) & 0xFFFF0000), "suffix extent HI16 split")
+ASSERT(((ABSOLUTE(frame_done) + 0x8000) & 0xFFFF0000) == ((ABSOLUTE(suffix_submit_end) + 0x8000) & 0xFFFF0000), "suffix extent prepare HI16 split")
+ASSERT(ABSOLUTE(suffix_submit_end) == ABSOLUTE(hcomp_cgram_event_count) + 4 && ABSOLUTE(suffix_submit_end) + 4 <= ABSOLUTE(suffix_retired_policy_boundary), "suffix extent must fit existing padding")

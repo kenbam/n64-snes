@@ -17,6 +17,7 @@ def count_palette(cpu,s,slot):
 def token(s,slot):return (((s['pal_epoch_owner']+0x8000)&0xffff0000)+slot)&0xffffffff
 def consume(cpu,s,slot):
  if 'pal_epoch_owner' in s:prior=get(cpu,s,'pal_epoch_owner');expected=token(s,slot);before=flag(cpu,s,slot)
+ if 'suffix_submit_end' in s:extent=get(cpu,s,'suffix_submit_end')
  cpu.regs[13]=slot;cpu.regs[14]=sx32((s['vram_table']+0x8000)&0xffff0000);cpu.regs[31]=sx32(0xdead0000);q=len(cpu.memory_writes)
  cpu.execute(s['half_finish'],max_steps=30)
  assert cpu.regs[8]&0xffffffff==s['vram']
@@ -24,6 +25,9 @@ def consume(cpu,s,slot):
   assert get(cpu,s,'pal_epoch_owner')==0 and flag(cpu,s,slot)==(before if prior==expected else 0)
   want=[(s['pal_epoch_owner']&0x1fffffff,4,0)]
   if prior!=expected:want.append(((s['pal_epoch_flags']+slot)&0x1fffffff,4,0))
+  if 'suffix_submit_end'in s:
+   assert get(cpu,s,'suffix_submit_end')==(extent if prior==expected else 0)
+   if prior!=expected:want.append((s['suffix_submit_end']&0x1fffffff,4,0))
   assert cpu.memory_writes[q:]==want
  else:assert len(cpu.memory_writes)==q
 def begin(cpu,s,slot):
@@ -54,8 +58,11 @@ def fixed(cpu,s,slot):
  before=regions(cpu,s,slot)
  cpu.pattern();cpu.regs[8],cpu.regs[13],cpu.regs[14]=0,slot,slot^4
  q=cpu.steps;cpu.memory_writes.clear()
- # Entry after actual queue toggle, before prepare_palette.
- cpu.execute(s['skip_reset'],stop=s['palette_ready'],max_steps=20000)
+ # Compare from the same call in both images. The historical renderer
+ # had four extra instructions for its frame counter before this point.
+ entry=s['submit_sections'] if 'submit_sections' in s else s['skip_reset']+16
+ assert cpu.read(entry)==(0x0c000000|((s['fold_black_main']>>2)&0x03ffffff))
+ cpu.execute(entry,stop=s['palette_ready'],max_steps=20000)
  assert get(cpu,s,'queue_id',1)==slot^4
  assert cpu.blob(src+38,2)==bytes(2) and cpu.blob(src+102,2)==bytes(2)
  assert regions(cpu,s,slot)[:2]==before[:2]
@@ -161,7 +168,7 @@ def main(base,cand):
   for invalid in (0,2):
    put(b,sb,'pal_epoch_flags',invalid,4) if slot==0 else b.write(sb['pal_epoch_flags']+slot,invalid)
    x=fixed(a,sa,slot);y=fixed(b,sb,slot)
-   assert y[0]==x[0]+5 and y[1]==x[1] and flag(b,sb,slot)==0 and regions(a,sa,slot)==regions(b,sb,slot)
+   assert y[0]==x[0]+5+int('suffix_submit_end'in sb) and y[1]==x[1] and flag(b,sb,slot)==0 and regions(a,sa,slot)==regions(b,sb,slot)
    turn(slot,words[i])
   # Warm empty skip repeated: next begin cold even when mask is zero.
   for c,s in ((a,sa),(b,sb)):values(c,s,words[i]);begin(c,s,slot)
@@ -177,6 +184,6 @@ def main(base,cand):
   for invalid in (0,1,2,3,4,5,0xffffffff):
    b.write(sb['pal_epoch_flags']+slot,invalid);submit(a,sa,slot,16);submit(b,sb,slot,16);assert flag(b,sb,slot)==0 and regions(a,sa,slot)==regions(b,sb,slot)
   # No-owner accepted fixed must invalidate even stale valid1.
-  b.write(sb['pal_epoch_flags']+slot,1);x=fixed(a,sa,slot);y=fixed(b,sb,slot);assert y[0]==x[0]+5 and flag(b,sb,slot)==0 and regions(a,sa,slot)==regions(b,sb,slot)
+  b.write(sb['pal_epoch_flags']+slot,1);x=fixed(a,sa,slot);y=fixed(b,sb,slot);assert y[0]==x[0]+5+int('suffix_submit_end'in sb) and flag(b,sb,slot)==0 and regions(a,sa,slot)==regions(b,sb,slot)
  print(json.dumps(dict(scope='linked instructions and transactions, not native timing',cases=n,result=results),indent=2))
 if __name__=='__main__':main(sys.argv[1],sys.argv[2])

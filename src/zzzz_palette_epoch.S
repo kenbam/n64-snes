@@ -105,6 +105,7 @@ palette_lease_finish:
     beq t1, t2, 11f
     sw zero, %lo(pal_epoch_owner)(t6)
     sw zero, %lo(pal_epoch_flags)(t2)
+    sw zero, %lo(suffix_submit_end)(t6) // No valid submitted producer extent.
 11:
     lui t0, %hi(vram)
     jr ra

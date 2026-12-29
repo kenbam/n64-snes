@@ -7,11 +7,15 @@ import sys,json,hashlib
 from test_palette_epoch_reuse import CPU,load_elf,values,begin,submit,fixed,changed,get,put,regions,flag,count_palette,token,sx32
 words=[(i&31)|((i*7&31)<<5)|((i*13&31)<<10)for i in range(256)]
 def arm(c,s,slot,skip=False):
- for n,v,w in [('cur_line',225,2),('vblank_line',225,1),('hvbjoy',128,1),('frame_done',0,1),('nmitimen',0,1),('brightness',16,1),('bg_mode',0,1),('stat_flags',0,1),('oam_count',0,1),('skipped_set',4 if skip else 0,1),('skip_emulate',0,1)]:put(c,s,n,v,w)
+ for n,v,w in [('cur_line',225,2),('vblank_line',225,1),('hvbjoy',128,1),('frame_done',0,1),('nmitimen',0,1),('brightness',16,1),('bg_mode',0,1),('stat_flags',0,1),('oam_count',0,1),('skipped_set',4 if skip else 0,1)]:
+  put(c,s,n,v,w)
+ if 'skip_emulate' in s: put(c,s,'skip_emulate',0,1)
+ else: c.write(s['frame_count']-1,0xa5,1)
  src=c.read(s['sect_queues']+slot);c.memory.update(enumerate(bytes(64),src&0x1fffffff));put(c,s,'section_ptr',src+64)
 def finish(c,s,slot):
  hi=(s['vram_table']+0x8000)&0xffff0000
  if 'pal_epoch_owner'in s:old=get(c,s,'pal_epoch_owner');prior=flag(c,s,slot)
+ if 'suffix_submit_end'in s:extent=get(c,s,'suffix_submit_end')
  c.memory_writes.clear();q=c.steps
  c.execute(s['palette_ready'],stop=s['palette_ready']+8,max_steps=10000)
  assert c.regs[14]&0xffffffff==hi and c.regs[8]&0xffffffff==s['vram']
@@ -19,11 +23,16 @@ def finish(c,s,slot):
   assert get(c,s,'pal_epoch_owner')==0 and flag(c,s,slot)==(prior if old==token(s,slot)else 0)
   want=[(s['pal_epoch_owner']&0x1fffffff,4,0)]
   if old!=token(s,slot):want.append(((s['pal_epoch_flags']+slot)&0x1fffffff,4,0))
+  if 'suffix_submit_end'in s:
+   assert get(c,s,'suffix_submit_end')==(extent if old==token(s,slot)else 0)
+   if old!=token(s,slot):want.append((s['suffix_submit_end']&0x1fffffff,4,0))
   assert c.memory_writes==want
  else:assert not c.memory_writes
  return c.steps-q
 def ordinary(c,s,slot):
- arm(c,s,slot);c.pattern();c.execute(s['rsp_frame'],stop=s['palette_ready'],max_steps=40000);finish(c,s,slot)
+ arm(c,s,slot);c.pattern();c.execute(s['rsp_frame'],stop=s['palette_ready'],max_steps=40000)
+ if 'suffix_submit_end'in s:assert get(c,s,'suffix_submit_end')==c.read(s['sect_queues']+slot)+128
+ finish(c,s,slot)
  assert get(c,s,'queue_id',1)==slot^4
 def vblank(c,s,slot,first=True):
  if first:put(c,s,'cur_line',224,2);put(c,s,'hvbjoy',0,1);c.pattern()
@@ -54,14 +63,18 @@ def case(base,candidate,stale,kind):
   if kind=='fixed-old':
    # Warm nonzero mask in alternate slot; ensure stale old mask not reused.
    vals=words.copy();vals[4]^=0x7fff;values(c,s,vals)
-  begin(c,s,other);arm(c,s,other,skip=kind=='skip-first');vblank(c,s,other)
-  if kind=='skip-first':
+  fixed_policy='fixed_frame_rate_count' in sb
+  begin(c,s,other);arm(c,s,other,skip=kind=='skip-first' and(not fixed_policy or side=='candidate'));vblank(c,s,other)
+  if kind=='skip-first' and not fixed_policy:
    c.execute(s['rsp_frame'],stop=s['skip_frame'],max_steps=40000)
    assert get(c,s,'queue_id',1)==other and get(c,s,'skip_emulate',1)==1
    if side=='candidate':assert get(c,s,'pal_epoch_owner')==0 and flag(c,s,other)==3
    vslot=other
   else:
    c.execute(s['rsp_frame'],stop=s['palette_ready'],max_steps=40000);finish(c,s,other);vslot=stale
+   if fixed_policy:
+    if 'skip_emulate' in s:assert get(c,s,'skip_emulate',1)==0
+    else:assert c.read(s['frame_count']-1,1)==0xa5
   assert get(c,s,'queue_id',1)==vslot
   return_vblank(c,s);setini_dupe(c,s,(11,24,99,128,255))
   vblank(c,s,vslot,False)
@@ -115,7 +128,7 @@ def no_owner_fixed(base,candidate,slot):
    for off in range(0,64,8):c.write(src+i+off,0,8)
    c.write(src+i+38,(9<<11)|(14<<6)|(4<<1),2);c.write(src+i+55,2,1);c.write(src+i+56,0xb3001600);c.write(src+i+60,0x16084070 if i==0 else 0x160800e0)
   put(c,s,'section_ptr',src+192);c.pattern();c.regs[8],c.regs[13],c.regs[14]=0,slot,slot^4
-  c.execute(s['skip_reset'],stop=s['palette_ready'],max_steps=20000)
+  c.execute(s.get('submit_sections',s.get('skip_reset')),stop=s['palette_ready'],max_steps=20000)
   assert c.blob(src+38,2)==bytes(2) and c.blob(src+102,2)==bytes(2) # fixed accepted
   finish(c,s,slot)
   if side=='candidate':assert flag(c,s,slot)==0 and get(c,s,'pal_epoch_owner')==0
