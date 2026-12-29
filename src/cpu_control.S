@@ -108,8 +108,11 @@ cpu_bmi: // BMI disp8
     add t0, s7, v0
     xor t0, t0, s7
     andi t0, t0, 0xFFFF
-    j cpu_execute
+    addiu t1, v0, 4
+    bnez t1, cpu_execute
     xor s7, s7, t0
+    j cpu_try_negative_poll
+    nop
 
 .align 5
 cpu_jmp: // JMP nnnn
@@ -494,6 +497,12 @@ cpu_jmli: // JML [nnnn]
     or s7, s7, t0
     j cpu_execute
     nop
+
+// Behind the other data: the settings take the place that it has at ironangelo's.
+.pushsection keep.data.cpu_pair, "aw", @progbits
+.balign 32
+#include "cpu_pair.inc"
+.popsection
 
 // Keep the uncommon extension after the existing hot text in the link map.
 // Its loop runs in turns with cpu_beq. This place keeps them out of the same

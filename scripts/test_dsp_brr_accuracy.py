@@ -222,7 +222,7 @@ def main():
          lambda w:w>>26==0 and w&63 in (33,37) and w>>21&31==8 and w>>16&31==0 and w>>11&31==17,
          lambda w:0,([1,4,-7,-1],8,2,11,-5)),
         ('four_store_extent',s['filter_2'],s['filter_3'],
-         lambda w:w>>26==12 and w&0xffff==6,lambda w:(w&~0xffff)|4,
+         lambda w:w>>16==0x1461 and w&0x8000,lambda w:0,
          ([1,4,-7,-1],8,2,11,-5))]
     rejected=[]
     for name,start,end,predicate,transform,case in mutations:

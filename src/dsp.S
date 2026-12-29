@@ -126,20 +126,23 @@ dsp_sample:
     beqz t0, apu_execute
     addi a3, a3, -DSP_SAMPLE
 
-    // Decrement the global timer once per sample
-    lhu t0, dsp_timer
+    // A single cached base addresses the timer, noise and voice fields.
+    // The noise callback uses the same scratch registers. Rebuild the
+    // base only on that cold path, retaining its original return address.
+    la t1, mode_funcs
+    lhu t0, %lo(dsp_timer - mode_funcs)(t1)
     bnez t0, not_zero
     addi gp, t0, -1
     addi gp, gp, 0x7800
 not_zero:
-    sh gp, dsp_timer
-
-    // Handle a noise step if the timer matches
-    lhu t0, noise_step
+    sh gp, %lo(dsp_timer - mode_funcs)(t1)
+    lhu t0, %lo(noise_step - mode_funcs)(t1)
+    move t4, zero
     bne t0, gp, skip_noise
-    nop
+    move t5, zero
     jal make_noise
     nop
+    la t1, mode_funcs
 
 .equ VOICE_STEP, next_steps - mode_funcs
 .equ VOICE_PHASE, counters - mode_funcs
@@ -152,13 +155,11 @@ not_zero:
 .equ VOICE_SRCN, dsp_regs + 4 - mode_funcs
 
 skip_noise:
-    lbu sp, enabled
-    move t5, zero
-    move t4, zero
-    beqz sp, write_sample
+    lbu sp, %lo(enabled - mode_funcs)(t1)
     move t6, zero
-    la v0, mode_funcs
-    lbu a0, dsp_regs + 0x3D
+    beqz sp, write_sample
+    lbu a0, %lo(dsp_regs + 0x3D - mode_funcs)(t1)
+    move v0, t1
     move t9, sp
     b voice_test
     andi t1, t9, 1
@@ -169,21 +170,27 @@ next_voice:
     addiu v0, v0, 16
     andi t1, t9, 1
 voice_test:
+    // Inactive lanes ignore the step load. The terminal lane is still
+    // inside pitch and sample storage, twelve bytes into voice zero.
     beqz t1, voice_gap
-    sll t8, t6, 4
-    lhu t3, %lo(VOICE_STEP)(v0)
+    lhu t1, %lo(VOICE_STEP)(v0)
+    lhu t0, %lo(VOICE_PITCH)(v0)
+    bne t1, gp, mask_pitch
+    lhu t9, %lo(VOICE_PHASE)(v0)
+    // No envelope callbacks on ordinary samples. Only a due callback
+    // needs the function pointer and absolute lane offset.
     lw t0, 0(v0)
-    bne t3, gp, get_pitch
+    sll t8, t6, 4
+    nop
     nop
     jalr t0
     nop
     lbu a0, dsp_regs + 0x3D
 
 get_pitch:
-    // Pitch and the four decoded samples share a line. Both tables
-    // advance by 16 bytes, so v0 addresses all fields of this voice.
     lhu t0, %lo(VOICE_PITCH)(v0)
     lhu t9, %lo(VOICE_PHASE)(v0)
+mask_pitch:
     andi t0, t0, 0x3FFF
 get_pitch_counter:
     addu t2, t9, t0
@@ -237,7 +244,7 @@ check_noise:
 
 voice_gap:
     bnez t9, next_voice
-    nop
+    sll t8, t6, 4
 
 .align 5
 write_sample: // t4: left, t5: right
@@ -245,13 +252,21 @@ write_sample: // t4: left, t5: right
     andi t4, t4, 0xFFFF
     sll t5, t5, 16
     or t0, t4, t5
-    lhu t1, dsp_pointer
-    sw t0, UNCACHED(dsp_buffer)(t1)
+    // Keep the cursor base until its update. a0 is replaced by the
+    // advanced pointer immediately after the store.
+    .set push
+    .set noat
+    lui $1, %hi(dsp_pointer)
+    lhu t1, %lo(dsp_pointer)($1)
+    lui a0, %hi(UNCACHED(dsp_buffer))
+    addu a0, a0, t1
+    sw t0, %lo(UNCACHED(dsp_buffer))(a0)
 
     // Increment the sample pointer
     addi a0, t1, 4
     andi t0, a0, 0x1FFF
-    sh t0, dsp_pointer
+    sh t0, %lo(dsp_pointer)($1)
+    .set pop
 
     // Submit a buffer to the AI when one is ready
     andi t0, a0, 0xFFF
@@ -336,8 +351,12 @@ dsp_brr_second_wrap:
     // Invalid ranges13-15 decode as0/-2048. Transform all four nybbles to
     // 0/-8 once, then use range9 in the existing sample loop.
     sltiu t3, t1, 13
+    // Keep the last destination as the loop limit for all four samples.
+    .set push
+    .set noat
     bnez t3, brr_range_ready
-    nop
+    move $1, v1
+    .set pop
     andi s0, s0, 0x8888
     li t1, 9
 brr_range_ready:
@@ -429,11 +448,14 @@ brr_group_dispatch:
 .if \kind >= 1
     move s1, t0
 .endif
-    andi t3, v1, 6
-    bnez t3, .Lbrr_group_next\@
+    .set push
+    .set noat
+    bne v1, $1, .Lbrr_group_next\@
     addiu v1, v1, -2
-    b brr_group_done
+    .set pop
+    b mix_sample
     addiu v1, v1, 2
+    .space 4
     // Unreachable padding preserves all fixed filter and following PCs.
 .if \kind == 0
     .space 28

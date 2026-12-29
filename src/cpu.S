@@ -413,25 +413,32 @@ cpu_init:
 
 .align 5
 set_nz8: // a0: value
-    // Set the NZ flags for an 8-bit value
     andi s4, s4, 0xFF7D
-    seq t0, a0, 0
-    sll t0, t0, 1 // Z
-    or s4, s4, t0
-    andi t0, a0, 0x80 // N
+.globl set_nz8_cleared
+set_nz8_cleared: // NZ already cleared by the ALU
+    beqz a0, nz8_zero
+    andi t0, a0, 0x80
     j cpu_execute
     or s4, s4, t0
+nz8_zero:
+    j cpu_execute
+    ori s4, s4, 2
 
 .align 5
-set_nz16: // a0: value
-    // Set the NZ flags for a 16-bit value
-    andi s4, s4, 0xFF7D
-    seq t0, a0, 0
-    sll t0, t0, 1 // Z
-    or s4, s4, t0
-    srl t0, a0, 8
-    andi t0, t0, 0x80 // N
+nz16_zero:
     j cpu_execute
+    ori s4, s4, 2
+
+    // Keep the five-word path at the end of its original I-cache line.
+    // Nonzero results fall straight through to the scheduler.
+    .space 4
+set_nz16: // a0: value
+    andi s4, s4, 0xFF7D
+.globl set_nz16_cleared
+set_nz16_cleared: // NZ already cleared by the ALU
+    beqz a0, nz16_zero
+    srl t0, a0, 8
+    andi t0, t0, 0x80
     or s4, s4, t0
 
 .align 5
