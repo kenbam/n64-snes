@@ -373,14 +373,100 @@ def early_blank(memory, s):
     assert cpu.read(s['sect_status'], 2) == 23 >> cpu.read(s['section_vals'] + 9, 1)
 
 
+def projection_cache(words):
+    """Check the linked cache geometry, empty tags and lane carry."""
+    def at(offset, *ops):
+        assert words[offset // 4:offset // 4 + len(ops)] == ops, hex(offset)
+
+    # Drain the previous display list before borrowing command memory.
+    # Save the extra 800 bytes in the common IMEM prefix, spill DMEM,
+    # restore DMEM, restore the saved bytes, then reload that prefix.
+    at(0x008, 0x8c120ea0, 0x01808825, 0x8c140bd8, 0x26526000, 0x26532000,
+       0x40085800, 0x31080740, 0x1500fffd, 0x341ef000, 0x03d3f021,
+       0x24041000, 0x27c50720, 0x0c0007d1, 0x2406031f,
+       0x24040440, 0x03c02825, 0x0c0007c3, 0x24060a3f)
+    at(0x2e4, 0x24040440, 0x03c02825, 0x0c0007d1, 0x24060a3f,
+       0x24041000, 0x27c50720, 0x0c0007c3, 0x2406031f,
+       0x8c050e90, 0x0c0007d1, 0x24a5fc58,
+       0x24040040, 0x0800041d, 0x240603ff)
+    assert 0x1000 + 0x320 <= 0x13a8
+    assert 0x440 + 0xa40 == 0xe80 < 0xe90
+    for queue, limit in ((0xbf000, 0xd7000), (0xd7000, 0xef000)):
+        rows_end = queue + 0x8000 + 240 * 256
+        assert rows_end == queue + 0x17000
+        assert rows_end + 0x720 + 0x320 == rows_end + 0xa40 <= limit
+    # Clear map tags to zero and character tags to FFFF.
+    at(0x050, 0x4a0e73ac, 0x24090ae0, 0x240a0b60, 0x4a0e736b,
+       0xe92d2078, 0x25290010, 0x152afffd, 0xe92e207f,
+       0x2417807f, 0x24150a4e, 0x2407ffff, 0x24180007,
+       0x2419007f, 0x24100a20)
+    at(0x31c, 0x01764823, 0x1137002c, 0x00097142, 0x31ce03f8,
+       0x01c95821, 0x316b03ff, 0x000b68c2, 0x81a80ae0,
+       0x00097203, 0x33e60fe0, 0x110e000c, 0x916f0601)
+    at(0x34c, 0x25640600, 0x31257ff8, 0x40840000, 0x02852821,
+       0x40850800, 0x40981000, 0xa1ae0ae0, 0x40083000,
+       0x1500fffe, 0, 0x916f0601)
+    # A map line has eight bytes. The slot and signed tag together
+    # must name a unique line even for the first and last pages.
+    seen = {}
+    for key in range(0, 0x8000, 2):
+        descriptor = signed(key | 0x8000, 16)
+        assert descriptor != signed(0x807f, 16)
+        offset = (descriptor + ((descriptor >> 5) & 0x3f8)) & 0x3ff
+        slot = ((key >> 3) + (key >> 8)) & 127
+        # The SP DMA address selects an aligned eight-byte line. Retain
+        # the low bits of the scalar address for the interleaved map byte.
+        assert (0x600 + offset) & 0x1ff8 == 0x600 + 8 * slot
+        assert offset & 7 == key & 6
+        tag = descriptor >> 8
+        assert -128 <= tag < 0 and 0xae0 + slot < 0xb60
+        assert seen.setdefault((slot, tag), key & ~7) == key & ~7
+        assert 0x600 + 8 * slot + (key & 6) + 1 < 0xa00
+    assert len(seen) == 4096
+
+    # LPV builds lanes 0..7 shifted by eight. SPV at element 8
+    # stores twice each slot index. The last six use the upper bank.
+    at(0x0b8, 0x3c080001, 0x35080203, 0x3c090405, 0x35290607,
+       0xac080a50, 0xac090a54, 0xca0f2002, 0xca123006,
+       0x4a1294d4, 0x4b9374ea, 0xea142004, 0xea123412,
+       0x3c081012, 0x35082a2c, 0xac080ab8, 0x3c082e30, 0x35083234, 0xac080abc)
+    at(0x380, 0x15e70003, 0x31ee000f, 0x03e00008, 0x02c65821,
+       0x91ce0ab0, 0x000f29c0, 0x02852821, 0x95c80a70,
+       0x000eb180, 0x26d60100, 0x110f0008, 0x01e03825,
+       0x40960000, 0x40850800, 0x40991000, 0xa5cf0a70,
+       0x40083000, 0x1500fffe, 0, 0x03e00008, 0x02c65821)
+    table = [(i << 8) >> 7 for i in range(8)] + list(bytes.fromhex("10122a2c2e303234"))
+    slots = {}
+    for tile in range(256):
+        key = tile & 15
+        entry = table[key]
+        assert entry % 2 == 0 and 0xa70 + entry + 1 < 0xab0
+        base = 0x100 + (entry << 6)
+        assert base == (0x100 + key * 128 if key < 10 else 0xb80 + (key - 10) * 128)
+        assert 0x100 <= base <= 0x580 or 0xb80 <= base <= 0xe00
+        assert slots.setdefault(entry, key) == key
+    assert len(slots) == 16
+
+    # Broadcast lane seven after the comparison and preserve it across LRV.
+    at(0x1a8, 0x4a0c2b21, 0x4a113b67, 0x4be5732a)
+    at(0x27c, 0xea052003, 0xcaac2801)
+    at(0x298, 0x4a0c2b21, 0xc9740380, 0x4a113b67, 0xea072001, 0x4be5732a)
+
+
 def gather_links(code, slot):
     """Use the runtime IMEM address to check each BLTZAL return PC."""
     words = struct.unpack('>250I', code)
+    projection_cache(words)
     # On a map change, mask out the 32-byte IMEM segment, scale it down
     # and read the current pixel offset from the A30 halfword array.
     decode = (0x33e60fe0, 0x00063102, 0x94c609da)
-    decoders = [i for i in range(len(words)) if words[i:i + 3] == decode]
-    assert len(decoders) == 1 and words[decoders[0] - 1] == 0x916f0501
+    # Hits and misses use the delay-slot load and the reload at 0x374,
+    # respectively. The exterior branch substitutes character zero.
+    assert words[0x340 // 4] == decode[0]
+    assert words[0x3d4 // 4:0x3e0 // 4] == (decode[0], 0x1000ffe7, 0x00007825)
+    assert words[0x378 // 4:0x380 // 4] == decode[1:]
+    for offset, target in ((0x320, 0x3d4), (0x344, 0x378), (0x3d8, 0x378)):
+        assert offset + 4 + 4 * signed(words[offset // 4], 16) == target
     calls = [i for i, op in enumerate(words) if op >> 26 == 1 and op >> 16 & 31 == 16]
     assert len(calls) == 8
     targets = set()

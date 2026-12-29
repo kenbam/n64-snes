@@ -41,6 +41,23 @@ class BlockDebitTests(unittest.TestCase):
             block = words(jump(target), 0x2273FFAC)
             self.assertEqual(executable_block(block, START, SYMBOLS), block)
 
+    def test_compact_calls_and_direct_z_reserve_exact_space(self):
+        helper = 0x80002640
+        linked = Namespace(**vars(SYMBOLS), compact_calls={helper: 8})
+        call = jump(helper) | 0x04000000
+        for target, branch, exit_bytes in (
+            (linked.cpu_execute, (), 0),
+            (linked.jit_exit_nz, (), 36),
+            (linked.jit_exit_nz, (0x10060003, 0, 0x2273FFD6, 0), 40),
+            (linked.jit_exit_nz, (0x14060003, 0, 0x2273FFD6, 0), 40),
+        ):
+            block = words(call, 0, call, 0, *branch, jump(target), 0x2273FFAC)
+            allocation = block + words(call, 0x2273FFD6) + bytes(8 + exit_bytes)
+            self.assertEqual(executable_block(allocation, START, linked), block)
+            for bad in (allocation[:-4], allocation + bytes(4), bytes(4) + allocation[4:]):
+                with self.assertRaises(ValueError):
+                    executable_block(bad, START, linked)
+
     def test_malformed_blocks_are_rejected(self):
         normal = jump(SYMBOLS.cpu_execute)
         shared = jump(SYMBOLS.jit_exit_nz)

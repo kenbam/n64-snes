@@ -113,7 +113,7 @@ apu_bmi: // BMI dest
 emit_test_z:
     andi t1, s1, FLAG_NZ
     bnez t1, emit_queued_z
-    move t5, ra
+    li t5, 3 // branch displacement
     li t0, ANDI(T0, S1, 2)
     j emit_op
     nop
@@ -239,7 +239,9 @@ apu_bne: // BNE dest
     add v0, v0, a0
     jal emit_test_z
     ori s1, s1, FLAG_PC
-    EMIT_OP BNE(T0, ZERO, 3)
+    lui t0, BNE(T0, ZERO, 3) >> 16
+    jal emit_op
+    xor t0, t0, t5
     li t0, ORI(S0, ZERO, 0)
     jal emit_op
     or t0, t0, a0 // delay slot: fallthrough PC on both paths
@@ -252,12 +254,12 @@ apu_bne: // BNE dest
     or t0, t0, v0 // taken target
 
 emit_queued_z:
-    // Preserve the exact 0 or 2 mask left in t0 by the inline form.
-    EMIT_OP SLTIU(T0, A2, 1)
+    // The queued byte is zero exactly when PSW.Z would be set.
+    // Reverse BEQ/BNE and test A2 instead of generating a mask in t0.
     ori s1, s1, FLAG_EXIT_Z
-    li t0, SLL(T0, T0, 1)
-    j emit_op
-    move ra, t5
+    lui t5, (BEQ(T0, ZERO, 3) ^ BNE(A2, ZERO, 3)) >> 16
+    jr ra
+    ori t5, t5, 3
 
 .align 5
 apu_beq: // BEQ dest
@@ -281,7 +283,9 @@ apu_beq: // BEQ dest
 1:
     jal emit_test_z
     ori s1, s1, FLAG_PC
-    EMIT_OP BEQ(T0, ZERO, 3)
+    lui t0, BEQ(T0, ZERO, 3) >> 16
+    jal emit_op
+    xor t0, t0, t5
     li t0, ORI(S0, ZERO, 0)
     jal emit_op
     or t0, t0, a0 // delay slot: fallthrough PC on both paths
@@ -630,23 +634,35 @@ apu_ret: // RET
     jal load_stack
     ori s1, s1, FLAG_SS | FLAG_PC
 
-    // Emit code to pop the program counter from the stack
+    // Replace ten words by a call and its delay slot.
+    addiu a2, a2, -(10 - 2) * 4
+    bgeu a1, a2, reset_buffer
+    nop
+    la t0, jit_ret_stack
+    // The former li/la pair counted one read in the terminal compiler
+    // budget. Both bus cycles are still charged separately at runtime.
+    jal emit_jal_guest_bus
+    nop
     EMIT_OP ADDI(A0, S2, 1)
-    EMIT_OP ANDI(A0, A0, 0xFF)
-    li t0, apu_read8
-    jal emit_jal
-    nop
-    EMIT_OP ORI(A0, A0, 0x100)
-    EMIT_OP OR(S0, ZERO, V0)
-    la t0, apu_read8
-    jal emit_jal
-    nop
-    EMIT_OP ADDI(A0, A0, 1)
-    EMIT_OP SLL(T0, V0, 8)
-    EMIT_OP OR(S0, S0, T0)
-    EMIT_OP ADDI(S2, S2, 2)
     j finish_block
     nop
+
+// The other compact bus sequence keeps the live direct page and reads
+// ARAM at execution time. Its operand is known to be below F0.
+.globl emit_direct_read
+emit_direct_read:
+    addiu a2, a2, -(4 - 2) * 4
+    bgeu a1, a2, reset_buffer
+    nop
+    la t0, jit_read_direct
+    jal emit_jal_guest_bus
+    nop
+    li t0, ORI(A0, ZERO, 0)
+    or t0, t0, v0
+    j emit_op
+    move ra, gp
+
+    .space 32 // Preserve subsequent instruction addresses.
 
 .align 5
 apu_ret1: // RET1
@@ -790,6 +806,17 @@ apu_di: // DI
     j finish_opcode
     nop
 
+
+// CMP A,op. Its first mask runs in the emitted call's delay slot.
+.globl jit_compare_a
+jit_compare_a:
+    sub t0, t7, v0
+    andi s1, s1, 0xFE
+    addi t1, t7, 1
+    sltu t1, t0, t1
+    or s1, s1, t1
+    jr ra
+    andi a2, t0, 0xFF
 
 .align 5
 apu_ei: // EI

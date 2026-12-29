@@ -279,6 +279,16 @@ io_write8:
     nop
 
 
+.globl apu_read8_ram
+apu_read8_ram:
+    // JIT-only. The emitter has ruled out every I/O and IPL address.
+    // Keep the same debit, live registers and backing byte as apu_read8.
+    addi s3, s3, -APU_CYCLE
+    lui t0, %hi(apu_ram)
+    addu t0, t0, a0
+    jr ra
+    lbu v0, %lo(apu_ram)(t0)
+
 .align 5
 update_overflows:
     // Never overflow timer 0 if it's disabled

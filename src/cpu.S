@@ -517,43 +517,39 @@ update_mode:
     .space 8
 
 not_emu:
-    // Check if both 8-bit flags are set
-    li t1, 0x30
-    and t0, s4, t1
-    bne t0, t1, not_8
-    nop
-
-    // Switch to full 8-bit mode
-    la s6, opcodes_8
-    sb zero, register_x // Clear high byte
-    sb zero, register_y // Clear high byte
-    b check_bcd
-
-not_8:
-    // Check if the 8-bit register flag is set
+    // Split on X first. Both 8-bit index modes clear the same high
+    // bytes, in one aligned CPU register block. Select M separately.
     andi t0, s4, 0x10
     beqz t0, not_r8
-    nop
-
-    // Switch to 8-bit register mode
-    la s6, opcodes_r8
-    sb zero, register_x // Clear high byte
-    sb zero, register_y // Clear high byte
+    li t1, 0x30
+    and t0, s4, t1
+    .set push
+    .set noat
+    lui $1, %hi(register_x)
+    sb zero, %lo(register_x)($1)
+    bne t0, t1, not_8
+    sb zero, %lo(register_y)($1)
+    .set pop
+    lui s6, %hi(opcodes_8)
     b check_bcd
+    addiu s6, s6, %lo(opcodes_8)
 
+not_8:
+    lui s6, %hi(opcodes_r8)
+    b check_bcd
+    addiu s6, s6, %lo(opcodes_r8)
+
+    // Retain the existing entry points and instruction cache lines.
+    .space 28
 not_r8:
-    // Check if the 8-bit accumulator flag is set
     andi t0, s4, 0x20
     beqz t0, not_a8
-    nop
-
-    // Switch to 8-bit accumulator mode
-    la s6, opcodes_a8
+    lui s6, %hi(opcodes_a8)
     b check_bcd
-    nop
+    addiu s6, s6, %lo(opcodes_a8)
 
+    .space 8
 not_a8:
-    // Switch to 16-bit mode
     la s6, opcodes_16
 
 check_bcd:

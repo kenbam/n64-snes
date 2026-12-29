@@ -33,7 +33,17 @@ def case(cpu, s, pc, code, target, cycles, *, clock=21, flags=0, initial=None,
 
     def observe(machine):
         bus_reads.append(machine.regs[4] & 0xffffffff)
+        watch_reads(machine)
+
+    def observe_ram(machine):
+        address = machine.regs[4] & 0xffffffff
+        assert address < 0xffc0 and not 0xf0 <= address <= 0xff, 'unsafe static RAM read'
+        observe(machine)
+
+    def watch_reads(machine):
         machine.before_instruction[s['apu_read8']] = observe
+        if 'apu_read8_ram' in s:
+            machine.before_instruction[s['apu_read8_ram']] = observe_ram
 
     def execute():
         for address, value in memory_bytes.items():
@@ -44,7 +54,7 @@ def case(cpu, s, pc, code, target, cycles, *, clock=21, flags=0, initial=None,
         cpu.regs[19] = START_DEBT
         cpu.regs[7] = 0
         bus_reads.clear()
-        cpu.before_instruction[s['apu_read8']] = observe
+        watch_reads(cpu)
         cpu.execute(s['apu_execute'], stop=s['cpu_execute'])
         assert cpu.read(s['apu_count'], 2) == target, 'incorrect guest target'
         assert START_DEBT - cpu.regs[19] == cycles * clock, 'incorrect cycle debit'
@@ -67,6 +77,19 @@ def case(cpu, s, pc, code, target, cycles, *, clock=21, flags=0, initial=None,
 
 
 def scenarios():
+    # Exercise both direct pages and the fixed-address boundaries on first
+    # and cached execution. Port F0 reads backing RAM via the I/O fallback.
+    for p in (0, 0x20):
+        for offset in (0, 0xef, 0xf0):
+            address = (p << 3) | offset
+            yield 0x400, f'e4{offset:02x}2f00', 0x404, 7, {
+                'flags': p, 'ram': ((address, 0x37),), 'reads': (address,),
+                'expected': {'apu_accum': 0x37}}
+    for address in (0, 0xef, 0xf0, 0x100, 0xffbf, 0xffc0, 0xffff):
+        code = 'e5' + address.to_bytes(2, 'little').hex() + '2f00'
+        yield 0x400, code, 0x405, 8, {
+            'ram': ((address, 0x37),), 'reads': (address,),
+            'expected': {'apu_accum': 0x37}}
     yield 0xffff, '00', 0, 2, {}
     yield 0xfffe, '0000', 0, 4, {}
     yield 0xfffe, 'e835', 0, 2, {'expected': {'apu_accum': 0x35}}

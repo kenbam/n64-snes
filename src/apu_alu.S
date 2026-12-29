@@ -168,16 +168,18 @@ apu_cmpa: // CMP A,op
     jal load_flags
     nop
 
-    // Emit code to compare a value with the accumulator and set flags
+    // The shared body still queues the result byte in A2.
+    addiu a2, a2, -(7 - 2) * 4
+    bgeu a1, a2, reset_buffer
+    nop
+    la t0, jit_compare_a
+    jal emit_jal
+    nop
     EMIT_OP ANDI(T7, T7, 0xFF)
-    EMIT_OP SUB(T0, T7, V0)
-    EMIT_OP ANDI(S1, S1, 0xFE)
-    EMIT_OP ADDI(T1, T7, 1)
-    EMIT_OP SLTU(T1, T0, T1) // C
-    EMIT_OP OR(S1, S1, T1)
-    la ra, finish_opcode
-    j queue_nz
-    li t1, T0
+    j finish_opcode
+    ori s1, s1, FLAG_NZ
+
+    .space 32 // Preserve subsequent instruction addresses.
 
 .align 5
 apu_cmpx: // CMP X,op
@@ -698,37 +700,74 @@ apu_addw: // ADDW YA,op
     EMIT_OP SLL(T0, V0, 8)
     EMIT_OP OR(A1, S0, T0)
 
-    // Emit code to add the value to register YA
+    // Keep both byte reads and their cycle debits ahead of the ALU.
+    addiu a2, a2, -(24 - 2) * 4
+    bgeu a1, a2, reset_buffer
+    nop
+    la t0, jit_add_word
+    jal emit_jal
+    nop
     EMIT_OP ANDI(T8, T8, 0xFF)
-    EMIT_OP ANDI(T7, T7, 0xFF)
-    EMIT_OP SLL(T0, T8, 8)
-    EMIT_OP OR(T0, T0, T7)
-    EMIT_OP ADD(T7, T0, A1)
-    EMIT_OP SRL(T8, T7, 8)
+    j finish_opcode
+    ori s1, s1, FLAG_NZ
 
-    // Emit code to set half-carry, carry and overflow
-    EMIT_OP ANDI(S1, S1, 0xB6)
-    EMIT_OP XOR(T1, T0, A1)
-    EMIT_OP XOR(T1, T1, T7)
-    EMIT_OP ANDI(T1, T1, 0x1000)
-    EMIT_OP SRL(T1, T1, 9) // H
-    EMIT_OP OR(S1, S1, T1)
-    EMIT_OP SRL(T1, T7, 16) // C
-    EMIT_OP OR(S1, S1, T1)
-    EMIT_OP XOR(T1, T7, T0)
-    EMIT_OP XOR(T2, T7, A1)
-    EMIT_OP AND(T1, T1, T2)
-    EMIT_OP SRL(T1, T1, 9)
-    EMIT_OP ANDI(T1, T1, 0x40) // V
-    EMIT_OP OR(S1, S1, T1)
+// Share these bodies in the space previously used by the emitter.
+// Keep each hot path on its own cache lines.
+.align 5
+jit_add_word:
+    andi t7, t7, 0xFF
+    sll t0, t8, 8
+    or t0, t0, t7
+    add t7, t0, a1
+    srl t8, t7, 8
+    andi s1, s1, 0xB6
+    xor t1, t0, a1
+    xor t1, t1, t7
+    andi t1, t1, 0x1000
+    srl t1, t1, 9
+    or s1, s1, t1
+    srl t1, t7, 16
+    or s1, s1, t1
+    xor t1, t7, t0
+    xor t2, t7, a1
+    and t1, t1, t2
+    srl t1, t1, 9
+    andi t1, t1, 0x40
+    or s1, s1, t1
+    andi t7, t7, 0xFF
+    slt t0, zero, t7
+    or t0, t0, t8
+    jr ra
+    andi a2, t0, 0xFF
 
-    // Emit code to set flags for the 16-bit result
-    EMIT_OP ANDI(T7, T7, 0xFF)
-    EMIT_OP SLT(T0, ZERO, T7)
-    EMIT_OP OR(T0, T0, T8)
-    la ra, finish_opcode
-    j queue_nz
-    li t1, T0
+.align 5
+.globl jit_ret_stack
+jit_ret_stack:
+    // Match RET's two successive reads even at 01FF -> 0200.
+    // Both addresses are always below the IPL and above all I/O.
+    andi a0, a0, 0xFF
+    ori a0, a0, 0x100
+    lui t1, %hi(apu_ram)
+    addu t1, t1, a0
+    addi s3, s3, -APU_CYCLE
+    lbu s0, %lo(apu_ram)(t1)
+    addi a0, a0, 1
+    addi s3, s3, -APU_CYCLE
+    lbu v0, %lo(apu_ram + 1)(t1)
+    addi s2, s2, 2
+    sll t0, v0, 8
+    jr ra
+    or s0, s0, t0
+
+.align 5
+.globl jit_read_direct
+jit_read_direct:
+    sll t0, s1, 3
+    andi t0, t0, 0x100
+    b apu_read8_ram
+    or a0, a0, t0
+
+    .space 64 // Preserve subsequent instruction addresses.
 
 .align 5
 apu_subw: // SUBW YA,op

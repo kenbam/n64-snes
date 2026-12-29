@@ -115,27 +115,56 @@ def continue_to_breakpoint(client: RSPClient, address: int, label: str) -> bytes
         set_breakpoint(client, address, False)
 
 
+def compact_reservations(elf: Path, symbols: argparse.Namespace) -> dict[int, int]:
+    """Resolve call targets from the same linked image as the cycle proof."""
+    from linked_cpu_regression import load_elf
+
+    _, linked = load_elf(elf)
+    for label in ("cpu_execute", "apu_poll_return", "jit_exit_nz", "compile_block", "apu_read8"):
+        if linked[label] != getattr(symbols, label):
+            raise ValueError(f"SPC700 proof ELF mismatch at {label}")
+    if "jit_ret_stack" not in linked:
+        return {}  # Legacy emitter.
+    return {
+        linked["jit_ret_stack"]: (10 - 2) * 4,
+        linked["jit_compare_a"]: (7 - 2) * 4,
+        linked["jit_add_word"]: (24 - 2) * 4,
+        linked["jit_read_direct"]: (4 - 2) * 4,
+    }
+
+
 def executable_block(code: bytes, start: int, symbols: argparse.Namespace) -> bytes:
     """Include the terminal J's delay slot but exclude unexecuted JIT capacity."""
     if (start | len(code)) & 3:
         raise ValueError("unaligned SPC700 block")
     # Only the block return uses J. Calls use JAL and conditional charges
-    # precede the return. The shared NZ exit reserves the previous inline
-    # extent, so a reused allocation can still contain old ADDIs after it.
+    # precede the return. Only count executed calls, never stale bytes
+    # remaining after the exit in a reused JIT allocation.
+    calls = getattr(symbols, "compact_calls", {})
+    reserved = 0
+    direct_z = False
     for offset in range(0, len(code), 4):
         word = int.from_bytes(code[offset : offset + 4], "big")
-        if word >> 26 != 2:
+        if calls and word in (0x10060003, 0x14060003):  # BEQ/BNE A2,zero,+3
+            direct_z = True
+        if word >> 26 not in (2, 3):
             continue
         target = ((start + offset + 4) & 0xF0000000) | ((word & 0x03FFFFFF) << 2)
+        if word >> 26 == 3:
+            reserved += calls.get(target, 0)
+            continue
         end = offset + 8
         debit = int.from_bytes(code[offset + 4 : end], "big")
         if end > len(code) or debit >> 16 != 0x2273:
             raise ValueError("missing ADDI s3,s3 in SPC700 return delay slot")
         if target == symbols.jit_exit_nz:
-            # The queued Z test consumes one of the nine reserved words.
-            if len(code) - end not in (32, 36):
+            # A direct Z branch omits the PSW mask. The older inline
+            # test used one extra word when no compact helpers were linked.
+            expected = ((40 if direct_z else 36),) if calls else (32, 36)
+            if len(code) - end - reserved not in expected:
                 raise ValueError("unexpected shared NZ return extent")
-        elif target not in (symbols.cpu_execute, symbols.apu_poll_return) or end != len(code):
+        elif (target not in (symbols.cpu_execute, symbols.apu_poll_return)
+              or direct_z or end + reserved != len(code)):
             raise ValueError("unexpected SPC700 return target or extent")
         return code[:end]
     raise ValueError("missing SPC700 return jump")
@@ -697,8 +726,14 @@ def main() -> int:
     parser.add_argument("--cpu-execute", type=parse_int, required=True)
     parser.add_argument("--apu-poll-return", type=parse_int, required=True)
     parser.add_argument("--jit-exit-nz", type=parse_int, required=True)
+    parser.add_argument("--jit-elf", type=Path, help="linked ELF for compact SPC700 blocks")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    # The CI symbol extractor reads this exact artifact. For a standalone
+    # run, pass --jit-elf explicitly or retain the old noncompact decoder.
+    linked = args.jit_elf or Path("artifacts/profile/build/sodium64.elf")
+    if args.jit_elf is not None or linked.is_file():
+        args.compact_calls = compact_reservations(linked, args)
 
     cases = [
         ("bra", bytes.fromhex("2ffe"), -84, 4, 8, 0x5A),

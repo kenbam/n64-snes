@@ -84,149 +84,100 @@
 .text
 .set noreorder
 
+// The CPU register fields live together in one aligned 16-byte
+// block. Use one base for the two accesses and advance the PC
+// between the load and use. No guest memory access occurs here.
+.macro TRANSFER load, store, src, dst, offset, target
+    INTERNAL 1
+    .set push
+    .set noat
+    lui $1, %hi(\src)
+    \load a0, %lo(\src + \offset)($1)
+    addi s7, s7, 1
+    j \target
+    \store a0, %lo(\dst + \offset)($1)
+    .set pop
+.endm
+
 .align 5
 cpu_tay8: // TAY (8-bit)
     // Transfer the accumulator to register Y and set flags (8-bit)
-    INTERNAL 1
-    lbu a0, accumulator + 1
-    sb a0, register_y + 1
-    j set_nz8
-    addi s7, s7, 1
+    TRANSFER lbu, sb, accumulator, register_y, 1, set_nz8
 
 .align 5
 cpu_tay16: // TAY (16-bit)
     // Transfer the accumulator to register Y and set flags (16-bit)
-    INTERNAL 1
-    lhu a0, accumulator
-    sh a0, register_y
-    j set_nz16
-    addi s7, s7, 1
+    TRANSFER lhu, sh, accumulator, register_y, 0, set_nz16
 
 .align 5
 cpu_tax8: // TAX (8-bit)
     // Transfer the accumulator to register X and set flags (8-bit)
-    INTERNAL 1
-    lbu a0, accumulator + 1
-    sb a0, register_x + 1
-    j set_nz8
-    addi s7, s7, 1
+    TRANSFER lbu, sb, accumulator, register_x, 1, set_nz8
 
 .align 5
 cpu_tax16: // TAX (16-bit)
     // Transfer the accumulator to register X and set flags (16-bit)
-    INTERNAL 1
-    lhu a0, accumulator
-    sh a0, register_x
-    j set_nz16
-    addi s7, s7, 1
+    TRANSFER lhu, sh, accumulator, register_x, 0, set_nz16
 
 .align 5
 cpu_tsx8: // TSX (8-bit)
     // Transfer the stack pointer to register X and set flags (8-bit)
-    INTERNAL 1
-    lbu a0, stack_ptr + 1
-    sb a0, register_x + 1
-    j set_nz8
-    addi s7, s7, 1
+    TRANSFER lbu, sb, stack_ptr, register_x, 1, set_nz8
 
 .align 5
 cpu_tsx16: // TSX (16-bit)
     // Transfer the stack pointer to register X and set flags (16-bit)
-    INTERNAL 1
-    lhu a0, stack_ptr
-    sh a0, register_x
-    j set_nz16
-    addi s7, s7, 1
+    TRANSFER lhu, sh, stack_ptr, register_x, 0, set_nz16
 
 .align 5
 cpu_tya8: // TYA (8-bit)
     // Transfer register Y to the accumulator and set flags (8-bit)
-    INTERNAL 1
-    lbu a0, register_y + 1
-    sb a0, accumulator + 1
-    j set_nz8
-    addi s7, s7, 1
+    TRANSFER lbu, sb, register_y, accumulator, 1, set_nz8
 
 .align 5
 cpu_tya16: // TYA (16-bit)
     // Transfer register Y to the accumulator and set flags (16-bit)
-    INTERNAL 1
-    lhu a0, register_y
-    sh a0, accumulator
-    j set_nz16
-    addi s7, s7, 1
+    TRANSFER lhu, sh, register_y, accumulator, 0, set_nz16
 
 .align 5
 cpu_txa8: // TXA (8-bit)
     // Transfer register X to the accumulator and set flags (8-bit)
-    INTERNAL 1
-    lbu a0, register_x + 1
-    sb a0, accumulator + 1
-    j set_nz8
-    addi s7, s7, 1
+    TRANSFER lbu, sb, register_x, accumulator, 1, set_nz8
 
 .align 5
 cpu_txa16: // TXA (16-bit)
     // Transfer register X to the accumulator and set flags (16-bit)
-    INTERNAL 1
-    lhu a0, register_x
-    sh a0, accumulator
-    j set_nz16
-    addi s7, s7, 1
+    TRANSFER lhu, sh, register_x, accumulator, 0, set_nz16
 
 .align 5
 cpu_txse: // TXS (emulation mode)
     // Transfer register X to the stack pointer (emulation mode)
-    INTERNAL 1
-    lbu a0, register_x + 1
-    sb a0, stack_ptr + 1
-    j cpu_execute
-    addi s7, s7, 1
+    TRANSFER lbu, sb, register_x, stack_ptr, 1, cpu_execute
 
 .align 5
 cpu_txs: // TXS
     // Transfer register X to the stack pointer
-    INTERNAL 1
-    lhu a0, register_x
-    sh a0, stack_ptr
-    j cpu_execute
-    addi s7, s7, 1
+    TRANSFER lhu, sh, register_x, stack_ptr, 0, cpu_execute
 
 .align 5
 cpu_txy8: // TXY (8-bit)
     // Transfer register X to register Y and set flags (8-bit)
-    INTERNAL 1
-    lbu a0, register_x + 1
-    sb a0, register_y + 1
-    j set_nz8
-    addi s7, s7, 1
+    TRANSFER lbu, sb, register_x, register_y, 1, set_nz8
 
 .align 5
 cpu_txy16: // TXY (16-bit)
     // Transfer register X to register Y and set flags (16-bit)
-    INTERNAL 1
-    lhu a0, register_x
-    sh a0, register_y
-    j set_nz16
-    addi s7, s7, 1
+    TRANSFER lhu, sh, register_x, register_y, 0, set_nz16
 
 .align 5
 cpu_tyx8: // TYX (8-bit)
     // Transfer register Y to register X and set flags (8-bit)
-    INTERNAL 1
-    lbu a0, register_y + 1
-    sb a0, register_x + 1
-    j set_nz8
-    addi s7, s7, 1
+    TRANSFER lbu, sb, register_y, register_x, 1, set_nz8
 
 .align 5
 cpu_tyx16: // TYX (16-bit)
     // Transfer register Y to register X and set flags (16-bit)
-    INTERNAL 1
-    lhu a0, register_y
-    sh a0, register_x
-    j set_nz16
-    addi s7, s7, 1
+    TRANSFER lhu, sh, register_y, register_x, 0, set_nz16
 
 .align 5
 cpu_tdc: // TDC
@@ -249,29 +200,17 @@ cpu_tcd: // TCD
 .align 5
 cpu_tsc: // TSC
     // Transfer the stack pointer to the accumulator and set flags
-    INTERNAL 1
-    lhu a0, stack_ptr
-    sh a0, accumulator
-    j set_nz16
-    addi s7, s7, 1
+    TRANSFER lhu, sh, stack_ptr, accumulator, 0, set_nz16
 
 .align 5
 cpu_tcse: // TCS (emulation mode)
     // Transfer the accumulator to the stack pointer (emulation mode)
-    INTERNAL 1
-    lbu a0, accumulator + 1
-    sb a0, stack_ptr + 1
-    j cpu_execute
-    addi s7, s7, 1
+    TRANSFER lbu, sb, accumulator, stack_ptr, 1, cpu_execute
 
 .align 5
 cpu_tcs: // TCS
     // Transfer the accumulator to the stack pointer
-    INTERNAL 1
-    lhu a0, accumulator
-    sh a0, stack_ptr
-    j cpu_execute
-    addi s7, s7, 1
+    TRANSFER lhu, sh, accumulator, stack_ptr, 0, cpu_execute
 
 .align 5
 cpu_lda8: // LDA op (8-bit)
@@ -343,17 +282,25 @@ cpu_sta8: // STA op (8-bit)
     // Store the accumulator to memory (8-bit)
     lbu a1, accumulator + 1
 store8:
-    MEM_WRITE8
+    // Keep guest stores out of branch delay slots, including both
+    // halves of the word write below. Delay only the register tail.
+    sb a1, 0(s0)
     j cpu_execute
-    nop
+    addi s5, s5, -RAM_CYCLE
+    .space 4
 
 cpu_sta16: // STA op (16-bit)
     // Store the accumulator to memory (16-bit)
     lhu a1, accumulator
 store16:
-    MEM_WRITE16
+    move a2, a1
+    sb a1, 0(s0)
+    addi s5, s5, -RAM_CYCLE * 2
+    srl a1, a2, 8
+    sb a1, 1(s0)
     j cpu_execute
-    nop
+    move a1, a2
+    .space 4
 
 cpu_stx8: // STX op (8-bit)
     // Store register X to memory (8-bit)

@@ -44,16 +44,17 @@
 // A nonnegative halfword selects a pixel from the current character.
 // Negative halfwords carry the map key. Only a change needs a second
 // load from the parallel array of character offsets.
-// Shift the keys in A50 by one pixel using the preceding group's last
-// key in A4E. Save all eight offsets in A30 for the slow path.
+// Seed the first group's comparison with the sentinel from A4E.
+// Later groups carry lane seven in v12 and replace just lanes 1..7
+// with the first seven keys from A50. A30 holds the pixel offsets.
 .macro compare_lanes
-    sqv $v05, 0, 16, s7
+    sqv $v05, 0, 48, s0
     vor $v17, $v05, $v15, 15
     lqv $v12, 0, 0, s5
     lrv $v12, 0, 16, s5
-    ssv $v05, 14, 0, s5
     veq $v12, $v05, $v12, 0
     vmrg $v13, $v07, $v17, 0
+    vor $v12, $v14, $v05, 15
 .endm
 
 .data
@@ -68,25 +69,37 @@ project:
     lw s4, VRAM_ADDRS
     addiu s2, s2, 0x6000
     addiu s3, s2, 0x2000
-    // Borrow the non-persistent tile workspace and spill dirty flags,
-    // OAM and decode scratch while the map and character caches are live.
+    // The extra six slots overlap command storage. Wait for the prior
+    // RDP list to drain before borrowing it. The CPU publishes after HALT.
+wait_prior_list:
+    mfc0 t0, COP0_DP_STATUS
+    andi t0, t0, 0x740
+    bnez t0, wait_prior_list
     ori s8, zero, 0xf000
     addu s8, s8, s3
+    // The overlay and its DMA helpers run above 13A8. Preserve the
+    // extra 800 bytes in the inactive prefix, including nonzero data.
+    li a0, 0x1000
+    addiu a1, s8, 0x720
+    .word 0x0c0007d1 // jal dma_read
+    li a2, 0x31f
     li a0, VRAM_TABLE
     move a1, s8
     .word 0x0c0007c3 // jal dma_write
-    li a2, MODE7_BOUNDS - VRAM_TABLE - 1
-    li t0, -1
-    li t1, 0x900
-    li t2, 0xa10
+    li a2, 0xe80 - VRAM_TABLE - 1
+    // The 128 map tags fit in AE0..B5F. A valid tag is a negative
+    // signed byte. The character tags in A70..AA5 are unsigned IDs
+    // in halfwords and use FFFF for empty. Neither reaches MODE7_BOUNDS.
+    vxor $v14, $v14, $v14, 0
+    li t1, 0xae0
+    li t2, MODE7_BOUNDS
+    vnor $v13, $v14, $v14, 0
 clear_tags:
-    sw t0, 0(t1)
-    sw t0, 4(t1)
-    sw t0, 8(t1)
+    sqv $v13, 0, -128, t1
     addiu t1, t1, 16
     bne t1, t2, clear_tags
-    sw t0, -4(t1)
-    li s7, 0xa40
+    sqv $v14, 0, -16, t1
+    li s7, -32641 // Sign-extended exterior descriptor 807F
     li s5, 0xa4e
     li a3, -1
     // Read length minus one for map blocks and full characters.
@@ -101,26 +114,24 @@ clear_tags:
     sw t1, 0xa44
     sw t2, 0xa48
     sw t3, 0xa4c
-    li t0, 0x00000100
-    li t1, 0x02000300
-    li t2, 0x04000500
-    li t3, 0x06000700
+    li t0, 0x00010203
+    li t1, 0x04050607
     sw t0, 0xa50
     sw t1, 0xa54
-    sw t2, 0xa58
-    sw t3, 0xa5c
-    li t0, 0x08000800
-    sw t0, 0xa60
-    sw t0, 0xa64
-    sw t0, 0xa68
-    sw t0, 0xa6c
     lqv $v15, 0, 32, s0
-    lqv $v18, 0, 48, s0
-    lqv $v19, 0, 64, s0
+    lpv $v18, 0, 48, s0
+    // Double the 0x400 lane and broadcast it for the eight-pixel stride.
+    vaddc $v19, $v18, $v18, 0
+    vor $v19, $v14, $v19, 12
     // Preserve the gather register in the slot just consumed by v19.
     sqv $v20, 0, 64, s0
-    vxor $v14, $v14, $v14, 0
-    // Consume the alignment gap just once, before the first row.
+    // Sixteen entries point at 100..5FF and B80..E7F. Each byte
+    // is a halfword tag offset and six bits below the data address.
+    spv $v18, 8, 144, s0
+    li t0, 0x10122a2c
+    sw t0, 0xab8
+    li t0, 0x2e303234
+    sw t0, 0xabc
     .org 0x108
 line:
     li a0, 0xa10
@@ -221,11 +232,11 @@ lane5:
     bltzal t2, fetch
     addu t3, s6, t2
 lane6:
-    sqv $v05, 0, 16, s7
-    lqv $v12, 0, 0, s5
+    sqv $v05, 0, 48, s0
     lrv $v12, 0, 16, s5
     lbv $v20, 6, 0, t3
     addiu gp, gp, 8
+    nop // Preserve the link address used to select the lane-seven offset.
 
     bltzal t4, fetch
     addu t3, s6, t4
@@ -233,10 +244,10 @@ lane7:
     veq $v12, $v05, $v12, 0
     lbv $v20, 7, 0, t3
     vmrg $v13, $v07, $v17, 0
-    ssv $v05, 14, 0, s5
     sqv $v07, 0, 16, s0
-    sqv $v13, 0, 0, s0
+    vor $v12, $v14, $v05, 15
     sdv $v20, 0, 248, gp
+    sqv $v13, 0, 0, s0
     lh t2, 0xa20
     bnez gp, group
     lh t4, 0xa22
@@ -254,7 +265,16 @@ lane7:
     li a0, VRAM_TABLE
     move a1, s8
     .word 0x0c0007d1 // jal dma_read
-    li a2, MODE7_BOUNDS - VRAM_TABLE - 1
+    li a2, 0xe80 - VRAM_TABLE - 1
+    // Restore the queue tail first, then the shared 1000..131F
+    // code from the main image before returning to the common prefix.
+    li a0, 0x1000
+    addiu a1, s8, 0x720
+    .word 0x0c0007c3 // jal dma_write
+    li a2, 0x31f
+    lw a1, OVERLAY_MAIN_SRC
+    .word 0x0c0007d1 // jal dma_read
+    addiu a1, a1, -0x3a8
     li a0, TILE_TABLE
     .word 0x0800041d // j resume_dirty
     li a2, 1023
@@ -262,54 +282,57 @@ lane7:
 fetch:
     // Undo the delay-slot addition to recover the signed map key.
     subu t1, t3, s6
-    andi t6, t1, 1
-    bnez t6, exterior
+    beq t1, s7, exterior
     srl t6, t1, 5
-    // Each pair of tag bytes covers eight cached map bytes.
-    xor t6, t6, t1
+    // Add the row to the 8-byte line number modulo 128. At fixed
+    // signed row tag this permutes the lines and keeps all byte offsets.
     andi t6, t6, 0x3f8
-    srl t5, t6, 2
-    lhu t0, 0x900(t5)
-    andi t7, t1, 0x7ff8
-    andi t3, t1, 6
-    beq t0, t7, map_hit
-    addu t3, t3, t6
-    addiu a0, t6, 0x500
+    addu t3, t6, t1
+    andi t3, t3, 0x3ff
+    srl t5, t3, 3
+    lb t0, 0xae0(t5)
+    sra t6, t1, 8
+    andi a2, ra, 0xfe0
+    beq t0, t6, character
+    // No map DMA is live. A miss discards this byte and reloads it
+    // only after the transfer completes. SP addresses ignore bits 0..2.
+    lbu t7, 0x601(t3)
+    addiu a0, t3, 0x600
+    andi a1, t1, 0x7ff8
     mtc0 a0, COP0_DMA_SPADDR
-    addu a1, s4, t7
+    addu a1, s4, a1
     mtc0 a1, COP0_DMA_RAMADDR
     mtc0 t8, COP0_DMA_READ
-    sh t7, 0x900(t5)
+    sb t6, 0xae0(t5)
 1:
     mfc0 t0, COP0_DMA_BUSY
     bnez t0, 1b
     nop
 map_hit:
-    lbu t7, 0x501(t3)
+    lbu t7, 0x601(t3)
 character:
     // Links 157c 1598 15b4 15d0 15ec 1608 1624 1640 select offsets
     // A30..A3E. The linked row test checks every branch and its delay slot.
-    andi a2, ra, 0xfe0
     srl a2, a2, 4
     lhu a2, (0xa30 - 0x56)(a2)
-    // Neighboring map entries often reference the same character. Only
-    // this path can replace a character, so s6 still addresses the last one.
-    beq t7, a3, return_texel
-    move a3, t7
-    srl t6, t7, 2
-    xor t6, t6, t7
-    andi t6, t6, 7
-    sll t6, t6, 1
-    lhu t0, 0xa00(t6)
+    // Return directly when the previous character is still selected.
+    bne t7, a3, select_character
+    andi t6, t7, 15
+    jr ra
+    addu t3, s6, a2
+select_character:
+    lbu t6, 0xab0(t6)
+    sll a1, t7, 7
+    addu a1, s4, a1
+    lhu t0, 0xa70(t6)
     sll s6, t6, 6
     addiu s6, s6, 0x100
     beq t0, t7, return_texel
-    sll a1, t7, 7
+    move a3, t7
     mtc0 s6, COP0_DMA_SPADDR
-    addu a1, s4, a1
     mtc0 a1, COP0_DMA_RAMADDR
     mtc0 t9, COP0_DMA_READ
-    sh t7, 0xa00(t6)
+    sh t7, 0xa70(t6)
 1:
     mfc0 t0, COP0_DMA_BUSY
     bnez t0, 1b
@@ -318,6 +341,7 @@ return_texel:
     jr ra
     addu t3, s6, a2
 exterior:
+    andi a2, ra, 0xfe0
     b character
     move t7, zero
 

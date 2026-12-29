@@ -160,16 +160,63 @@ hdma_next:
     // Indexed channel bases share a signed-high bank (linker asserted).
     // TLB refills can clobber a0/t0-t3; keep t4/t5 live for the transfer.
     lui t4, %hi(dmapx)
+    addu t5, t4, t1
     addu t4, t4, s1
     lbu v1, %lo(ntrlx)(t4)
-    lui t5, %hi(dastbx)
-    addu t5, t5, t1
+    lbu t7, %lo(dmapx)(t4)
     addiu v1, v1, -1
     sb v1, %lo(ntrlx)(t4)
     andi t1, v1, 0x7F
-    bnez t1, same_entry
-    lbu t7, %lo(dmapx)(t4)
+    beqz t1, hdma_new_entry
+    andi t1, v1, 0x80
+    beqz t1, hdma_end
+    andi t0, t7, 0xC3
 
+    // A continuing indirect transfer to M7A-D in modes 2 and 6 has
+    // a known length and a live DAS. Do not bypass a table reload.
+    bne t0, 0x42, hdma_active
+    andi t8, t7, 7
+    lbu t6, %lo(bbadx)(t4)
+    lw s2, %lo(dastbx)(t5)
+    addiu t6, t6, -0x1B
+    li t9, 2
+    sltiu t0, t6, 4
+    addiu t1, s2, 2
+    sh t1, %lo(dastbx + 2)(t5)
+    // The same two-byte unit also applies to other ports. Their
+    // individual write handlers must still run in bus order.
+    beqz t0, hdma_generic_ready
+    sll t6, t6, 1
+
+hdma_matrix:
+    // Two consecutive writes replace one complete M7A-D word. I/O is
+    // disabled on the source bus during HDMA, so the first latch and
+    // intermediate product cannot be observed. Keep the two reads
+    // in order, in v0 and outside delay slots for the TLB handlers.
+    MEM_READ8 0(s2)
+    move t4, v0
+    MEM_READ8 1(s2)
+    // Linker-checked signed high half for the paired PPU stores.
+    lui t0, %hi(m7a)
+    addu t1, t0, t6
+    sb t4, %lo(m7a + 1)(t1)
+    sb v0, %lo(m7a)(t1)
+    sb v0, %lo(m7_old)(t0)
+    li t2, 1
+    sb t2, %lo(sect_status)(t0)
+    sltiu t2, t6, 4
+    beqz t2, hdma_end
+    addiu s2, s2, 2
+
+    // Only A and B refresh the signed 16 by 8 product.
+    lh t1, %lo(m7a)(t0)
+    lb t2, %lo(m7a + 2)(t0)
+    mult t1, t2
+    mflo t1
+    b hdma_end
+    sw t1, %lo(mpy)(t0)
+
+hdma_new_entry:
     // Only a table reload needs the current direct pointer here.
     // dma_time.S counts the time of reading the counter.
     lw s2, %lo(a2abx)(t5)
@@ -183,14 +230,9 @@ hdma_next:
     addiu s2, s2, 1
     sw s2, %lo(a2abx)(t5)
     beqz v0, hdma_disable
-    ori v1, v1, 0x80
-
-same_entry:
-    // Skip mode and length setup for lines with no transfer.
-    andi t1, v1, 0x80
-    beqz t1, hdma_end
-    andi t1, t7, 7
-    lbu t9, unit_lengths(t1)
+    andi t8, t7, 7 // Reloaded counters have zero low bits in v1.
+hdma_active:
+    lbu t9, unit_lengths(t8)
     andi t0, t7, 0x40
     bnez t0, hdma_indir
     andi t1, v1, 0x7F
@@ -215,9 +257,7 @@ indir_increment:
     sh t1, %lo(dastbx + 2)(t5)
 
 hdma_ready:
-    andi t3, t7, 0x80
-    bnez t3, hdma_generic_ready
-    andi t0, t7, 3
+    andi t0, t7, 0x83
     // Modes 2 and 6 send both bytes to a single port.
     bne t0, 2, hdma_generic_ready
     lbu t6, %lo(bbadx)(t4)
@@ -227,10 +267,10 @@ hdma_ready:
     sll t6, t6, 1
 
 hdma_generic_ready:
+    andi t3, t7, 0x80
     // Only the generic byte routes consume the mode offset table.
     // The paired affine matrix path already knows its exact two-byte port.
-    andi t1, t7, 7
-    sll t2, t1, 2
+    sll t2, t8, 2
     la t8, transfer_modes
     bnez t3, hio_cpu
     addu t8, t8, t2
@@ -274,54 +314,28 @@ hio_cpu:
     b hdma_end
     nop
 
-hdma_matrix:
-    // Two consecutive writes replace one complete M7A-D word. I/O is
-    // disabled on the source bus during HDMA, so the first latch and
-    // intermediate product cannot be observed. Keep the two reads
-    // in order, in v0 and outside delay slots for the TLB handlers.
-    MEM_READ8 0(s2)
-    move t4, v0
-    MEM_READ8 1(s2)
-    la t0, m7a
-    addu t1, t0, t6
-    sb t4, 1(t1)
-    sb v0, 0(t1)
-    sb v0, m7_old
-    li t2, 1
-    sb t2, sect_status
-    sltiu t2, t6, 4
-    beqz t2, hdma_end
-    addiu s2, s2, 2
-
-    // Only A and B refresh the signed 16 by 8 product.
-    lh t1, 0(t0)
-    lb t2, 2(t0)
-    mult t1, t2
-    mflo t1
-    lui t0, %hi(mpy)
-    b hdma_end
-    sw t1, %lo(mpy)(t0)
-
 hdma_disable:
     // Disable an HDMA channel for the rest of the frame
-    lbu t0, hdma_mask
-    lbu t1, end_mask
+    // The two masks share a 16-byte aligned DMA state record.
+    lui t3, %hi(hdma_mask)
+    lbu t0, %lo(hdma_mask)(t3)
+    lbu t1, %lo(end_mask)(t3)
     li t2, 1
     sll t2, t2, s1
     or t1, t1, t2
-    sb t1, end_mask
+    sb t1, %lo(end_mask)(t3)
     xori t1, t1, 0xFF
     and t0, t0, t1
-    sb t0, hdma_mask
+    sb t0, %lo(hdma_mask)(t3)
 
 hdma_end:
     // Move to the next channel until no more are enabled
     srl s0, s0, 1
     bnez s0, hdma_next
     addi s1, s1, 1
-    sb zero, io_disable
+    lui t0, %hi(io_disable)
     jr gp
-    nop
+    sb zero, %lo(io_disable)(t0)
 
 
 .align 5

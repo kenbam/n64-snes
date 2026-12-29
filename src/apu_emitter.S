@@ -26,6 +26,7 @@
 .globl jit_charge_cycles
 .globl jit_emit_runtime_cycles
 .globl compile_block
+.globl reset_buffer
 .globl finish_opcode
 .globl finish_block
 .globl next_opcode
@@ -510,14 +511,14 @@ full_address: // t3: opcode, t4: SPC700 register address
     j emit_op
     or t0, t0, t3
 
-// Keep the allocator's exact prior extent. Seven NZ operations and
-// two stores moved out of line. The Z test consumes one of those words.
-// Preserve the original overflow decision before publishing any lookup.
+// The shared exit replaced seven NZ operations and two stores. A queued
+// zero test now also omits the original one-word PSW mask. Preserve the
+// allocator extent and overflow decision before publishing any lookup.
 emit_exit_debit:
-    andi t1, s1, FLAG_NZ
-    beqz t1, emit_op
     move t5, ra
     jal emit_op
+    andi t1, s1, FLAG_NZ
+    beqz t1, restore_compact_space
     andi t1, s1, FLAG_EXIT_Z
     b reserve_exit_space
     srl t1, t1, 10
@@ -539,11 +540,11 @@ do_lx:
 
 reserve_exit_space:
     addiu a1, a1, 9 * 4
-    subu a1, a1, t1
+    addu a1, a1, t1
     sltu t1, a1, a2
     beqz t1, reset_buffer
     nop
-    jr t5
+    b restore_compact_space
     nop
 
 .align 5
@@ -575,6 +576,15 @@ do_la:
     la t4, apu_accum
     j full_address
     nop
+
+// Compact sequences lower the effective limit by every word saved.
+// Restore the exact allocator extent before publishing the next pointer.
+restore_compact_space:
+    li t1, ROM_BUFFER
+    subu t1, t1, a2
+    addu a1, a1, t1
+    jr t5
+    li a2, ROM_BUFFER
 
 .align 5
 load_stack:
@@ -672,6 +682,7 @@ emit_jal: // t0: target
     bne t0, t1, emit_jal_encode
     nop
 
+.globl emit_jal_guest_bus
 emit_jal_guest_bus:
     lw t1, jit_block_cycles
     addiu t1, t1, 1

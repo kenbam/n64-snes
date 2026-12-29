@@ -45,6 +45,33 @@
 .text
 .set noreorder
 
+// Only form the register base *after* the final guest access. The
+// high-byte load and the data bank/index loads all have independent
+// work before use. Keep both guest addresses, cycle debits and v0.
+// The index and data bank are in one aligned 16-byte CPU register block.
+.macro READ_BANKED addr, index=0, internal=0
+    lbu v0, 0 + \addr
+    FAST_ROM 4
+    addi s5, s5, -RAM_CYCLE * 2 - \internal * INTERNAL_CYCLE
+    move a2, v0
+    lbu v0, 1 + \addr
+    lui s0, %hi(data_bank)
+    sll v0, v0, 8
+    .ifc \index,0
+    lw s0, %lo(data_bank)(s0)
+    or v0, v0, a2
+    add s0, s0, v0
+    .else
+    lhu t0, %lo(\index)(s0)
+    or v0, v0, a2
+    lw s0, %lo(data_bank)(s0)
+    add t0, t0, v0
+    add s0, s0, t0
+    .endif
+    jr gp
+    addi s7, s7, 3
+.endm
+
 .align 5
 cpu_im8: // #nn
     // Get the address of the 8-bit immediate value
@@ -88,11 +115,11 @@ cpu_drx: // nn,X
     subu s5, s5, t1
 #endif
     lhu t0, register_x
+    addi s7, s7, 2
     add t0, t0, v0
     add s0, s8, t0
-    andi s0, s0, 0xFFFF
     jr gp
-    addi s7, s7, 2
+    andi s0, s0, 0xFFFF
 
 .align 5
 cpu_dry: // nn,Y
@@ -103,11 +130,11 @@ cpu_dry: // nn,Y
     subu s5, s5, t1
 #endif
     lhu t0, register_y
+    addi s7, s7, 2
     add t0, t0, v0
     add s0, s8, t0
-    andi s0, s0, 0xFFFF
     jr gp
-    addi s7, s7, 2
+    andi s0, s0, 0xFFFF
 
 .align 5
 cpu_drs: // nn,S
@@ -121,22 +148,12 @@ cpu_drs: // nn,S
 .align 5
 cpu_abs: // nnnn
     // Get the 16-bit immediate value added to the data bank as an address
-    FETCH16 1(s7)
-    lw s0, data_bank
-    add s0, s0, v0
-    jr gp
-    addi s7, s7, 3
+    READ_BANKED 1(s7)
 
 .align 5
 cpu_abx: // nnnn,X
     // Get the 16-bit immediate value plus register X added to the data bank as an address
-    FETCH16 1(s7), internal=1
-    lhu t0, register_x
-    add t0, t0, v0
-    lw s0, data_bank
-    add s0, s0, t0
-    jr gp
-    addi s7, s7, 3
+    READ_BANKED 1(s7), register_x, internal=1
 
 .align 5
 cpu_idl: // [nn]
@@ -257,13 +274,7 @@ cpu_isy: // (nn,S),Y
 .align 5
 cpu_aby: // nnnn,Y
     // Get the 16-bit immediate value plus register Y added to the data bank as an address
-    FETCH16 1(s7), internal=1
-    lhu t0, register_y
-    add t0, t0, v0
-    lw s0, data_bank
-    add s0, s0, t0
-    jr gp
-    addi s7, s7, 3
+    READ_BANKED 1(s7), register_y, internal=1
 
 .align 5
 cpu_idy: // (nn),Y

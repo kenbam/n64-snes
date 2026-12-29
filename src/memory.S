@@ -65,6 +65,8 @@ io_disable: .byte 0
 
 .align 4
 dsp1_reads: .word read_dsp1dr, read_dsp1sr
+.globl dsp1_write_table_link
+dsp1_write_table_link:
 dsp1_writes: .word write_dsp1dr, write_unk
 
 .align 4
@@ -639,41 +641,63 @@ pi_wait:
 #endif
     nop
 
+// The TLB handler has already ruled out ordinary memory. Keep the
+// disabled-I/O return before any decode. With the bank stripped, a signed
+// test of address - $6000 selects exactly the cartridge-port range.
+// k1 is exception scratch, valid only until ERET. The port pointers and
+// io_disable share the same signed upper base in all linker configurations.
+.macro IO_ROUTE prefix, kind, table, paired
 .align 5
-tlbl_io:
-    // Check if I/O is disabled and set the return address to the next opcode
-    lbu t0, io_disable
+\prefix\()_io:
+    lui k1, %hi(io_disable)
+    lbu t0, %lo(io_disable)(k1)
     mfc0 k0, $14 // EPC
-    bnez t0, tlbl_skip
+    bnez t0, \prefix\()_skip
     addi ra, k0, 4
-
-    // Look up an I/O read function if no memory is mapped
     andi a0, a0, 0xFFFF
-    addi t0, a0, -0x2100
-    bgeu t0, 0x2800 - 0x2100, tlbl_high
+    .set push
+    .set noat
+    addiu t0, a0, -0x6000
+    bgez t0, \prefix\()_unk
+    addiu k0, a0, -0x2100
+    sltiu $1, k0, 0x700
+    bnez $1, .L\prefix\()_low
+    addiu t0, a0, -0x4000
+\prefix\()_high:
+    sltiu $1, t0, 0x380
+    beqz $1, .L\prefix\()_hole
     sll t0, t0, 2
-    lw k0, read_iomap(t0)
+    lui k0, %hi(\kind\()_iomap_high)
+    addu k0, k0, t0
+    lw k0, %lo(\kind\()_iomap_high)(k0)
 
-tlbl_ret:
-    // Return to a function and adjust cycle count for an I/O read
+\prefix\()_ret:
     mtc0 k0, $14 // EPC
     addi s5, s5, RAM_CYCLE - IO_CYCLE
-    nop
+    li $1, 1 // Original range result for high I/O, the gap and DSP-1.
     eret
+    .set pop
 
-tlbl_unk:
-    // Use a DSP-1 read function if enabled, or fall back to an unknown I/O read
-    la k0, read_unk
-    addi t0, a0, -0x6000
-    bgeu t0, 0xA000, tlbl_ret
-    sltiu t1, t0, 0x2000 // HiROM
+\prefix\()_unk:
+    // Preserve the HiROM and LoROM selectors and the real handler table.
+    sltiu t1, t0, 0x2000
     sll t1, t1, 1
     sll t0, t0, t1
     srl t0, t0, 12
     andi t0, t0, 0x4
-    lw k0, dsp1_reads(t0)
+    addu k1, k1, t0
+    lw k0, %lo(\table)(k1)
+    .if \paired
     j dsp1_read_pair_dispatch
+    .else
+    b \prefix\()_ret
+    .endif
     nop
+
+    .space 8
+.endm
+
+    IO_ROUTE tlbl, read, dsp1_reads, 1
 
 tlbl_skip:
     // Ignore I/O reads if disabled
@@ -726,41 +750,7 @@ tlbs_exception:
     mtc0 k0, $0 // Index
     eret
 
-.align 5
-tlbs_io:
-    // Check if I/O is disabled and set the return address to the next opcode
-    lbu t0, io_disable
-    mfc0 k0, $14 // EPC
-    bnez t0, tlbs_skip
-    addi ra, k0, 4
-
-    // Look up an I/O write function if no memory is mapped
-    andi a0, a0, 0xFFFF
-    addi t0, a0, -0x2100
-    bgeu t0, 0x2800 - 0x2100, tlbs_high
-    sll t0, t0, 2
-    lw k0, write_iomap(t0)
-
-tlbs_ret:
-    // Return to a function and adjust cycle count for an I/O write
-    mtc0 k0, $14 // EPC
-    addi s5, s5, RAM_CYCLE - IO_CYCLE
-    nop
-    eret
-
-tlbs_unk:
-    // Use a DSP-1 write function if enabled, or fall back to an unknown I/O write
-    la k0, write_unk
-    addi t0, a0, -0x6000
-    bgeu t0, 0xA000, tlbs_ret
-    sltiu t1, t0, 0x2000 // HiROM
-    sll t1, t1, 1
-    sll t0, t0, t1
-    srl t0, t0, 12
-    andi t0, t0, 0x4
-    lw k0, dsp1_writes(t0)
-    b tlbs_ret
-    nop
+    IO_ROUTE tlbs, write, dsp1_writes, 0
 
 tlbs_skip:
     // Ignore I/O writes if disabled
@@ -859,23 +849,34 @@ write_wmaddh: // a1: value
     nop
 
 .pushsection .text.io_high, "ax", @progbits
-// The incoming offset from $2100 is already scaled by four. Preserve
-// the original DSP-1 fallback and register contract outside the gap.
+// Low I/O already has the unscaled table index in k0. Keep a local
+// exception return for this path and for unknown addresses, whose
+// scalar range test leaves $1 clear. The gap retains its own offset.
 .macro IO_HIGH prefix, kind
-\prefix\()_high:
-    addiu t0, a0, -0x4000
-    bgeu t0, 0x380, .Loutside\@
-    sll t0, t0, 2
-    lw k0, \kind\()_iomap_high(t0)
-    b \prefix\()_ret
+    .set push
+    .set noat
+.L\prefix\()_low:
+    sll t0, k0, 2
+    lui k0, %hi(\kind\()_iomap)
+    addu k0, k0, t0
+    lw k0, %lo(\kind\()_iomap)(k0)
+.Lreturn\@:
+    mtc0 k0, $14 // EPC
+    addi s5, s5, RAM_CYCLE - IO_CYCLE
     nop
-.Loutside\@:
+    eret
+
+.L\prefix\()_hole:
     addiu t0, a0, -0x2800
-    bgeu t0, 0x1800, \prefix\()_unk
-    nop
-    la k0, \kind\()_unk
-    b \prefix\()_ret
-    nop
+    sltiu $1, t0, 0x1800
+    lui k0, %hi(\kind\()_unk)
+    bnez $1, \prefix\()_ret
+    addiu k0, k0, %lo(\kind\()_unk)
+    move t1, zero
+    b .Lreturn\@
+    addiu t0, a0, -0x6000
+    .set pop
+    .space 4
 .endm
     IO_HIGH tlbl, read
     IO_HIGH tlbs, write

@@ -26,14 +26,15 @@ dsp1_pair_certified:
     nop
     la k1, read_dsp1dr
     beq k0, k1, dsp1_pair_data_select
-    nop
-    la k0, dsp1_pair_status
+    lui k0, %hi(dsp1_pair_status)
     j tlbl_ret
-    nop
+    addiu k0, k0, %lo(dsp1_pair_status)
+    .space 8
 dsp1_pair_data_select:
-    la k0, dsp1_pair_data
+    lui k0, %hi(dsp1_pair_data)
     j tlbl_ret
-    nop
+    addiu k0, k0, %lo(dsp1_pair_data)
+    .space 4
 dsp1_pair_scalar:
     j tlbl_ret
     nop
@@ -45,30 +46,41 @@ dsp1_pair_data:
     andi t0, a0, 0x1400 // only ordinary DRC=0/DRS=0 low phase is collapsible
     bnez t0, dsp1_pair_data_scalar
     nop
-    lbu a2, dsp1_dr + 1 // actual low byte; cannot advance DSP command
+    .set push
+    .set noat
+    lui $1, %hi(dsp1_dr)
+    lbu a2, %lo(dsp1_dr + 1)($1)
     ori a0, a0, 0x1000
-    sh a0, dsp1_sr // original low access toggles DRS
+    sh a0, %lo(dsp1_sr)($1)
     addiu s5, s5, -RAM_CYCLE - IO_CYCLE
-    lbu v0, dsp1_dr // actual high byte
-    addiu ra, ra, 12 // second load continuation; original word merge follows
+    lbu v0, %lo(dsp1_dr)($1)
+    .set pop
     j dsp1_execute
-    nop
+    addiu ra, ra, 12 // second load continuation; original word merge follows
+    .space 12
 dsp1_pair_data_scalar:
     j read_dsp1dr
     nop
 // Preserve both status toggles, both ordered reads and the actual byte order
 // even if the first status toggle is 1. No DSP data/command state advanced.
 dsp1_pair_status:
-    lbu t0, sr_toggle
+    .set push
+    .set noat
+    lui $1, %hi(sr_toggle)
+    lbu t0, %lo(sr_toggle)($1)
     xori t0, t0, 1
-    sb t0, sr_toggle
-    lbu a2, dsp1_sr(t0)
+    sb t0, %lo(sr_toggle)($1)
+    addu a2, $1, t0
+    lbu a2, %lo(dsp1_sr)(a2)
     addiu s5, s5, -RAM_CYCLE - IO_CYCLE
     xori t0, t0, 1
-    sb t0, sr_toggle
-    lbu v0, dsp1_sr(t0)
+    sb t0, %lo(sr_toggle)($1)
+    addu v0, $1, t0
+    lbu v0, %lo(dsp1_sr)(v0)
+    .set pop
     addiu a0, a0, 1
     addiu ra, ra, 12
     jr ra
     nop
+    .space 16
 .popsection

@@ -28,6 +28,8 @@
 
 .align 4
 cmd_func: .word 0
+.globl dsp1_count_link
+dsp1_count_link:
 cmd_count: .word 0
 dsp1_sr: .hword 0x8400
 dsp1_dr: .hword 0x80
@@ -35,6 +37,8 @@ sr_toggle: .byte 0
 
 .align 4
 input_buf: .hword 0:8
+.globl dsp1_output_link
+dsp1_output_link:
 output_buf: .hword 0:8
 matrix_a: .hword 0:9
 matrix_b: .hword 0:9
@@ -228,42 +232,53 @@ dsp1_execute: // a0: status
     jr v1
 
 check_input:
-    // Do nothing unless the upper byte was accessed
-    xori a0, a0, 0x1000 // DRS
-    sh a0, dsp1_sr
-    andi t0, a0, 0x1000 // DRS
+    // The SR, counters and input block share a signed upper base.
+    // All accesses below are to resident CPU data. No guest memory
+    // or handler call is allowed between the base and its final use.
+    xori a0, a0, 0x1000 // DRS, also the preceding return delay slot
+    .set push
+    .set noat
+    lui $1, %hi(dsp1_sr)
+    andi t0, a0, 0x1000
     bnez t0, skip_cmd
-    nop
+    sh a0, %lo(dsp1_sr)($1)
 
-    // Write a value to the input buffer if there's anything to send
-    lhu t0, cmd_count + 0
+    // Continue only after receiving the upper byte.
+    lhu t0, %lo(cmd_count)($1)
     beqz t0, check_output
     addi t0, t0, -1
-    sh t0, cmd_count + 0
-    lhu t1, dsp1_dr
+    sh t0, %lo(cmd_count)($1)
+    lhu t1, %lo(dsp1_dr)($1)
     sll t0, t0, 1
-    sh t1, input_buf(t0)
-
-    // Execute a command once all input has been sent
-    bnez t0, skip_cmd
+    addu $1, $1, t0
+    beqz t0, loop_cmd
+    sh t1, %lo(input_buf)($1)
+    .set pop
+    jr v1
     nop
+    .space 16
 loop_cmd:
     lw t0, cmd_func
     jr t0
     nop
 
 check_output:
-    // Read a value from the output buffer if there's anything to receive
+    // Keep this entry self-contained for DSP commands returning here.
     lhu t0, cmd_count + 2
     beqz t0, check_cmd
     addi t0, t0, -1
-    sh t0, cmd_count + 2
+    .set push
+    .set noat
+    lui $1, %hi(cmd_count + 2)
+    sh t0, %lo(cmd_count + 2)($1)
     sll t0, t0, 1
     andi t0, t0, 0xE
-    lhu t1, output_buf(t0)
-    sh t1, dsp1_dr
+    addu t1, $1, t0
+    lhu t1, %lo(output_buf)(t1)
     jr v1
-    nop
+    sh t1, %lo(dsp1_dr)($1)
+    .set pop
+    .space 12
 
 check_cmd:
     // Check if running a raster command, or if an end value was sent
@@ -1665,24 +1680,34 @@ read_dsp1sr: // v0: value
 .align 5
 read_dsp1dr: // v0: value
     // Read from the data register's low or high byte and run the DSP1
-    lhu a0, dsp1_sr
+    .set push
+    .set noat
+    lui v0, %hi(dsp1_sr)
+    lhu a0, %lo(dsp1_sr)(v0)
     andi t0, a0, 0x1000 // DRS
     srl t0, t0, 12
     xori t0, t0, 0x1
-    lbu v0, dsp1_dr(t0)
+    addu v0, v0, t0
     j dsp1_execute
-    nop
+    lbu v0, %lo(dsp1_dr)(v0)
+    .set pop
+    .space 8
 
 .align 5
 write_dsp1dr: // a1: value
     // Write to the data register's low or high byte and run the DSP1
-    lhu a0, dsp1_sr
+    .set push
+    .set noat
+    lui $1, %hi(dsp1_sr)
+    lhu a0, %lo(dsp1_sr)($1)
     andi t0, a0, 0x1000 // DRS
     srl t0, t0, 12
     xori t0, t0, 0x1
-    sb a1, dsp1_dr(t0)
+    addu $1, $1, t0
     j dsp1_execute
-    nop
+    sb a1, %lo(dsp1_dr)($1)
+    .set pop
+    .space 8
 
 /* DSP-1 clipped projection correction. Independently expressed in MIPS
  * fixed-point operations using the existing DSP data ROM polynomial terms.
