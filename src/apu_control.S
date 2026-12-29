@@ -60,11 +60,8 @@ apu_bpl: // BPL dest
     // Update the JIT register state
     jal load_flags
     add v0, v0, a0
-    jal update_nz
+    jal emit_test_n
     ori s1, s1, FLAG_PC
-
-    // Emit code to branch if the N flag is clear
-    EMIT_OP ANDI(T0, S1, 0x80) // N
     EMIT_OP BNE(T0, ZERO, 3)
     li t0, ORI(S0, ZERO, 0)
     jal emit_op
@@ -77,6 +74,17 @@ apu_bpl: // BPL dest
     j emit_op
     or t0, t0, v0 // taken target
 
+// Only a terminal branch can read the queued byte without materializing
+// PSW first. Both outcomes must still publish the same flags at exit.
+emit_test_n:
+    andi t1, s1, FLAG_NZ
+    li t0, ANDI(T0, S1, 0x80)
+    beqz t1, emit_op
+    nop
+    li t0, ANDI(T0, A2, 0x80)
+    j emit_op
+    nop
+
 .align 5
 apu_bmi: // BMI dest
     // Sign-extend the offset value and add it to the PC
@@ -88,11 +96,8 @@ apu_bmi: // BMI dest
     // Update the JIT register state
     jal load_flags
     add v0, v0, a0
-    jal update_nz
+    jal emit_test_n
     ori s1, s1, FLAG_PC
-
-    // Emit code to branch if the N flag is set
-    EMIT_OP ANDI(T0, S1, 0x80) // N
     EMIT_OP BEQ(T0, ZERO, 3)
     li t0, ORI(S0, ZERO, 0)
     jal emit_op
@@ -104,6 +109,14 @@ apu_bmi: // BMI dest
     la ra, finish_block
     j emit_op
     or t0, t0, v0 // taken target
+
+emit_test_z:
+    andi t1, s1, FLAG_NZ
+    bnez t1, emit_queued_z
+    move t5, ra
+    li t0, ANDI(T0, S1, 2)
+    j emit_op
+    nop
 
 .align 5
 apu_bvc: // BVC dest
@@ -224,11 +237,8 @@ apu_bne: // BNE dest
     // Update the JIT register state
     jal load_flags
     add v0, v0, a0
-    jal update_nz
+    jal emit_test_z
     ori s1, s1, FLAG_PC
-
-    // Emit code to branch if the Z flag is clear
-    EMIT_OP ANDI(T0, S1, 0x2) // Z
     EMIT_OP BNE(T0, ZERO, 3)
     li t0, ORI(S0, ZERO, 0)
     jal emit_op
@@ -241,6 +251,14 @@ apu_bne: // BNE dest
     j emit_op
     or t0, t0, v0 // taken target
 
+emit_queued_z:
+    // Preserve the exact 0 or 2 mask left in t0 by the inline form.
+    EMIT_OP SLTIU(T0, A2, 1)
+    ori s1, s1, FLAG_EXIT_Z
+    li t0, SLL(T0, T0, 1)
+    j emit_op
+    move ra, t5
+
 .align 5
 apu_beq: // BEQ dest
     // Sign-extend the offset value and add it to the PC
@@ -252,11 +270,17 @@ apu_beq: // BEQ dest
     // Update the JIT register state
     jal load_flags
     add v0, v0, a0
+    // A five-byte MOV / BEQ can have a timer-poll continuation.
+    // Keep its inline flags and the original return selector.
+    subu t1, a0, s0
+    addiu t1, t1, -5
+    bnez t1, 1f
+    nop
     jal update_nz
+    nop
+1:
+    jal emit_test_z
     ori s1, s1, FLAG_PC
-
-    // Emit code to branch if the Z flag is set
-    EMIT_OP ANDI(T0, S1, 0x2) // Z
     EMIT_OP BEQ(T0, ZERO, 3)
     li t0, ORI(S0, ZERO, 0)
     jal emit_op

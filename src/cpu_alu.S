@@ -114,14 +114,18 @@ cpu_and8: // AND op (8-bit)
     sb a0, (t0)
 
 .align 5
-cpu_and16: // AND op (16-bit)
-    // Bitwise and a value with the accumulator and set flags (16-bit)
-    MEM_READ16
-    la t0, accumulator
-    lhu a0, (t0)
-    and a0, a0, v0
-    j set_nz16
-    sh a0, (t0)
+cpu_rol8m: // ROL op (8-bit)
+    // Rotate a value in memory left and set flags (8-bit)
+    MEM_READ8
+    sll a1, v0, 1
+    andi t0, s4, 0x1
+    or a1, a1, t0
+    andi s4, s4, 0xFFFE
+    srl t0, v0, 7 // C
+    or s4, s4, t0
+    MEM_WRITE8 internal=1
+    j set_nz8
+    andi a0, a1, 0xFF
 
 .align 5
 cpu_eor8: // EOR op (8-bit)
@@ -134,14 +138,16 @@ cpu_eor8: // EOR op (8-bit)
     sb a0, (t0)
 
 .align 5
-cpu_eor16: // EOR op (16-bit)
-    // Bitwise exclusive-or a value with the accumulator and set flags (16-bit)
-    MEM_READ16
-    la t0, accumulator
-    lhu a0, (t0)
-    xor a0, a0, v0
-    j set_nz16
-    sh a0, (t0)
+cpu_cpx8: // CPX op (8-bit)
+    // Compare a value with register X and set flags (8-bit)
+    MEM_READ8
+    lbu t0, register_x + 1
+    sub a0, t0, v0
+    andi s4, s4, 0xFFFE
+    sleu t0, a0, t0 // C
+    or s4, s4, t0
+    j set_nz8
+    andi a0, a0, 0xFF
 
 .align 5
 cpu_adc8: // ADC op (8-bit)
@@ -522,16 +528,14 @@ cpu_cmp16: // CMP op (16-bit)
     andi a0, a0, 0xFFFF
 
 .align 5
-cpu_cpx8: // CPX op (8-bit)
-    // Compare a value with register X and set flags (8-bit)
-    MEM_READ8
-    lbu t0, register_x + 1
-    sub a0, t0, v0
-    andi s4, s4, 0xFFFE
-    sleu t0, a0, t0 // C
-    or s4, s4, t0
-    j set_nz8
-    andi a0, a0, 0xFF
+cpu_eor16: // EOR op (16-bit)
+    // Bitwise exclusive-or a value with the accumulator and set flags (16-bit)
+    MEM_READ16
+    la t0, accumulator
+    lhu a0, (t0)
+    xor a0, a0, v0
+    j set_nz16
+    sh a0, (t0)
 
 .align 5
 cpu_cpx16: // CPX op (16-bit)
@@ -1015,18 +1019,14 @@ cpu_rol16: // ROL A (16-bit)
     addi s7, s7, 1
 
 .align 5
-cpu_rol8m: // ROL op (8-bit)
-    // Rotate a value in memory left and set flags (8-bit)
-    MEM_READ8
-    sll a1, v0, 1
-    andi t0, s4, 0x1
-    or a1, a1, t0
-    andi s4, s4, 0xFFFE
-    srl t0, v0, 7 // C
-    or s4, s4, t0
-    MEM_WRITE8 internal=1
-    j set_nz8
-    andi a0, a1, 0xFF
+cpu_and16: // AND op (16-bit)
+    // Bitwise and a value with the accumulator and set flags (16-bit)
+    MEM_READ16
+    la t0, accumulator
+    lhu a0, (t0)
+    and a0, a0, v0
+    j set_nz16
+    sh a0, (t0)
 
 .subsection 0
 .align 5

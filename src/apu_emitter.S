@@ -169,6 +169,18 @@ jit_emit_runtime_cycles: // t0: conditional guest cycles to debit at runtime
     jr t5
     nop
 
+// If no following opcode observes NZ, only load the rest of PSW.
+// Leave NZ pending and let the shared return publish PSW and PC.
+finish_flags:
+    andi t0, s1, FLAG_NZ
+    bnez t0, 1f
+    li t0, ~FLAG_SF
+    jr ra
+    nop
+1:
+    j load_flags
+    and s1, s1, t0
+
 .align 5
 apu_nop:
     // NOP has one opcode fetch plus one dummy PC read on the SPC700.
@@ -217,6 +229,14 @@ next_opcode:
     jr t1
     nop
 
+emit_exit_pc:
+    andi t1, s1, FLAG_NZ
+    beqz t1, emit_op
+    nop
+    la t0, jit_exit_nz
+    b jit_emit_return
+    nop
+
 .align 5
 finish_opcode:
     // Wrapped source bytes belong to the first and last guest pages.
@@ -241,8 +261,7 @@ finish_opcode:
 #endif
 
 finish_block:
-    // Update NZ flags at the end of a block
-    jal update_nz
+    jal finish_flags
     nop
 
     // Emit code to store register X if enabled
@@ -301,7 +320,7 @@ skip_pc:
     // Every block ends with a PC store. Establish the same register base
     // for the first run that apu_execute supplies on subsequent hits.
     la v1, apu_count
-    jal emit_op
+    jal emit_exit_pc
     li t0, SH(S0, V1, 0)
 
     // Emit code to adjust APU cycle count and return to the main loop
@@ -311,7 +330,7 @@ jit_emit_return:
     jal emit_j
     andi s2, s2, 0xFFFF
     li t0, ADDI(S3, S3, 0)
-    jal emit_op
+    jal emit_exit_debit
     or t0, t0, s2
 
     // Snapshot the bytes read by jit_read8 while the guest is stopped.
@@ -491,8 +510,18 @@ full_address: // t3: opcode, t4: SPC700 register address
     j emit_op
     or t0, t0, t3
 
-// Keep the following emitters and hot interpreter at their cache indices.
-.space 0x20
+// Keep the allocator's exact prior extent. Seven NZ operations and
+// two stores moved out of line. The Z test consumes one of those words.
+// Preserve the original overflow decision before publishing any lookup.
+emit_exit_debit:
+    andi t1, s1, FLAG_NZ
+    beqz t1, emit_op
+    move t5, ra
+    jal emit_op
+    andi t1, s1, FLAG_EXIT_Z
+    b reserve_exit_space
+    srl t1, t1, 10
+
 .align 5
 load_reg_x:
     // Check if register X has already been loaded
@@ -506,6 +535,15 @@ do_lx:
     li t3, LBU(T9, 0, 0)
     la t4, apu_reg_x
     j full_address
+    nop
+
+reserve_exit_space:
+    addiu a1, a1, 9 * 4
+    subu a1, a1, t1
+    sltu t1, a1, a2
+    beqz t1, reset_buffer
+    nop
+    jr t5
     nop
 
 .align 5

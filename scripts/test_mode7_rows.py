@@ -14,10 +14,18 @@ from linked_cpu_regression import CPU, load_elf, signed, sx32
 RECORDS, PIXELS = (int(re.search(rf'#define {name} (0x[0-9A-Fa-f]+)', (Path(__file__).parents[1] / 'src/scale_rows.inc').read_text()).group(1), 16)
                    for name in ('RUN_RECORDS', 'RUN_PIXELS'))
 ROWS = PIXELS & 0x1fffffff
+SCRATCH = int(re.search(r'#define M7_TMP 0x80([0-9A-F]+)', (Path(__file__).parents[1]/'src/defines.h').read_text())[1], 16)
 COMMANDS = 0xa00f0040
 AFFINE_COUNT = 0x4000e8c
 FIRST = 128
 
+
+
+def exterior_scratch():
+    # Precise write footprint for the texel ring, columns and wraparound.
+    return ([(SCRATCH + 80 + j + off, 1) for j in range(8) for off in (0, 8)] +
+            [(SCRATCH + j + 8*k, 1) for j in range(8) for k in range(8)] +
+            [(SCRATCH + 64, 8)])
 
 def sample(y, row, vram):
     h, v, a, _, _, d, cx, cy = row
@@ -528,11 +536,22 @@ def rows(main_path, rsp_path):
         assert cpu.blob(COMMANDS, len(commands)) == commands
         allowed.append((COMMANDS & 0x1fffffff, len(commands)))
         stores = []
+        scratch = []
         for addr, size, _ in cpu.memory_writes:
+            if SCRATCH <= addr < SCRATCH + 96:
+                scratch.append((addr, size))
+                continue
             if ROWS <= addr < ROWS + 0x7000:
                 stores.append((addr - ROWS, size))
             else:
                 assert any(p <= addr and addr + size <= p + n for p, n in allowed), hex(addr)
+        outside = 0
+        for i in changed:
+            _, v, _, _, _, d, _, cy = data[i]
+            delta = (v - cy) % 1024 - (1024 if v < cy else 0)
+            y = cy + (delta*d // 64 + (FIRST+i+1)*d // 64) // 4
+            outside += not 0 <= y < 1024
+        assert scratch == exterior_scratch() * outside
         assert stores == [(256 * i + j, 8) for i in changed for j in range(0, 256, 8)]
 
     for y, mode, sel in [(-1, 7, 0xc0), (240, 7, 0xc0), (0, 1, 0xc0), (0, 7, 0xc2),
@@ -626,7 +645,8 @@ def exterior_rows(path):
         cpu.execute(symbols['m7_pixels'] - 12, stop=symbols['m7_next'],
                     max_steps=10000)
         assert cpu.blob(PIXELS, 256) == expected, (x, y, step)
-        assert [a[:2] for a in cpu.memory_writes] == [
+        prefix = [] if valid_y else exterior_scratch()
+        assert [a[:2] for a in cpu.memory_writes] == prefix + [
             (ROWS + j, 8) for j in range(0, 256, 8)]
         assert cpu.regs[8] & 0xffffffff == cursor
         assert cpu.regs[14] & 0xffffffff == PIXELS + 256
@@ -635,7 +655,7 @@ def exterior_rows(path):
         assert cpu.regs[3] & 0xffffffffffffffff == int.from_bytes(expected[-8:], "big")
         assert ([cpu.regs[j] for j in preserve], cpu.hi, cpu.lo) == live
         if not valid_y:
-            assert cpu.steps < 2300, (x, y, step, cpu.steps)
+            assert cpu.steps < 1150, (x, y, step, cpu.steps)
             count += 1
     assert len(cases) == 270 and count == 189
     print('Mode 7 linked exterior/in-range rows (270 cases) passed')

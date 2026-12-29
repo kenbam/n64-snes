@@ -19,7 +19,7 @@ def main():
         return c
     for path in a.elf:
         memory,s=load_elf(path);hw='hw_profile_header' in s
-        assert s['__bss_end']<=0x800be200 and max(memory)<0xbe200
+        assert s['__bss_end']<=0x800c0200 and max(memory)<0xc0200
         assert not any(0x400000<=at<0x800000 for at in memory)
         for size in (0,4194304,8388607,8388609,0xffffffff,8388608):
             c=boot(memory,s,size)

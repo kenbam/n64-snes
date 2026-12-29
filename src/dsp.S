@@ -489,23 +489,24 @@ time_noise:
     li t6, 8 // Noise
 
 .align 5
-attack_mode: // t6: voice, t8: offset
-    // Increase the envelope by 32, or by 1024 at the fastest rate
-    j attack_step
+write_adsr: // t0: address
+    // ADSR writes cannot leave latched release. KON explicitly restarts it.
+    andi t4, t0, 0xF0
+    lw t1, mode_funcs(t4)
+    la t2, release_mode
+    bne t1, t2, adsr_not_releasing
     nop
-    .word 0:5 // The rest keeps its address
-attack_added:
-
-    // Switch to decay mode at level 0x7E0 and clip to 0x7FF
-    blt t0, 0x7E0, attack_time
+    jr ra
     nop
-    la t3, decay_mode
-    sw t3, mode_funcs(t8)
-    li t1, 0x7FF
-    blt t0, t1, decay_time
+adsr_not_releasing:
+    // Switch a voice's envelope to gain if selected
+    lbu t1, dsp_regs(t0) // VxADSR1
+    andi t4, t0, 0xF0
+    srl t6, t0, 4
+    andi t0, t1, 0x80
+    beqz t0, use_gain
     nop
-    sh t1, envelopes(t8)
-    j decay_time
+    jr ra
     nop
 
 .align 5
@@ -820,24 +821,23 @@ write_pitch: // t0: low pitch register index, a1: the byte already stored
 .set pop
 
 .align 5
-write_adsr: // t0: address
-    // ADSR writes cannot leave latched release. KON explicitly restarts it.
-    andi t4, t0, 0xF0
-    lw t1, mode_funcs(t4)
-    la t2, release_mode
-    bne t1, t2, adsr_not_releasing
+attack_mode: // t6: voice, t8: offset
+    // Increase the envelope by 32, or by 1024 at the fastest rate
+    j attack_step
     nop
-    jr ra
+    .word 0:5 // The rest keeps its address
+attack_added:
+
+    // Switch to decay mode at level 0x7E0 and clip to 0x7FF
+    blt t0, 0x7E0, attack_time
     nop
-adsr_not_releasing:
-    // Switch a voice's envelope to gain if selected
-    lbu t1, dsp_regs(t0) // VxADSR1
-    andi t4, t0, 0xF0
-    srl t6, t0, 4
-    andi t0, t1, 0x80
-    beqz t0, use_gain
+    la t3, decay_mode
+    sw t3, mode_funcs(t8)
+    li t1, 0x7FF
+    blt t0, t1, decay_time
     nop
-    jr ra
+    sh t1, envelopes(t8)
+    j decay_time
     nop
 
 .align 5

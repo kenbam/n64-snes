@@ -1,17 +1,17 @@
 // The three arrays fit between __bss_end and HCOMP_CGRAM_BASE_QUEUE1.
 // RDP/RSP readers use uncached storage. Only the CPU accesses records/tags.
-#define RUN_RECORDS 0x800B5400  // 240 x 16
-#define RUN_PIXELS 0xA00B6300   // 112 x 256 CI8
-#define RUN_TAGS 0x800BD300     // 240 x 16, shared by mutually exclusive caches
+#define RUN_RECORDS 0x800B7400  // 240 x 16
+#define RUN_PIXELS 0xA00B8300   // 112 x 256 CI8
+#define RUN_TAGS 0x800BF300     // 240 x 16, shared by mutually exclusive caches
 // Leave the first 64 bytes after the raw palettes for the SP's BG scratch.
 #define RUN_LIST (BG_RECOLOR + 64)
 #define RUN_LIMIT 112
-#if (RUN_RECORDS + 240 * 16 > RUN_PIXELS - 0x20000000) || (RUN_PIXELS - 0x20000000 + RUN_LIMIT * 256 > RUN_TAGS) || (RUN_TAGS + 240 * 16 > HCOMP_CGRAM_BASE_QUEUE1 - 0x20000000)
+#if (M7_TMP + 96 > RUN_RECORDS) || (RUN_RECORDS + 240 * 16 > RUN_PIXELS - 0x20000000) || (RUN_PIXELS - 0x20000000 + RUN_LIMIT * 256 > RUN_TAGS) || (RUN_TAGS + 240 * 16 > HCOMP_CGRAM_BASE_QUEUE1 - 0x20000000)
 #error "Overlapping Mode 7 row data"
 #endif
 // For src/mode7_memory.ld, which checks them in every build
 .globl m7_rows_start, m7_rows_end, m7_rows_limit
-.equ m7_rows_start, RUN_RECORDS
+.equ m7_rows_start, M7_TMP
 .equ m7_rows_end, RUN_TAGS + 240 * 16
 .equ m7_rows_limit, HCOMP_CGRAM_BASE_QUEUE1 - 0x20000000
 #define RUN_MAX_PACKET_BYTES (64 * ((RUN_LIMIT + 7) / 8))

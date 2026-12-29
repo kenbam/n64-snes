@@ -75,6 +75,7 @@
 #define FLAG_LF (1 << 9)
 #define FLAG_PC (1 << 10)
 #define FLAG_NZ (1 << 11)
+#define FLAG_EXIT_Z (1 << 12) // One extra word in the deferred Z test
 
 // Register values for emitting JIT code
 #define ZERO 0
@@ -129,6 +130,7 @@
 #define SH(rt, rb, ofs) (0xA4000000 | ((rt) << 16) | ((rb) << 21) | ((ofs) & 0xFFFF))
 #define SLL(rd, rt, sa) (0x00000000 | ((rd) << 11) | ((rt) << 16) | ((sa) << 6))
 #define SLT(rd, rs, rt) (0x0000002A | ((rd) << 11) | ((rs) << 21) | ((rt) << 16))
+#define SLTIU(rt, rs, imm) (0x2C000000 | ((rt) << 16) | ((rs) << 21) | ((imm) & 0xFFFF))
 #define SLTU(rd, rs, rt) (0x0000002B | ((rd) << 11) | ((rs) << 21) | ((rt) << 16))
 #define SRL(rd, rt, sa) (0x00000002 | ((rd) << 11) | ((rt) << 16) | ((sa) << 6))
 #define SUB(rd, rs, rt) (0x00000022 | ((rd) << 11) | ((rs) << 21) | ((rt) << 16))
@@ -163,13 +165,14 @@
 #define HCOMP_RAW_PALETTE_QUEUE1 (FRAMEBUFFER1 - 0x3300)
 #define HCOMP_RAW_PALETTE_QUEUE2 (HCOMP_RAW_PALETTE_QUEUE1 + 0x800)
 #define BG_RECOLOR (HCOMP_RAW_PALETTE_QUEUE2 + 0x800)
-#define HCOMP_CGRAM_BASE_QUEUE1 0xA00BE200
-#define HCOMP_CGRAM_BASE_QUEUE2 0xA00BE400
-#define HCOMP_CGRAM_SIDEBAND_QUEUE1 0xA00BE600
-#define HCOMP_CGRAM_SIDEBAND_QUEUE2 0xA00BEB00
-#define HCOMP_CGRAM_EVENT_QUEUE1 0xA00BF000
+#define HCOMP_CGRAM_BASE_QUEUE1 0xA00C0200
+#define HCOMP_CGRAM_BASE_QUEUE2 0xA00C0400
+#define HCOMP_CGRAM_SIDEBAND_QUEUE1 0xA00C0600
+#define HCOMP_CGRAM_SIDEBAND_QUEUE2 0xA00C0B00
+#define HCOMP_CGRAM_EVENT_QUEUE1 0xA00C1000
 #define HCOMP_CGRAM_EVENT_QUEUE2 0xA00D7000
-#define HCOMP_CGRAM_EVENT_CAPACITY 0x6000
+#define HCOMP_CGRAM_EVENT_CAPACITY 0x5800 // A frame has at most 20780
+#define M7_TMP 0x800B7300 // 96 bytes before the Mode 7 arrays in scale_rows.inc
 
 // RSP addresses of data in DMEM; used to avoid setting the upper address
 #define TEXTURE 0x000

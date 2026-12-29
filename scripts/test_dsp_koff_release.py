@@ -178,8 +178,9 @@ def main():
         assert read('envelopes',2)!=max(0,env-8) or read('next_steps',2)!=(timer-1)%0x7800
         cpu.write(pc,original);mutations.append(name)
     # Actual guard mutation must let ADSR1 resurrect GAIN and fail the latch.
-    branches=[pc for pc in range(s['write_adsr'],s['write_kon'],4)
-              if cpu.read(pc)>>26==5]
+    target=s['adsr_not_releasing']
+    branches=[pc for pc in range(s['write_adsr'],target,4)
+              if cpu.read(pc)>>26==5 and pc+4+4*(cpu.read(pc)&65535)==target]
     assert len(branches)==1
     pc=branches[0];original=cpu.read(pc)
     cpu.write(pc,(4<<26)|(9<<21)|(9<<16)|(original&0xffff))

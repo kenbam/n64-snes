@@ -22,12 +22,15 @@ def check(memory, symbols):
     assert start % 8 == end % 8 == 0 and end-start == 0x40000
     lo, hi = start & PHYSICAL, end & PHYSICAL
     # Every pointer, including stale or never-replayed entries, starts nonzero.
-    # Guard the last 32 bytes of tags and the entire 64-byte SPC state.
+    # Guard the entire SPC state, all 1024 tags and the last two map lines.
     # Reset must clear only the poll byte in that state, exactly once.
-    guard = bytearray([0xa5]) * 96
+    state = symbols['apu_cycle1']
+    assert state + 64 == symbols['jit_tags'] == start - 4096
+    assert state == symbols['apu_map'] + 1024
+    guard = bytearray([0xa5]) * (32 + 64 + 4096)
     cpu.memory.update((i, 0xa5) for i in range(lo-len(guard), hi+32))
     if poll is not None:
-        assert start-64 <= poll < start
+        assert state <= poll < state + 64
         cpu.write(poll, 3, 1)
         cpu.memory_writes.clear()
         guard[poll-(start-len(guard))] = 0
@@ -548,6 +551,47 @@ def check_timer_offsets(cpu, sym):
             assert len(cpu.memory_writes) == 5 - bin(mask).count("1")
 
 
+def check_terminal_nz(memory, sym):
+    """Run MOV A,#imm and a terminal branch across a page, then hit its lookup."""
+    count = 0
+    pc = 0x033e
+    for value in (0, 1, 0x7f, 0x80, 0xff):
+        for opcode, taken in ((0x10, value < 128), (0x30, value >= 128),
+                              (0xd0, value != 0), (0xf0, value == 0)):
+            # The shortened block still reserves the original 116-byte span.
+            # With 96 bytes free, its code alone fits but its extent does not.
+            for free in (96, 128):
+                cpu = CPU(ChainMap({}, memory))
+                cpu.write(sym['jit_pointer'], ROM_BUFFER - free)
+                cpu.write(sym['apu_ram'] + pc, (0xe8 << 8) | value, 2)
+                cpu.write(sym['apu_ram'] + pc + 2, (opcode << 8) | 3, 2)
+                events = []
+                for warm in (False, True):
+                    cpu.before_instruction[sym['reset_buffer']] = lambda c: events.append('reset')
+                    cpu.before_instruction[sym['jit_exit_nz']] = lambda c: events.append(c.regs[6])
+                    psw = 0x00 if warm else 0xff
+                    cpu.pattern(opcode + value)
+                    cpu.regs[19], cpu.regs[7] = 100000, 0
+                    cpu.write(sym['apu_count'], pc, 2)
+                    cpu.write(sym['apu_flags'], psw, 1)
+                    cpu.memory_writes.clear()
+                    events.clear()
+                    cpu.execute(sym['apu_execute'], stop=sym['cpu_execute'], max_steps=20000)
+                    assert events == (['reset', value] if free == 96 and not warm else [value])
+                    base = JIT_BUFFER if free == 96 else ROM_BUFFER - free
+                    assert cpu.read(sym['jit_pointer']) == base + 116
+                    assert cpu.regs[19] == 100000 - 21 * (6 if taken else 4)
+                    flags = (psw & 0x7d) | (value & 0x80) | (2 if not value else 0)
+                    expect = [(sym['apu_accum'] & PHYSICAL, 1, value),
+                              (sym['apu_flags'] & PHYSICAL, 1, flags),
+                              (sym['apu_count'] & PHYSICAL, 2, pc + 4 + (3 if taken else 0))]
+                    assert cpu.memory_writes[-3:] == expect
+                    if warm:
+                        assert cpu.memory_writes == expect
+                    count += 1
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('elf')
@@ -555,6 +599,7 @@ def main():
     memory, symbols = load_elf(args.elf)
     check_timer_offsets(CPU(memory.copy()), symbols)
     check_div_register_access(memory, symbols)
+    exits = check_terminal_nz(memory, symbols)
     steps = check(memory, symbols)
     publications = check_publication(memory, symbols) if 'jit_lookup_live_groups' in symbols else 0
     overflow_replays = check_overflow_replay(memory, symbols)
@@ -645,7 +690,7 @@ def main():
             raise AssertionError('missing live-group store fault accepted')
         faults += 1
     print(f'APU_LOOKUP_RESET PASS entries=65536 bytes=262144 faults={faults} instructions={steps} '
-          f'publications={publications} overflow_replays={overflow_replays} timer_poll_cases={polls} '
+          f'terminal_nz={exits} publications={publications} overflow_replays={overflow_replays} timer_poll_cases={polls} '
           f'clock_rebuilds={clock_rebuilds} source_revalidation_cases={revalidation_cases} menu_transitions=4; no N64 timing claim')
 
 

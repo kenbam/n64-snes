@@ -52,7 +52,6 @@
 .data
 
 .align 4
-apu_map: .byte 0:0x3FF, 0x40
 apu_ram: .byte 0:0x10000
 apu_rom: // Allows uploading code from the CPU
     .byte 0xCD, 0xEF, 0xBD, 0xE8, 0x00, 0xC6, 0x1D, 0xD0 // 0xFFC0-0xFFC7
@@ -78,13 +77,11 @@ write_iomap:
     .word write_unk, write_unk, write_t0div, write_t1div // 0xF8-0xFB
     .word write_t2div, write_unk, write_unk, write_unk // 0xFC-0xFF
 
-// Keep the state and the two JIT tables in one input section. The offsets
-// are assembly-time constants even if the linker moves the whole section.
 .align 4
-jit_tags: .word 0:0x400
-// Keep the SPC700 clocks and registers between the tags and lookup table.
-// Their old cache lines competed with common 16-bit CPU opcode pairs.
-// Use the same signed displacements from apu_count on every lookup path.
+apu_map: .byte 0:0x3FF, 0x40
+
+// Offset the active register page from the RAM and lookup conflicts.
+// Keep these in one section for signed displacements from apu_count.
 .align 4
 apu_cycle1: .word 341 * 4
 apu_cycle2: .word 341 * 4
@@ -110,6 +107,7 @@ apu_poll_pc: .hword 0
 .align 2
 apu_poll_tag: .word 0
 
+jit_tags: .word 0:0x400
 jit_lookup: .word 0:0x10000
 
 .equ SPC_HALT, apu_halt - apu_count

@@ -139,15 +139,9 @@ cpu_abx: // nnnn,X
     addi s7, s7, 3
 
 .align 5
-cpu_aby: // nnnn,Y
-    // Get the 16-bit immediate value plus register Y added to the data bank as an address
-    FETCH16 1(s7), internal=1
-    lhu t0, register_y
-    add t0, t0, v0
-    lw s0, data_bank
-    add s0, s0, t0
-    jr gp
-    addi s7, s7, 3
+cpu_idl: // [nn]
+    // Get the 8-bit immediate value added to the direct offset as an address
+    FETCH8 1(s7)
 
 .align 5
 cpu_lng: // nnnnnn
@@ -210,9 +204,10 @@ cpu_idx: // (nn,X)
     addi s7, s7, 2
 
 .align 5
-cpu_idy: // (nn),Y
+cpu_ily: // [nn],Y
     // Get the 8-bit immediate value added to the direct offset as an address
     FETCH8 1(s7)
+
 #if INTERNAL_CYCLE
     srl t1, s8, 16 // Penalty for an unaligned direct page
     subu s5, s5, t1
@@ -246,9 +241,16 @@ cpu_isy: // (nn,S),Y
     addi s7, s7, 2
 
 .align 5
-cpu_idl: // [nn]
-    // Get the 8-bit immediate value added to the direct offset as an address
-    FETCH8 1(s7)
+cpu_aby: // nnnn,Y
+    // Get the 16-bit immediate value plus register Y added to the data bank as an address
+    FETCH16 1(s7), internal=1
+    lhu t0, register_y
+    add t0, t0, v0
+    lw s0, data_bank
+    add s0, s0, t0
+    jr gp
+    addi s7, s7, 3
+
 #if INTERNAL_CYCLE
     srl t1, s8, 16 // Penalty for an unaligned direct page
     subu s5, s5, t1
@@ -265,9 +267,10 @@ cpu_idl: // [nn]
     addi s7, s7, 2
 
 .align 5
-cpu_ily: // [nn],Y
+cpu_idy: // (nn),Y
     // Get the 8-bit immediate value added to the direct offset as an address
     FETCH8 1(s7)
+
 #if INTERNAL_CYCLE
     srl t1, s8, 16 // Penalty for an unaligned direct page
     subu s5, s5, t1

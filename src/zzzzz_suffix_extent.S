@@ -1,6 +1,6 @@
 #include "defines.h"
 .set noreorder
-.pushsection keep.data.zzzzz_suffix_extent,"ax",@progbits
+.pushsection keep.data.zzzzz_suffix_extent,"aw",@progbits
 .balign 4
 .globl suffix_add_extent,suffix_add_markers
 suffix_add_extent:

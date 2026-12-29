@@ -1516,33 +1516,30 @@ vmain_high:
     nop
 
 .align 5
-write_vmaddl: // a1: value
-    // Set the low byte of the VRAM address
-    sb a1, vmadd + 1
-    b vmadd_prefetch
-    nop
+write_coldata: // a1: value
+    // Prepare to update the sub screen background color
+    lhu t0, coldata
+    andi t1, a1, 0x1F // Intensity
+    li t2, 0x1F // Mask
+    li t3, 3 // Count
 
-write_vmaddh: // a1: value
-    // Set the high byte of the VRAM address
-    andi t0, a1, 0x7F
-    sb t0, vmadd
+next_channel:
+    // Update a channel's intensity if its bit is set
+    sll t4, a1, t3
+    andi t4, t4, 0x100
+    beqz t4, skip_channel
+    not t4, t2
+    and t0, t0, t4
+    or t0, t0, t1
 
-vmadd_prefetch:
-    // Prefetch a 16-bit value for reading
-    lhu t0, vmadd
-    lw t3, vram_trans
-    bnez t3, vmadd_trans
-    sll t1, t0, 1
-vmadd_ret:
-    lhu t0, vram(t1)
-    sh t0, vram_fetch
-    jr ra
-    nop
-
-vmadd_trans:
-    // Call the VRAM address translation function if it's set
-    la t6, vmadd_ret
-    jr t3
+skip_channel:
+    // Move to the next of the RGB channels
+    sll t1, t1, 5
+    addi t3, t3, -1
+    bnez t3, next_channel
+    sll t2, t2, 5
+    sh t0, coldata
+    j update_fill
     nop
 
 .align 5
@@ -1971,30 +1968,33 @@ write_cgadsub: // a1: value
     nop
 
 .align 5
-write_coldata: // a1: value
-    // Prepare to update the sub screen background color
-    lhu t0, coldata
-    andi t1, a1, 0x1F // Intensity
-    li t2, 0x1F // Mask
-    li t3, 3 // Count
+write_vmaddl: // a1: value
+    // Set the low byte of the VRAM address
+    sb a1, vmadd + 1
+    b vmadd_prefetch
+    nop
 
-next_channel:
-    // Update a channel's intensity if its bit is set
-    sll t4, a1, t3
-    andi t4, t4, 0x100
-    beqz t4, skip_channel
-    not t4, t2
-    and t0, t0, t4
-    or t0, t0, t1
+write_vmaddh: // a1: value
+    // Set the high byte of the VRAM address
+    andi t0, a1, 0x7F
+    sb t0, vmadd
 
-skip_channel:
-    // Move to the next of the RGB channels
-    sll t1, t1, 5
-    addi t3, t3, -1
-    bnez t3, next_channel
-    sll t2, t2, 5
-    sh t0, coldata
-    j update_fill
+vmadd_prefetch:
+    // Prefetch a 16-bit value for reading
+    lhu t0, vmadd
+    lw t3, vram_trans
+    bnez t3, vmadd_trans
+    sll t1, t0, 1
+vmadd_ret:
+    lhu t0, vram(t1)
+    sh t0, vram_fetch
+    jr ra
+    nop
+
+vmadd_trans:
+    // Call the VRAM address translation function if it's set
+    la t6, vmadd_ret
+    jr t3
     nop
 
 .align 5
