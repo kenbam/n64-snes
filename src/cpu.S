@@ -378,16 +378,17 @@ stack_ptr: .hword 0x1FF
 
 .align 4
 // Define each table twice: one for binary mode and one for decimal mode
+// Keep decimal mirrors at the same stride while separating hot tables from SPC data.
+opcodes_a8: OPS_A8
+opcodes_16: OPS_16
 opcodes_e: OPS_E
 opcodes_8: OPS_8
 opcodes_r8: OPS_R8
-opcodes_a8: OPS_A8
-opcodes_16: OPS_16
+opcodes_a8d: OPS_A8 d
+opcodes_16d: OPS_16 d
 opcodes_ed: OPS_E d
 opcodes_8d: OPS_8 d
 opcodes_r8d: OPS_R8 d
-opcodes_a8d: OPS_A8 d
-opcodes_16d: OPS_16 d
 
 .text
 .set noreorder

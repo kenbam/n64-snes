@@ -878,6 +878,8 @@ cpu_trb16: // TRB op (16-bit)
     j cpu_execute
     nop
 
+// Avoid cache conflicts between shift handlers and the write exception path.
+.subsection 1
 .align 5
 cpu_asl8: // ASL A (8-bit)
     // Shift the accumulator left and set flags (8-bit)
@@ -1026,6 +1028,7 @@ cpu_rol8m: // ROL op (8-bit)
     j set_nz8
     andi a0, a1, 0xFF
 
+.subsection 0
 .align 5
 cpu_rol16m: // ROL op (16-bit)
     // Rotate a value in memory left and set flags (16-bit)

@@ -207,6 +207,8 @@ data_rom: // Data ROM from bsnes containing lookup tables and constants
 .text
 .set noreorder
 
+// Separate DSP-1 command processing from the SPC700 execution loop.
+.subsection 1
 .align 5
 dsp1_execute: // a0: status
     // Check if the data register is in 8-bit mode, waiting for a command
@@ -485,6 +487,7 @@ norm32_done:
     jr ra
     sra a0, a0, 16
 
+.subsection 0
 .align 5
 calc_denorm: // a0: coefficient, a1: exponent - a0: result
     // Use a lookup table to denormalize a 16-bit coefficient with its exponent

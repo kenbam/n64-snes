@@ -66,6 +66,8 @@
 .text
 .set noreorder
 
+// Keep JSR and the PPU event handler in distinct instruction cache lines.
+.subsection 1
 .align 5
 cpu_bra: // BRA disp8
     // Add the signed 8-bit immediate value to the PC
@@ -140,6 +142,7 @@ cpu_jmpx: // JMP (nnnn,X)
     j cpu_execute
     add s7, s7, v0
 
+.subsection 0
 .align 5
 cpu_jmli: // JML [nnnn]
     // Set the PC and bank to the value at the 16-bit immediate address
@@ -332,6 +335,8 @@ cpu_rts: // RTS
     j cpu_execute
     sh t0, (s1)
 
+// Keep the flag handlers clear of the mapped DMA loop.
+.subsection 3
 .align 5
 cpu_bpl: // BPL disp8
     // Check the condition
@@ -348,6 +353,7 @@ cpu_bpl: // BPL disp8
     j cpu_execute
     xor s7, s7, t0
 
+.subsection 2
 .align 5
 cpu_bmi: // BMI disp8
     // Check the condition

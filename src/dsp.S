@@ -37,6 +37,10 @@
 
 .align 4
 dsp_buffer: .word 0:0x800
+
+// Keep hot DSP state away from low WRAM in the direct-mapped data cache.
+.subsection 1
+.align 4
 dsp_regs: .byte 0:0x80
 
 .align 4
@@ -67,6 +71,7 @@ cur_samples: .dword 0
 filter_jumps: .word filter_end, filter_1, filter_2, filter_3
 gain_jumps: .word linear_dec, expon_dec, linear_inc, bent_inc
 
+.subsection 0
 .align 4
 write_iomap:
     .word write_vol, write_vol, write_pitch, write_pitch_high // 0x00-0x03
@@ -458,6 +463,8 @@ end_voice:
     j next_voice
     nop
 
+// Separate envelope updates from CPU mode changes in the instruction cache.
+.subsection 1
 .align 5
 make_noise:
     // Generate a new noise sample based on the old one
@@ -664,6 +671,7 @@ direct_gain:
     j update_vols
     nop
 
+.subsection 0
 .align 5
 update_step: // a0: rate, t6: voice
     // Get values for updating a step timer

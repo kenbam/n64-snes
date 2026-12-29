@@ -185,6 +185,27 @@ def check_native_poll(memory, symbols):
         check(240, 0, eligible=False, **case)
 
 
+def check_mode_tables(memory, symbols):
+    # Exercise the linked selector itself. Every decimal table must be at
+    # the same displacement from its binary partner, including emulation.
+    cpu = CPU(dict(memory))
+    native = ("16", "r8", "a8", "8")
+    tables = set()
+    for flags in range(1024):
+        mode = "e" if flags & 0x100 else native[(flags >> 4) & 3]
+        name = "opcodes_" + mode + ("d" if flags & 8 else "")
+        cpu.steps = 0
+        cpu.regs[20] = flags
+        cpu.execute(symbols["update_mode"], stop=symbols["cpu_execute"], max_steps=50)
+        selected = cpu.regs[22] & 0xFFFFFFFF
+        assert selected == symbols[name], (flags, name, hex(selected))
+        tables.add(selected)
+    assert len(tables) == 10
+    for table in tables:
+        for opcode, handler, _, _ in BRANCHES:
+            assert cpu.read(table + 8 * opcode) == symbols["cpu_" + handler]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -193,11 +214,12 @@ def main():
     memory, symbols = load_elf(args.elf)
     reference = load_elf(args.reference) if args.reference else None
     total, shorter = check(memory, symbols, reference)
+    check_mode_tables(memory, symbols)
     check_beq_idle(memory, symbols)
     check_mutation(memory, symbols)
     check_native_poll(memory, symbols)
     instruction_count = f", {shorter} one-instruction reductions against reference" if reference else ""
-    print(f"CPU_RELATIVE_BRANCHES PASS: {total} branch cases, two BEQ idle cases, one emitted fault rejected{instruction_count}")
+    print(f"CPU_RELATIVE_BRANCHES PASS: {total} branch cases, 1024 mode selections, two BEQ idle cases, one emitted fault rejected{instruction_count}")
 
 
 if __name__ == "__main__":
