@@ -41,6 +41,7 @@ dsp1_pair_scalar:
 // First tlbl_ret already adjusts +RAM_CYCLE-IO_CYCLE. The two original CPU
 // reads have no guest event scheduler call in between. The high data read
 // must still feed the original DSP command state machine exactly once.
+.globl dsp1_pair_data
 dsp1_pair_data:
     lhu a0, dsp1_sr
     andi t0, a0, 0x1400 // only ordinary DRC=0/DRS=0 low phase is collapsible

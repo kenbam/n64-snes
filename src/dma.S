@@ -257,15 +257,17 @@ indir_increment:
     sh t1, %lo(dastbx + 2)(t5)
 
 hdma_ready:
+    // Keep the direction bit so reverse HDMA always fails this test.
     andi t0, t7, 0x83
-    // Modes 2 and 6 send both bytes to a single port.
-    bne t0, 2, hdma_generic_ready
     lbu t6, %lo(bbadx)(t4)
+    addiu t0, t0, -2
+    sltiu t1, t0, 2
+    beqz t1, hdma_generic_ready
     addiu t6, t6, -0x1B
-    sltiu t0, t6, 4
-    bnez t0, hdma_matrix
-    sll t6, t6, 1
+    j hdma_matrix_select
+    sltiu t1, t6, 4
 
+.globl hdma_matrix, hdma_generic_ready
 hdma_generic_ready:
     andi t3, t7, 0x80
     // Only the generic byte routes consume the mode offset table.

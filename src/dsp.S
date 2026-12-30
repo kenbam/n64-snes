@@ -732,48 +732,68 @@ set_noise:
 
 .align 5
 update_vols: // t6: voice
-    // Get a voice's envelope and channel volumes
+    // One base for the envelope, both signed volumes and the left result.
+    // Keep signed products, the two halfword stores and final HI/LO intact.
+    .set push
+    .set noat
     sll t1, t6, 4
-    lhu t0, envelopes(t1)
-    lb t2, dsp_regs + 0x0(t1) // VxVOLL
-    lb t3, dsp_regs + 0x1(t1) // VxVOLR
+    la $1, mode_funcs
+    addu $1, $1, t1
+    lhu t0, %lo(envelopes - mode_funcs)($1)
+    lb t2, %lo(dsp_regs - mode_funcs)($1)
     srl t0, t0, 4
-
-    // Cache the multiplied volumes to save a step during mixing
     mult t2, t0
+    lb t3, %lo(dsp_regs + 1 - mode_funcs)($1)
     mflo t2
-    sh t2, cached_vols + 0(t1)
+    sh t2, %lo(VOICE_LEFT)($1)
+    lui $1, %hi(cached_vols + 2)
     mult t3, t0
+    addu $1, $1, t1
     mflo t3
-    sh t3, cached_vols + 2(t1)
     jr ra
-    nop
+    sh t3, %lo(cached_vols + 2)($1)
+    .set pop
+    .space 12 // Keep the release entry and later callback addresses fixed.
 
 .globl release_mode
 .align 5
 release_mode: // t6: voice, t8: stride, gp: current DSP timer
-    // Release decreases by8 on every generated sample, independently of rates.
-    lhu t0, envelopes(t8)
+    // Release decreases by 8 every sample. Keep the new envelope in t0
+    // through both products instead of reloading it via update_vols.
+    la t1, mode_funcs
+    addu t1, t1, t8
+    lhu t0, %lo(envelopes - mode_funcs)(t1)
     addiu t0, t0, -8
     bgtz t0, release_store
-    nop
-    li t0, 1
-    sll t0, t0, t6
-    xori t0, t0, 0xFF
-    and sp, sp, t0
+    li t2, 1
+    sll t2, t2, t6
+    xori t2, t2, 0xFF
+    and sp, sp, t2
     sb sp, enabled
     move t0, zero
 release_store:
-    sh t0, envelopes(t8)
-    // Schedule the following sample, including the0x7800 timer wrap.
-    addiu t0, gp, -1
-    bgez t0, release_timer_ready
-    nop
-    addiu t0, t0, 0x7800
+    .set push
+    .set noat
+    sh t0, %lo(envelopes - mode_funcs)(t1)
+    addiu $1, gp, -1
+    lb t2, %lo(dsp_regs - mode_funcs)(t1)
+    srl t0, t0, 4
+    bgez $1, release_timer_ready
+    mult t2, t0
+    addiu $1, $1, 0x7800
 release_timer_ready:
-    sh t0, next_steps(t8)
-    j update_vols
-    nop
+    sh $1, %lo(VOICE_STEP)(t1)
+    lb t3, %lo(dsp_regs + 1 - mode_funcs)(t1)
+    mflo t2
+    sh t2, %lo(VOICE_LEFT)(t1)
+    lui $1, %hi(cached_vols + 2)
+    mult t3, t0
+    move t1, t8
+    addu $1, $1, t1
+    mflo t3
+    jr ra
+    sh t3, %lo(cached_vols + 2)($1)
+    .set pop
 
 .align 5
 read_dspaddr: // v0: value

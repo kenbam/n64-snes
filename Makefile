@@ -45,7 +45,7 @@ endif
 # These lie in the upper 4 MB, together with the C code. See src/upper/memory.ld
 UPPER_OBJS := $(patsubst %,$(BUILD_DIR)/src/%.o,upper math skip mosaic/hook cx4/hook sub_screen rsp_math rsp_combine)
 # New code comes last, so that the core keeps its addresses.
-LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o $(BUILD_DIR)/src/voice_state.o $(BUILD_DIR)/src/end_branch.o $(BUILD_DIR)/src/zz_dma_pair_mapped.o $(BUILD_DIR)/src/zzzz_m7_exterior.o $(BUILD_DIR)/src/mosaic.o $(BUILD_DIR)/src/zzzzz_suffix_extent.o $(BUILD_DIR)/src/zzzzzz_m7_gather.o
+LAST_OBJS := $(BUILD_DIR)/src/rom_memory.o $(BUILD_DIR)/src/audio_ports.o $(BUILD_DIR)/src/dma_time.o $(BUILD_DIR)/src/hires.o $(BUILD_DIR)/src/black.o $(BUILD_DIR)/src/voice_state.o $(BUILD_DIR)/src/end_branch.o $(BUILD_DIR)/src/zz_dma_pair_mapped.o $(BUILD_DIR)/src/zzzz_m7_exterior.o $(BUILD_DIR)/src/mosaic.o $(BUILD_DIR)/src/zzzzz_suffix_extent.o $(BUILD_DIR)/src/zzzzzz_m7_gather.o $(BUILD_DIR)/src/zzzzzzz_mode7_cold.o
 OFILES := $(filter-out $(BUILD_DIR)/src/lab.o $(UPPER_OBJS) $(BUILD_DIR)/src/rsp_hires.o $(BUILD_DIR)/src/rsp_black.o $(BUILD_DIR)/src/rsp_columns.o $(BUILD_DIR)/src/rsp_mosaic.o $(BUILD_DIR)/src/columns.o $(LAST_OBJS),$(OFILES)) $(LAST_OBJS)
 # This one fills the room that rsp_mode7.o leaves, see SLOTS.
 OFILES := $(subst $(BUILD_DIR)/src/rsp_mode7.o,$(BUILD_DIR)/src/rsp_mode7.o $(BUILD_DIR)/src/columns.o,$(OFILES))
@@ -193,6 +193,8 @@ $(BUILD_DIR)/src/rsp_%.bin: src/rsp_%.S src/rsp_main.S src/rsp_black_slot.inc sr
 # Append the affine overlay after the original DSP and PPU data.
 $(BUILD_DIR)/src/rsp_zrows.o: Makefile
 $(BUILD_DIR)/src/apu.o: src/cpu_layout.ld
+$(BUILD_DIR)/src/apu_alu.o: src/cpu_lda16_dsp.inc
+$(BUILD_DIR)/src/zzzzzzz_mode7_cold.o: src/m7_dirty.inc src/hdma_matrix.inc
 $(BUILD_DIR)/src/ppu.o: src/scale_rows.inc src/mode7_memory.ld
 $(BUILD_DIR)/%.o: %.S
 	@mkdir -p $(dir $@)

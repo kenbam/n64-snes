@@ -384,7 +384,7 @@ cpu_lda8_abs:
 lda16_high:
     // Both bytes must be within the high table on one mapped page.
     sltiu t1, t0, 0x37F
-    beqz t1, cpu_lda16
+    beqz t1, cpu_lda16_dsp_port
     sll t0, t0, 2
     la s1, read_iomap_high
     b lda16_check_io

@@ -261,7 +261,7 @@ m7_save:
     sync
 m7_idle:
     beqz t0, m7_second
-    nop
+    move t8, zero // no partial map reuse without a successful dirty check
     lw s2, sect_queues(t5)
     lw s3, dirty_queues(t5)
     lbu s4, fb_border
@@ -284,8 +284,9 @@ m7_idle:
     nop
     b m7_row
     move t4, s0
+.globl m7_row, m7_checked
 m7_miss:
-    move s8, zero
+    j m7_dirty_page
     move t4, s0
 m7_row:
     ld t0, 0(s5)
@@ -339,8 +340,9 @@ m7_render:
     sll t2, t2, 4
     addu a1, a0, t2
     andi t2, t1, 0x3f8
+    j m7_dirty_select
     sll t2, t2, 5
-    addu a0, a0, t2
+m7_checked:
     // Keep the original pixel loop and every following label in place.
     // The cold selector skips map fetch only for a wholly exterior Y row.
     j m7_row_select

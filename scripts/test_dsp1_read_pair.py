@@ -16,10 +16,21 @@ def trap(c,s,addr,pc,bd):
  assert c.execute(s['tlbl_exception'])=='eret'
  return c.cp[14]
 
-def run(mem,s,site,addr,phase,tog,cmd,counts,bd,io_disable,mapped,bad_s0,dr=0x1234):
+def run(mem,s,site,addr,phase,tog,cmd,counts,bd,io_disable,mapped,bad_s0,dr=0x1234,direct=False):
  c=CPU(dict(mem));c.cp[0]=3;c.cp[10]=0;c.cp[5]=0;c.pattern(7);c.regs[16]=sx32(addr+int(bad_s0));c.regs[21]=sx32(0x1234);c.write(s['dsp1_sr'],phase,2);c.write(s['dsp1_dr'],dr,2);c.write(s['sr_toggle'],tog,1);c.write(s['cmd_func'],s[cmd]);c.write(s['cmd_count'],counts);c.write(s['io_disable'],io_disable,1)
  for i in range(8):c.write(s['output_buf']+2*i,0x81ab+i*0x142,2);c.write(s['input_buf']+2*i,0x4000+i*0x10,2)
- c.write(s['memory_map']+4*(addr>>13),mapped);c.write(s['memory_map']+4*((addr+1)>>13),mapped);c.memory_writes=[];p=s[site]; k=trap(c,s,addr,p,bd);chosen=k in [s.get('dsp1_pair_data'),s.get('dsp1_pair_status')];
+ c.write(s['memory_map']+4*(addr>>13),mapped);c.write(s['memory_map']+4*((addr+1)>>13),mapped);c.memory_writes=[]
+ p=s[site]
+ if direct:
+  assert site=='cpu_lda16' and not (mapped or io_disable or bad_s0 or bd)
+  c.regs[2]=addr&0xffff
+  k=s['dsp1_pair_data']
+  assert c.execute(s['cpu_lda16_abs'],stop=k,max_steps=48)=='return'
+  assert not c.cp_writes and not c.memory_writes
+  c.enforce_hilo_spacing=True
+ else:
+  k=trap(c,s,addr,p,bd)
+ chosen=k in [s.get('dsp1_pair_data'),s.get('dsp1_pair_status')];
  if mapped:
   return dict(mapped=True,selected=k,cp=c.cp.copy(),cp_writes=c.cp_writes,regs=[r for i,r in enumerate(c.regs)if i not in(26,27)],writes=c.memory_writes,steps=c.steps)
  assert c.execute(k,stop=p+4 if not chosen else p+16,max_steps=2500)=='return' if not(chosen and k==s.get('dsp1_pair_data') and phase&0x1400) else True
@@ -43,6 +54,14 @@ def main():
      hook=sites[0];off=(sc['tlbl_ret']-(hook+4))//4;assert -32768<=off<=32767
      CPU(A).write(hook,0x10000000|(off&65535)); words=lambda m,p:[int.from_bytes(bytes(m[(p&MASK32&0x1fffffff)+i+j]for j in range(4)),'big')for i in range(0,24,4)];sig=[0x92020000,0x22b5fff0,0x00403025,0x92020001,0x00021200,0x00461025]
      for n in ('cpu_lda16','cpu_bit16m'):assert words(A,sa[n])==words(C,sc[n])==sig
+     # Compare the exception-free data port to both scalar reads.
+     for addr,phase,cmd,countword in itertools.product(
+         (0x206000,0xa06ffe,0x308000,0x3f8ffe), (0x8000,0x9000,0x8400,0x9400),
+         ('dsp1_multip','dsp1_raster'), (1,4,0x10001,0x20001)):
+      case=('cpu_lda16',addr,phase,1,cmd,countword,False,0,0,False)
+      slow=run(A,sa,*case)
+      direct=run(C,sc,*case,direct=True)
+      assert all(v==slow[k] for k,v in direct.items() if k not in ('steps','selected')),case
      count=0; gains={};diff=[]
      for site,addr,phase,tog,cmd,countword in itertools.product(('cpu_lda16','cpu_bit16m'),(0x206000,0x207000,0x208000,0x20a000,0x20e000),(0x8000,0x9000,0x8400),(0,1),('dsp1_multip',),(0,1,2,4,0x10001,0x20001)):
       # DRC1 reads use the current DR=0x1234 => valid command 0x34 (gyroscope).

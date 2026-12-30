@@ -1406,8 +1406,13 @@ dsp1_raster:
     lh t6, aas_sin
     mflo t0
     sra t0, t0, 15
+    // Keep two independent instructions between MFLO and MULT.
+    .set push
+    .set noat
+    lui $1, %hi(output_buf + 6)
     mult a0, t6
-    sh t0, output_buf + 6
+    sh t0, %lo(output_buf + 6)($1)
+    .set pop
     mflo t1
     sra t1, t1, 15
     sh t1, output_buf + 2
@@ -1427,8 +1432,13 @@ dsp1_raster:
     mult a0, t6
     mflo t0
     sra t0, t0, 15
+    // Keep two independent instructions between MFLO and MULT.
+    .set push
+    .set noat
+    lui $1, %hi(output_buf + 4)
     mult a0, t7
-    sh t0, output_buf + 4
+    sh t0, %lo(output_buf + 4)($1)
+    .set pop
     mflo t1
     sra t1, t1, 15
     sh t1, output_buf + 0

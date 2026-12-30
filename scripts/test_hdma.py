@@ -128,7 +128,13 @@ def check(elf):
     states = [(1, 0), (1, 0x90), (0x81, 1), (2, 0), (0x82, 0), (0, 0)]
     for ch, mode, (lines, reload) in product(range(8), range(8), states):
         for flags in (0, 0x40):
-            for port in ((0x1B, 0x1C, 0x1D, 0x1E, 0x26) if mode in (2, 6) else (0x1B,)):
+            ports = (0x1B,)
+            if mode in (2, 6):
+                ports = (0x1B, 0x1C, 0x1D, 0x1E, 0x26)
+            elif mode in (3, 7):
+                # A+B, B+C (must retain the B product), C+D.
+                ports = (0x1B, 0x1C, 0x1D)
+            for port in ports:
                 transfer(ch, flags | mode, port, lines, reload, (0x25, 0x80, 0xFE, 0x75))
     # Read the product back on another channel. A reversed transfer
     # with the same mode bits must still go through the read handlers.

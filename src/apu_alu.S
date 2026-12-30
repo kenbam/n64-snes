@@ -768,7 +768,10 @@ jit_read_direct:
     b apu_read8_ram
     or a0, a0, t0
 
-    .space 64 // Preserve subsequent instruction addresses.
+// Use only the 80-byte gap after the unconditional direct-read branch.
+// This independent 65816 handler preserves every SPC700 entry address.
+#include "cpu_lda16_dsp.inc"
+    .space 80 - (. - cpu_lda16_dsp_port)
 
 .align 5
 apu_subw: // SUBW YA,op

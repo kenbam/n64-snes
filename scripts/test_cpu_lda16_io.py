@@ -44,6 +44,10 @@ def cases():
     # $4200 is I/O on an unmapped page, ordinary memory on a mapped one.
     for kind in ('io', 'mapped', 'disabled'):
         yield 0x4200, 0xa0, kind
+    for addr in (0x6000, 0x6001, 0x6ffe, 0x6fff, 0x8000, 0x8ffe, 0x8fff):
+        # A port-shaped address may still name ordinary memory.
+        yield addr, 0x7e, 'mapped'
+        yield addr, 0x20, 'disabled'
     for addr in (0, 0x1fff, 0x2000, 0x20ff, 0x27ff, 0x2800, 0xfffe, 0xffff):
         yield addr, 0xa0, 'ordinary'
     for addr in (0x20ff, 0x27ff, 0x3fff, 0x437f):
