@@ -179,7 +179,7 @@ def check_masks(elf):
             cpu.write(s['hdma_mask'], mask, 1)
             cpu.write(s['end_mask'], 255 ^ mask, 1)
             cpu.write(s['whx'], 0x9a, 1)
-            remaining, wh0, results = mask, 0x9a, []
+            remaining, wh0, results, tables = mask, 0x9a, [], 0
             for ch in range(8):
                 n = (seed + ch) % 8
                 counter = (2, 0x82, 0x81, 0, 0x80, 1, 0x83, 255)[n]
@@ -195,6 +195,7 @@ def check_masks(elf):
                         counter = 0 if n == 5 else 0x87
                         cpu.source[table] = counter
                         table += 1
+                        tables += fixed_time(s, 1) > 0  # hdma_line counts this read
                         if counter:
                             data += 4
                             cpu.source[table] = data & 255
@@ -212,7 +213,7 @@ def check_masks(elf):
             cpu.memory_writes.clear()
             cpu.execute(s['trigger_hdma'], max_steps=2400)
             assert cpu.reads == list(cpu.source)
-            assert cpu.regs[21] == 3000 - 8 * len(cpu.reads)
+            assert cpu.regs[21] == 3000 - 8 * (len(cpu.reads) - tables)
             assert cpu.regs[16] == 0 and cpu.regs[17] == mask.bit_length()
             assert cpu.read(s['io_disable'], 1) == 0
             assert cpu.read(s['hdma_mask'], 1) == remaining

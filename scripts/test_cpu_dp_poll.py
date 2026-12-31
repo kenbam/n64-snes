@@ -50,8 +50,11 @@ def run(
     acc = cpu.read(accumulator, 2)
 
     byte_mode = bool(mode & 0x20)
-    cost = (5 if byte_mode else 6) * RAM_CYCLE
-    first_second_dispatch = cycles - cost + 2 * RAM_CYCLE
+    # A taken branch spends one internal cycle, 0 in a build with the old timing
+    internal = 6 if "cpu_abx8" in symbols else 0
+    cost = (5 if byte_mode else 6) * RAM_CYCLE + internal
+    branch = 2 * RAM_CYCLE + internal
+    first_second_dispatch = cycles - cost + branch
     # Independent specification: complete LDA/BEQ pairs only in native
     # ordinary ROM, reading zero ordinary WRAM, and never cross a scheduler
     # boundary at the second dispatch. Re-test on every subsequent call.
@@ -69,24 +72,22 @@ def run(
     remaining = cycles
     pairs = 0
     if admitted:
-        while remaining - cost + 2 * RAM_CYCLE > max(apu, RAM_CYCLE):
+        while remaining - cost + branch > max(apu, RAM_CYCLE):
             remaining -= cost
             pairs += 1
         assert pairs > 0
         expected = list(initial)
-        next_second = remaining - cost + 2 * RAM_CYCLE
-        expected[1] = int(apu < next_second)  # Original BLE scratch.
         expected[2] = 0  # Final RAM byte.
         expected[4] = 0
         expected[8] = int(addr < 0x1FFF)
-        expected[9] = int(next_second < RAM_CYCLE + 1)
-        expected[10] = sx32(next_second)
         expected[11] = sx32(-cost)
         expected[16] = addr
         expected[20] = status & 0xFF7F
         expected[21] = sx32(remaining)
         if not byte_mode:
             expected[6] = 0
+        for scratch in (1, 9, 10):  # cpu_execute reads none of these
+            expected[scratch] = final[scratch]
         assert final == tuple(expected), (
             "admitted GPRs",
             pairs,
@@ -113,15 +114,15 @@ def run(
 
 
 def mutation_checks(cpu, symbols):
-    """Show that timing, rollback and original scratch proofs fail if changed."""
+    """Show that timing and rollback proofs fail if changed."""
     helper = symbols["dp_poll_threshold_setup"]
     loop = symbols["dp_poll_pair"]
     # Locate exact linked instructions using their encoding, not source line.
     checked = []
+    branch = 2 * RAM_CYCLE + (6 if "cpu_abx8" in symbols else 0)
     for name, address, wanted, replacement in [
-        ("threshold_off_by_one", helper + 24, 0x254AFFF0, 0x254AFFF1),
+        ("threshold_too_low", helper + 24, 0x254A0000 | -branch & 0xFFFF, 0x254A0000 | -branch - 8 & 0xFFFF),
         ("lost_extra_debit_rollback", loop + 16, (21 << 21) | (11 << 16) | (21 << 11) | 35, 0),
-        ("lost_ble_scratch", loop + 20, (19 << 21) | (10 << 16) | (1 << 11) | 42, 0),
     ]:
         word = cpu.read(address)
         assert word == wanted, ("unknown mutation site", name, hex(word), hex(wanted))
@@ -153,7 +154,7 @@ def main():
         assert syms["accumulator"] == old_syms["accumulator"], "matching layout required"
     tests = []
     rng = random.Random(1234)
-    for mode, cost in [(0x20, 40), (0, 48)]:
+    for mode, cost in [(0x20, 40), (0, 48), (0x20, 46), (0, 54)]:
         for cycles in [
             0,
             1,

@@ -8,7 +8,7 @@ from itertools import product
 import random, struct
 import argparse
 from linked_cpu_regression import CPU, load_elf
-from test_mode7_rows import project
+from test_mode7_rows import RECORDS, project
 
 MASK = 0x1FFFFFFF
 
@@ -78,7 +78,7 @@ def trial(pair, rows, first, slot, busy, sel, case, ordinal, lease=0):
         for i, row in enumerate(rows):
             h, v, a, b, z, d, x, y = row
             c.memory.update(
-                enumerate(struct.pack(">8h", h, v, x, y, a, b, z, d), 0xB5200 + 16 * (i + first))
+                enumerate(struct.pack(">8h", h, v, x, y, a, b, z, d), (RECORDS & MASK) + 16 * (i + first))
             )
         c.write(s["m7_affine"], 0 if case == "absent" else (first << 16) | end)
         c.write(s["m7_affine_sel"], sel)

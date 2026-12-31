@@ -391,7 +391,7 @@ def projection_cache(words):
     at(0x2e4, 0x24040440, 0x03c02825, 0x0c0007d1, 0x24060a3f,
        0x24041000, 0x27c50720, 0x0c0007c3, 0x2406031f,
        0x8c050e90, 0x0c0007d1, 0x24a5fc58,
-       0x24040040, 0x0800041d, 0x240603ff)
+       0x24040040, 0x0800041c, 0x240603ff)
     assert 0x1000 + 0x320 <= 0x13a8
     assert 0x440 + 0xa40 == 0xe80 < 0xe90
     for queue, limit in ((0xbf000, 0xd7000), (0xd7000, 0xef000)):
@@ -719,7 +719,10 @@ def rows(main_path, rsp_path):
             imem.update(enumerate(cpu.blob(base + 64 * i, 64), 0xb80))
             rsp.regs[9] = 1
             rsp.cp_writes.clear()
-            rsp.execute(r['draw_mode7_entry'], r['next_layer'], 64)
+            # A short packet without windows branches back. After a wait the return
+            # address has only the 13 bits that the RSP looks at.
+            short = size - 1 < 0x240 and not any(sections[64 * i + 59:64 * i + 61])
+            rsp.execute(r['draw_mode7_entry'], r['next_layer'] & (0xffffffff if short else 0x1fff), 64)
             assert rsp.cp_writes == [(0, 0), (1, ptr), (2, size - 1), (8, 0), (9, size)]
         assert cpu.blob(base, len(sections)) == expected
         assert cpu.blob(COMMANDS, len(commands)) == commands

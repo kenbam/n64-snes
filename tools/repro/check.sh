@@ -11,7 +11,8 @@ for t in test_cpu_relative_branches test_apu_lookup_reset test_spc_address_wrap 
          test_dsp1_inverse_hilo test_dsp1_projection_hilo test_io_ranges test_cpu_lda16_io test_cpu_abs_io \
          test_cpu_mul_div_io test_ntsc_cadence test_vram_dma test_hdma test_oam_dma test_rsp_wait \
          test_joy_auto_read test_dsp_koff_release test_mode7_dual test_mode7_mask test_dsp1_op02_clip test_dsp1_read_pair \
-         test_vram_writeback test_vram_copy; do
+         test_vram_writeback test_vram_copy test_cpu_dp_poll test_vblank_cgram_dma test_mode7_handoff \
+         test_vram_repeat_dma; do
     run $t.py "$elf"
 done
 run check_rsp_branch_delay_slots.py "$rsp/rsp_main.elf" "$rsp/rsp_mode7.elf" "$rsp/rsp_zrows.elf" "$rsp/rsp_hires.elf" "$rsp/rsp_black.elf" "$rsp/rsp_columns.elf" "$rsp/rsp_clip.elf" $(ls "$rsp"/rsp_math.elf "$rsp"/rsp_combine.elf 2>/dev/null)

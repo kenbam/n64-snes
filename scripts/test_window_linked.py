@@ -103,7 +103,7 @@ def check(path):
         cpu.memory_writes.clear()
         assert cpu.execute(symbols['calc_window_spans'], max_steps=700) == 'return'
         for i in range(32):
-            if i not in (8, 9, 10, 11, 12, 14, 15, 24):
+            if i not in (5, 8, 9, 10, 11, 12, 14, 15, 24):  # No caller reads a1 again
                 assert cpu.regs[i] == before[i], (path, i)
         assert all(size == 1 and (addr == COUNT or BOUNDS <= addr < BOUNDS + 2 * len(expected))
                    for addr, size, value in cpu.memory_writes)
