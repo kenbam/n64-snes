@@ -528,7 +528,6 @@ jit_push_pc:
     addi a0, a0, -1
     addi t0, t0, 1
     sw t0, %lo(SPC_TAGS)(t1)
-    addi s3, s3, -APU_CYCLE
     addiu t2, t2, -1
     sb a1, %lo(apu_ram)(t2)
     srl t1, a0, 6
@@ -538,10 +537,12 @@ jit_push_pc:
     andi a1, a1, 0xFF
     addi t0, t0, 1
     sw t0, %lo(SPC_TAGS)(t1)
-    addi s3, s3, -APU_CYCLE
-    jr ra
+    lbu t0, %lo(SPC_CLOCK)(v1) // The set clock, for both writes
     addi s2, s2, -2
-    .space 20
+    sll t0, t0, 1
+    jr ra
+    sub s3, s3, t0
+    .space 16
 
 .align 5
 apu_tcall1: // TCALL n
@@ -623,7 +624,7 @@ emit_push_pc:
     j finish_block
     nop
 #ifndef SODIUM64_REMOTE
-    .space 48
+    .space 16 // The helpers before apu_brk have 32 bytes more, for the set clock
 #endif
 
 .align 5
@@ -694,10 +695,11 @@ apu_ret1: // RET1
 .macro INDEXED_MOV reg
     andi \reg, \reg, 0xFF
     lui t0, %hi(apu_ram)
+    lbu t1, %lo(SPC_CLOCK)(v1)
     addu a0, a0, \reg
-    addi s3, s3, -APU_CYCLE
     addu t0, t0, a0
     lbu v0, %lo(apu_ram)(t0)
+    sub s3, s3, t1
     move t7, v0
     jr ra
     move a2, v0
@@ -717,8 +719,9 @@ jit_indexed_x:
     andi a0, a0, 0x100
     or a0, a0, t0
     andi t2, a0, 0xFFF0
+    lbu t1, %lo(SPC_CLOCK)(v1)
     beq t2, 0xF0, io_read8
-    addi s3, s3, -APU_CYCLE
+    sub s3, s3, t1
     lui t0, %hi(apu_ram)
     addu t0, t0, a0
     jr ra
