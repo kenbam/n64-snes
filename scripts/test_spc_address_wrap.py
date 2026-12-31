@@ -44,6 +44,15 @@ def case(cpu, s, pc, code, target, cycles, *, clock=21, flags=0, initial=None,
         machine.before_instruction[s['apu_read8']] = observe
         if 'apu_read8_ram' in s:
             machine.before_instruction[s['apu_read8_ram']] = observe_ram
+        if 'jit_indexed_x' in s:
+            # Observe the resolved direct address before routing to RAM or I/O.
+            split = s['jit_indexed_x'] + 5 * 4
+            assert machine.read(split) == 0x308afff0  # andi t2, a0, 0xfff0
+            machine.before_instruction[split] = observe
+            for helper in ('jit_mova_x', 'jit_mova_y'):
+                load = s[helper] + 5 * 4
+                assert machine.read(load) >> 16 == 0x9102  # lbu v0, offset(t0)
+                machine.before_instruction[load] = observe_ram
 
     def execute():
         for address, value in memory_bytes.items():
@@ -90,6 +99,13 @@ def scenarios():
         yield 0x400, code, 0x405, 8, {
             'ram': ((address, 0x37),), 'reads': (address,),
             'expected': {'apu_accum': 0x37}}
+    for opcode, index in ((0xf5, 4), (0xf6, 6)):
+        for base in (0xff, 0x100, 0xfec0, 0xfec1, 0xffff):
+            address = (base + index) & RAM_MASK
+            code = bytes((opcode, base & 0xff, base >> 8, 0x2f, 0)).hex()
+            yield 0x400, code, 0x405, 9, {
+                'ram': ((address, 0x37),), 'reads': (address,),
+                'expected': {'apu_accum': 0x37}}
     yield 0xffff, '00', 0, 2, {}
     yield 0xfffe, '0000', 0, 4, {}
     yield 0xfffe, 'e835', 0, 2, {'expected': {'apu_accum': 0x35}}

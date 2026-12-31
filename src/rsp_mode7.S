@@ -202,7 +202,6 @@ draw_frame:
     // t1 is a signed displacement. The final descriptor is outside OAM.
     li a0, TILE_TABLE
     lw t1, VRAM_COPY_HEAD
-    nop
 vram_loop:
     lw a2, VRAM_COPY_LAST(t1)
     jal dma_read
@@ -288,16 +287,18 @@ hcomp_cgram_return:
 
 init_cache:
     // Initialize values for building the object cache
-    li t8, 239 + 16
+    // FB_OFFSET is 8 or 16, so this is 255 minus twice the offset.
     sll t0, t0, 1
-    sub t8, t8, t0 // Y-bound
+    xori t8, t0, 255 // Y-bound
     li t7, 0x3000 // Priority
 
 next_priority:
     // Reset indices for the next object priority
     li t6, TILE_TABLE + 0x200 // Cache index
-    b start_cache
     move t9, v1 // OAM index
+start_cache:
+    addi t9, t9, -4
+    andi t9, t9, 0x1FC
 
 cache_object:
     // Read object data and skip if it doesn't match the current priority
@@ -355,16 +356,16 @@ cache_object:
 
 cache_next:
     // Move to the next object until finished
-    beq t9, v1, finish_cache
-start_cache:
-    addi t9, t9, -4
-    b cache_object
-    andi t9, t9, 0x1FC
+    bne t9, v1, start_cache
+    addi t0, zero, -1
 
 finish_cache:
-    // Mark the end of the cache list
-    addi t0, zero, -1
+    // The exact list end is known before the full priority DMA.
+    // Store one only if no object advanced the initial cursor.
     sw t0, (t6)
+    srl t5, t7, 12
+    sltiu t0, t6, TILE_TABLE + 0x201
+    sb t0, OBJ_EMPTY_FLAGS(t5)
 
     // DMA the current priority's cache list to RDRAM
     li a0, TILE_TABLE + 0x200
@@ -499,7 +500,7 @@ fill_backdrop:
     sw t0, PRIO_CHECKS + 4
 
     // Create a layer mask based on main and sub masks, with shared layers on top
-    // As a workaround for lack of blending, the order of the screens can be swapped
+    // The menu can swap the order of the screens. Only the low half of s7 is live.
     lw t0, MASK_SEL(sp)
     lbu s7, TS(t0)
     xori t0, t0, 0x1
@@ -523,10 +524,14 @@ next_layer:
     andi t3, t0, 0x3 // Index
 
     // Move to the next screen's layers until the section is finished
+    // Drain a short pending Mode 7 packet before leaving this screen.
+    // The shift drops the low mask and leaves bit 23 outside both masks.
+    bltzal s7, rows_drain
     srl s7, s7, 8
     beqz s7, next_section
     andi s3, s3, 0xF0
     b next_layer
+    nop
 
     // Fixed renderer overlay begins on a 64-bit DMA boundary.
     .align 3
@@ -571,19 +576,10 @@ draw_mode7_impl:
     sub t1, t1, a0
 
     sll t3, t3, 8
+    // Clear the position keys for every new section and check whether
+    // the independent axes fit four source tiles (floor(24*256/7)).
+    jal mode7_setup
     addi t4, s1, 1
-
-    // Use exact scaling only if the entire span fits four source tiles.
-    // Seven steps may cover at most 24 texels plus the starting tile.
-    // floor(24 * 256 / 7) = 877. Wider 16-pixel spans use |A| <= 256.
-    addi t5, s2, 877
-    sltiu t5, t5, 1755
-    addi t6, s6, 877
-    sltiu t6, t6, 1755
-    and t5, t5, t6
-    addi t5, t5, -1
-    or t5, t5, s4
-    or t5, t5, s5
     bnez t5, mode7_origin
     li t6, -1
 
@@ -642,14 +638,13 @@ mode7_width:
     sltiu t0, t0, 0x200
 
     // Determine mode 7 tile height from the lower section bound
-    sub a3, k1, t4 // t4 = first line + 1
-    bltu a3, 7, calc_bounds
+    sub a0, k1, t4 // t4 = first line + 1
+    bltu a0, 7, calc_bounds
     addi t7, t0, 3 // Width shift
-    li a3, 7
+    li a0, 7
 
 calc_bounds:
     // Calculate the min and max X-offsets within a mode 7 tile
-    move a0, a3
     jal multiply
     move a1, s4
     jal min_max
@@ -658,7 +653,6 @@ calc_bounds:
     sw v1, MODE7_BOUNDS + 4
 
     // Calculate the min and max Y-offsets within a mode 7 tile
-    move a0, a3
     jal multiply
     move a1, s6
     jal min_max
@@ -669,9 +663,9 @@ calc_bounds:
 
 draw_row7:
     // Recalculate bounds if the tile height can be reduced
-    sub a3, k1, s1
-    addi a3, a3, -1
-    bltu a3, 7, calc_bounds
+    sub a0, k1, s1
+    addi a0, a0, -1
+    bltu a0, 7, calc_bounds
 
 bounds_skip:
     // X in framebuffer coordinates, including the left border
@@ -704,13 +698,11 @@ next_tile7:
     add t3, t0, t8
     sra t0, t3, 11
     sub v0, t0, s8
+    // Keep zero-based last indices, also used by the strided DMA.
     blt v0, 4, calc_tofs
-    addi v0, v0, 1
-    li v0, 4 // Max
-
-calc_tofs:
-    // First source tile along T, in signed tile coordinates
     lw t0, MODE7_BOUNDS + 8
+    li v0, 3
+calc_tofs:
     add t4, t0, t9
     sra gp, t4, 11 // Offset T
 
@@ -720,13 +712,9 @@ calc_tofs:
     sra t0, t5, 11
     sub v1, t0, gp
     blt v1, 4, check_wrap
-    addi v1, v1, 1
-    li v1, 4 // Max
-
-check_wrap:
-    // Check if areas out of bounds should be empty
-    // TODO: handle this better and use screen flip bits
     lbu t0, M7SEL
+    li v1, 3
+check_wrap:
     li t1, 0x80 // Empty
     andi t6, t0, 0xC0
     bne t6, t1, set_texels
@@ -745,7 +733,7 @@ set_texels:
     // 128 texels per tile row. The low four bits of the final
     // texel index stay at 0xf, so only the upper halfword changes.
     sll t1, v1, 3
-    addiu t1, t1, 0xff
+    addiu t1, t1, 0x107
     sh t1, RDP_TILE7 + 20
 
     // Update the RDP texture parameters with current coordinates
@@ -765,61 +753,71 @@ set_texels:
     // Set some values for loading BG entries
     li a0, SCRN_DATA
     lw t1, VRAM_ADDRS
-    li a2, 0x7
     move t5, v1
-
-    // Calculate offsets for the texture's first tile row
     sll t2, gp, 8
-    sll t3, s8, 1
 
-    // Four two-byte map entries per aligned eight-byte DMA. Only omit
-    // the second half when all requested IDs fit in the first half.
-    andi a3, s8, 3
-    addu a3, a3, v0
-    sltiu a3, a3, 5
+    // Each line needs at most four entries. The aligned read can start
+    // three entries earlier. Inside the map a 16-byte line covers both
+    // halves. Require even the fourth row to be inside the map.
+    sltiu a3, s8, 124
+    sltiu t0, gp, 125
+    and a3, a3, t0
+    beqz a3, entry_row
+    li a2, 7
+    // RD_LEN = (256 - 16) << 20 | (height - 1) << 12 | (16 - 1).
+    lui a2, 0x0F00
+    ori a2, a2, 15
+    sll t0, v1, 12
+    addu a2, a2, t0
 
 entry_row:
+    // Rebuild X on each row. The second half advances it by eight,
+    // which leaves the low three offset bits below unchanged.
+    sll t3, s8, 1
     // Always fetch the first half; preserve the original row stride.
     jal mode7_read
     sra t4, t2, 15
-    bnez a3, row_advance
+    bnez a3, map_ready
     addi a0, a0, 0x8
     jal mode7_read
     addi t3, t3, 0x8
-    addi t3, t3, -0x8
-row_advance:
     // Move to the next row and loop until complete.
     addi t2, t2, 0x100
     addi t5, t5, -1
-    bnez t5, entry_row
+    bgez t5, entry_row
     addi a0, a0, 0x8
 
+map_ready:
     // Set some values for building the texture
     andi a3, t3, 0x6 // DMA offset
     move t5, v0 // Row width
     sll t3, v1, 8 // Texture size
 
 next_subrow:
-    // Move to the next row within the texture
-    addi v1, v1, -1
-
 next_subtile:
-    // Move to the next tile within the texture
-    addi v0, v0, -1
-
     // Get the BG entry for the current tile
     sll t0, v0, 1
     sll t2, v1, 4
     add t0, t0, t2
-    add t0, t0, a3
-    lbu t6, SCRN_DATA + 1(t0)
+    add t2, t0, a3
+    lbu t6, SCRN_DATA + 1(t2)
 
-    // Load the tile's character data from VRAM
-    li a0, CHAR_DATA
+    // Same output cell and character since its last store. The VRAM
+    // snapshot is immutable and nothing else writes the output cells
+    // inside one layer. Keep the full texture DMA and RDP list below.
+    lhu t2, SCRN_DATA + 64(t0)
+    beq t2, t6, subtile_done
+    sh t6, SCRN_DATA + 64(t0)
+
+    // Within one texture the VRAM base is fixed and only a miss
+    // replaces v00..v07. On entry a0 points past the map rows in
+    // DMEM (>255), so even character zero must be fetched first.
+    li a2, 0x7F
+    beq t6, a0, store_subtile
     sll t0, t6, 7
     add a1, t1, t0
     jal dma_read
-    li a2, 0x7F
+    li a0, CHAR_DATA
 
     // Copy the character data into vector registers
     lqv $v00, 0, 0x00, a0
@@ -830,7 +828,9 @@ next_subtile:
     lqv $v05, 0, 0x50, a0
     lqv $v06, 0, 0x60, a0
     lqv $v07, 0, 0x70, a0
+    move a0, t6
 
+store_subtile:
     // Get the tile's texture offset
     sll t0, v0, 3
     sll t2, v1, 8
@@ -845,11 +845,14 @@ next_subtile:
     spv $v05, 0, 0xA0, t0
     spv $v06, 0, 0xC0, t0
 
-    // Loop through tiles until the texture is complete
-    bnez v0, next_subtile
     spv $v07, 0, 0xE0, t0
+subtile_done:
+    addi v0, v0, -1
+    bgez v0, next_subtile
+    nop
+    addi v1, v1, -1
+    bgez v1, next_subrow
     move v0, t5
-    bnez v1, next_subrow
 
     // DMA the texture to alternating RDRAM locations
     li a0, TEXTURE
@@ -859,7 +862,7 @@ next_subtile:
     add a1, a1, t0
     sw a1, RDP_TILE7 + 4
     jal dma_write
-    addi a2, t3, -1
+    addi a2, t3, 255
 
     // Run the RDP to draw a tile
     li a0, RDP_TILE7
@@ -922,14 +925,24 @@ draw_obj:
     lw ra, CACHE_RETS + 4
 
 start_objects:
-    // DMA the current priority's object cache list from RDRAM
+    // Recreate the empty list's terminator locally. A zero flag
+    // always takes the full read, including all 128-object lists.
+    // The unwindowed path keeps t8 negative through the DMA helper.
+    // Priority three also refreshes the scratch tail for the next
+    // OAM rebuild, even if its logical list is empty.
+    sb zero, OBJ_EMPTY_FLAGS + 3
+    lbu t0, OBJ_EMPTY_FLAGS(a3)
     li a0, TILE_TABLE + 0x200
+    li t8, -1
+    bnez t0, obj_list_ready
+    sw t8, 0(a0)
     lw a1, CACHE_PTRS + 16
     sll t0, a3, 9
     add a1, a1, t0
     jal dma_read
     li a2, 0x1FF
 
+obj_list_ready:
     // Preserve the current combined Main/Sub screen-enable contract, but use
     // exact W1/W2 selection and OBJ OR/AND/XOR/XNOR logic when enabled.
     lhu t0, TSW // And TMW
@@ -945,14 +958,6 @@ start_objects:
     lbu t2, WIN_COUNT
     beqz t2, obj_windows_done
     li t8, 0
-    b obj_window_segment
-    nop
-
-obj_no_windows:
-    // Negative bound index marks the unwindowed fast path at list completion.
-    b obj_restart_objects
-    li t8, -1
-
 obj_window_segment:
     // Restrict RDP drawing to the current visible OBJ span while preserving
     // this section's Y bounds. RDP scissoring clips boundary-crossing tiles
@@ -981,24 +986,24 @@ obj_window_segment:
     jal rdp_send
     li a1, RDP_TILE
 
+obj_no_windows:
 obj_restart_objects:
     b next_object
     li a3, TILE_TABLE + 0x200 // Cache index
 
 check_object:
-    // Get the object's coordinates and size
+    // A lower starting line is enough to rule out intersection.
+    // Keep both original inclusive comparisons, including wrapped Y.
     sra s8, t0, 7 // Y-coordinate
-    sra s2, t1, 7 // X-coordinate
+    sgt t6, s8, k1
+    bnez t6, next_object
     andi t3, t1, 0x1E
-    lbu s0, OBJ_SIZES + 0(t3) // X-size
     lbu s1, OBJ_SIZES + 1(t3) // Y-size
-
-    // Skip the object if it doesn't intersect with the current section
+    sra s2, t1, 7 // X-coordinate
     add t4, s8, s1
     slt t5, t4, k0
-    sgt t6, s8, k1
-    or t5, t5, t6
     bnez t5, next_object
+    lbu s0, OBJ_SIZES + 0(t3) // X-size
 
     // Get the OAM index and read object data
     sll t9, t0, 2
@@ -1007,6 +1012,9 @@ check_object:
     // The first object in this section needs the cache status
     bnez v1, 1f
     li a0, TILE_TABLE
+    // The first visible sprite needs the low tile cache at 040..23F.
+    // All earlier list reads and the terminator use 240..43F.
+    bltzal s7, rows_drain
     lw a1, CACHE_PTRS + 12
     jal dma_read
     li a2, 0x1FF
@@ -1088,9 +1096,9 @@ no_gap:
 check_objcache:
     // Skip decoding if the tile is already cached with the same palette
     lbu t2, TILE_TABLE(s5)
-    srl t4, t3, 7
-    andi t4, t4, 0xE0 // Palette offset
-    ori t0, t4, 0x1 // Cache bit
+    // The signed palette is -32768 + (index << 12).
+    sra t4, t3, 7
+    addiu t0, t4, 257 // (index << 5) | cache bit
     beq t0, t2, skip_objdecode
     sb t0, TILE_TABLE(s5)
     li v1, -1
@@ -1156,8 +1164,6 @@ next_object:
     addi t8, t8, 2
     sll t2, t2, 1
     bne t8, t2, obj_window_segment
-    nop
-
 obj_windows_done:
     // Restore this section's full scissor bounds before later layers render.
     li a0, RDP_FILL
@@ -1183,10 +1189,16 @@ skip_objdecode:
 
 next_frame:
     // Halt until the next frame can be drawn
-    b halt_frame
+    // The RSP must not stop between a branch and its delay slot: it would still jump
+    // after the CPU has loaded another program and set the address to 0.
     li t0, 0x12 // Set halt and the interrupt, which only src/upper.S switches on
+    mtc0 t0, COP0_SP_STATUS
     nop
     nop
+    nop
+    nop
+    b draw_frame
+    xori sp, sp, 4
 
 
 clear_cache:
@@ -1266,12 +1278,11 @@ shared_decode4:
     vadd $v02, $v01, $v00, 0
 
     // Write the line to the texture buffer and loop until complete
-    vand $v20, $v20, $v31, 0
     vor $v10, $v10, $v02, 0
     beqz t7, ret_jump
     spv $v02, 0, 0, t7
     jr t4
-    nop // Preserve the caller's live OBJ cursor/BG state in a3 on every row.
+    vand $v20, $v20, $v31, 0 // Preserve the caller's live OBJ cursor/BG state in a3 on every row.
 
 calc_color_window_segments:
     // Convert exact color-window truth into the legacy backdrop fill loop's
@@ -1400,7 +1411,6 @@ calc_bg_window_spans:
     lbu t0, WBGLOG
     srl t0, t0, s2
     andi a1, t0, 0x3
-    b calc_window_spans
     li a2, 0
 
 
@@ -1408,7 +1418,7 @@ calc_window_spans: // a0: selector, a1: logic, a2: 0=!selected / 1=selected
     // Emit up to three exact inclusive true spans in WIN_BOUNDS and their
     // out-of-band count in WIN_COUNT. Truth can only change at W1/W2 edges,
     // so scan those at most four transition coordinates rather than pixels.
-    // Preserve s*, v0/v1, a3, t5, t9, gp, k0/k1 and ra for renderer callers.
+    // Preserve s*, v0/v1, a3, t5, t9, gp, k0/k1 and ra for renderer callers. Changes a1.
     // W1 only, either inverted and complemented or selected directly.
     // Return the original inclusive bounds. A reversed W1 has no spans.
     xor t1, a0, a2
@@ -1421,97 +1431,86 @@ calc_window_spans: // a0: selector, a1: logic, a2: 0=!selected / 1=selected
     li t7, 0
     sb t2, WIN_BOUNDS
     sb t3, WIN_BOUNDS + 1
+    b window_spans_done
     li t7, 1
-    jr ra
-    sb t7, WIN_COUNT
 
 window_general:
-    li t0, 0
-    li t6, WIN_BOUNDS
-    li t7, 0
-
-window_span_loop:
-    andi t2, a0, 0x2
-    beqz t2, window_one_done
-    move t2, zero
-    lbu t8, WHX + 0
-    sltu t2, t0, t8
-    lbu t8, WHX + 1
-    sltu t1, t8, t0
-    or t2, t2, t1
-    xori t2, t2, 1
-    andi t1, a0, 0x1
-    xor t2, t2, t1
-window_one_done:
-
-    andi t3, a0, 0x8
-    beqz t3, window_two_done
-    move t3, zero
-    lbu t8, WHX + 2
-    sltu t3, t0, t8
-    lbu t8, WHX + 3
-    sltu t1, t8, t0
-    or t3, t3, t1
-    xori t3, t3, 1
-    srl t1, a0, 2
-    andi t1, t1, 0x1
-    xor t3, t3, t1
-window_two_done:
-
-    // Disabled windows produce zero. OR is the single-window result
-    // for either selector and the default when neither is enabled.
+    // One window alone does not depend on the logic, which is then OR.
     andi t1, a0, 0xA
     xori t1, t1, 0xA
-    bnez t1, window_selected_done
-    or t4, t2, t3
-    beqz a1, window_selected_done
-    li t8, 1
-    beq a1, t8, window_selected_done
-    and t4, t2, t3
-    li t8, 2
-    beq a1, t8, window_selected_done
-    xor t4, t2, t3
-    xori t4, t4, 1 // XNOR
+    beqz t1, 1f
+    li t0, 0 // Current segment start
+    li a1, 0
+1:
+    li t6, WIN_BOUNDS // Next output byte
+    li t7, 0 // Span count
 
-window_selected_done:
-    xori t8, a2, 1
-    xor t4, t4, t8
-    // Find the next transition coordinate > current start, using 256 as end.
-    // A left bound counts from its own pixel, a right one (odd address) from the next.
+window_span_loop:
+    // Count the windows that hold at this segment's start: W2, then W1.
+    li t1, 0
+    li t2, 2
+window_test:
+    srlv t3, a0, t2 // Bit 0: inverted, bit 1: enabled
+    andi t4, t3, 0x2
+    beqz t4, window_off
+    lbu t8, WHX + 0(t2)
+    sltu t4, t0, t8 // x < left
+    lbu t8, WHX + 1(t2)
+    sltu t8, t8, t0 // right < x
+    or t4, t4, t8
+    xor t4, t4, t3
+    xori t4, t4, 1
+    andi t4, t4, 1
+    add t1, t1, t4
+window_off:
+    bgtz t2, window_test
+    addi t2, t2, -2
+
+    // Results for 0, 1 and 2 windows: OR 011, AND 001, XOR 010, XNOR 101.
+    // a2 chooses the selected set (1) or its complement (0).
+    sll t8, a1, 2
+    add t1, t1, t8
+    li t4, 0x5246
+    srlv t4, t4, t1
+    xor t4, t4, a2
+    xori t4, t4, 1
+    andi t4, t4, 1
+
+    // Next transition after t0. Left edges start at L, right edges
+    // finish at R+1. A reversed or coincident edge cannot push t1 back.
     li t1, 256
-    li t2, WHX
-window_next:
-    lbu t8, 0(t2)
-    andi t3, t2, 0x1
-    add t8, t8, t3
+    li t2, 3
+window_edge:
+    lbu t8, WHX(t2)
+    andi t3, t2, 1
+    addu t8, t8, t3
     sltu t3, t0, t8
-    beqz t3, 1f
+    beqz t3, window_step
     sltu t3, t8, t1
-    beqz t3, 1f
+    beqz t3, window_step
     nop
     move t1, t8
-1:
-    li t3, WHX + 3
-    bne t2, t3, window_next
-    addi t2, t2, 1
+window_step:
+    bgtz t2, window_edge
+    addiu t2, t2, -1
 
 window_emit:
     beqz t4, window_advance
-    addi t8, t1, -1
+    addi t8, t1, -1 // Inclusive upper bound
+
+    // Merge adjacent true segments split by irrelevant/reversed endpoints.
     beqz t7, window_new_span
-    nop
     lbu t2, -1(t6)
     addi t3, t2, 1
-    bne t3, t0, window_new_span
+    beq t3, t0, window_extend
     nop
-    b window_advance
-    sb t8, -1(t6)
 
 window_new_span:
     sb t0, 0(t6)
-    sb t8, 1(t6)
     addi t6, t6, 2
     addi t7, t7, 1
+window_extend:
+    sb t8, -1(t6)
 
 window_advance:
     li t8, 256
@@ -1523,24 +1522,33 @@ window_spans_done:
     sb t7, WIN_COUNT
 
 
-halt_frame:
-    // The RSP must not stop between a branch and its delay slot: it would still jump
-    // after the CPU has loaded another program and set the address to 0.
-    mtc0 t0, COP0_SP_STATUS
-    nop
-    nop
-    nop
-    nop
-    b draw_frame
-    xori sp, sp, 4
-mosaic_entries: // As in rsp_main.S. That program's copy is the one that is used, and both have to stay equal
+mosaic_entries: // load_entries for rsp_mosaic_slot.inc, which has no room for it. Goes to the next 64 bytes first
     addi a0, a0, 0x40
     lw a1, VRAM_ADDRS
     andi t6, t6, 0xFFFF
     add a1, a1, t6
     b dma_read
     li a2, 0x3F
-    .space 4 // rsp_zrows.S jumps to fixed addresses behind this
+
+// Share the resident setup across Mode 7 renderer loads. The second
+// half of the 128-byte map scratch is private to this tile pass. Keys
+// are indexed by output position, independent of the map alignment.
+// v25 contains 0x100 in every lane, outside all byte-sized tile IDs.
+mode7_setup:
+    li t5, SCRN_DATA + 64
+    sqv $v25, 0, 0x00, t5
+    sqv $v25, 0, 0x10, t5
+    sqv $v25, 0, 0x20, t5
+    sqv $v25, 0, 0x30, t5
+    addi t5, s2, 877
+    sltiu t5, t5, 1755
+    addi t6, s6, 877
+    sltiu t6, t6, 1755
+    and t5, t5, t6
+    addi t5, t5, -1
+    or t5, t5, s4
+    jr ra
+    or t5, t5, s5
 
 multiply: // a0: multiplicand, a1: multiplier - v0: product
     // Multiply 2 16-bit values to get a 32-bit value
@@ -1577,13 +1585,24 @@ mode7_rows:
     lhu a2, BGHOFS + 4
     jal rdp_send
     addiu a1, a2, 1
-1:
+    // Mode 7 visits priority 0 before BG1, then only OBJ 1..3.
+    // The first OBJ already handled any OBSEL change for this screen.
+    // While DP uses 000..23F, scan the disjoint priority lists above.
+    // Windowed sections and longer packets retain the immediate drain.
+    lhu t0, TSW
+    sltiu t1, a2, 0x240
+    sltu t0, t0, t1
+    sll t0, t0, 31
+    bnez t0, next_layer
+    or s7, s7, t0
+    addiu ra, zero, %lo(next_layer)
+rows_drain:
     mfc0 t0, COP0_DP_STATUS
     andi t0, t0, 0x740
-    bnez t0, 1b
+    bnez t0, rows_drain
     nop
-    b next_layer
-    nop
+    jr ra
+    andi s7, s7, 0xffff
 
 
 dma_write: // a0: RSP address, a1: DRAM address, a2: size

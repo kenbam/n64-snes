@@ -191,10 +191,14 @@ def prove_source_abi() -> None:
     if "OBJ_WIN_COUNT" in main_src or "OBJ_WIN_COUNT" in mode7_src:
         raise AssertionError("legacy OBJ-only window count remains")
 
-    helper_main = extract(main_src, "calc_window_spans:", "multiply:")
-    helper_mode7 = extract(mode7_src, "calc_window_spans:", "multiply:")
+    helper_main = extract(main_src, "calc_window_spans:", "mode7_setup:")
+    helper_mode7 = extract(mode7_src, "calc_window_spans:", "mode7_setup:")
     insn_main = strip_instruction_lines(helper_main)
     insn_mode7 = strip_instruction_lines(helper_mode7)
+    # The resident Mode 7 routine has its own register contract. Check the
+    # complete window return, including its delay slot, before that boundary.
+    if insn_main[-2:] != ["jr ra", "sb t7, WIN_COUNT"]:
+        raise AssertionError("window helper must return before Mode 7 setup")
     if insn_main != insn_mode7:
         raise AssertionError("common window helper diverged across RSP variants")
 

@@ -89,14 +89,10 @@
 // between the load and use. No guest memory access occurs here.
 .macro TRANSFER load, store, src, dst, offset, target
     INTERNAL 1
-    .set push
-    .set noat
-    lui $1, %hi(\src)
-    \load a0, %lo(\src + \offset)($1)
+    \load a0, %lo(\src + \offset)(s2)
     addi s7, s7, 1
     j \target
-    \store a0, %lo(\dst + \offset)($1)
-    .set pop
+    \store a0, %lo(\dst + \offset)(s2)
 .endm
 
 .align 5
@@ -217,18 +213,20 @@ cpu_lda8: // LDA op (8-bit)
     // Load a value to the accumulator and set flags (8-bit)
     MEM_READ8
 lda8_store:
-    sb v0, accumulator + 1
+    sb v0, %lo(accumulator + 1)(s2)
     j set_nz8
     move a0, v0
+    .space 4
 
 .align 5
 cpu_lda16: // LDA op (16-bit)
     // Load a value to the accumulator and set flags (16-bit)
     MEM_READ16
 lda16_store:
-    sh v0, accumulator
+    sh v0, %lo(accumulator)(s2)
     j set_nz16
     move a0, v0
+    .space 4
 
 .globl cpu_lda16_abs
 cpu_lda16_abs: // cpu_abs leaves the unsigned operand in v0
@@ -243,30 +241,34 @@ cpu_lda16_abs: // cpu_abs leaves the unsigned operand in v0
 cpu_ldx8: // LDX op (8-bit)
     // Load a value to register X and set flags (8-bit)
     MEM_READ8
-    sb v0, register_x + 1
+    sb v0, %lo(register_x + 1)(s2)
     j set_nz8
     move a0, v0
+    .space 4
 
 cpu_ldx16: // LDX op (16-bit)
     // Load a value to register X and set flags (16-bit)
     MEM_READ16
-    sh v0, register_x
+    sh v0, %lo(register_x)(s2)
     j set_nz16
     move a0, v0
+    .space 4
 
 cpu_ldy8: // LDY op (8-bit)
     // Load a value to register Y and set flags (8-bit)
     MEM_READ8
-    sb v0, register_y + 1
+    sb v0, %lo(register_y + 1)(s2)
     j set_nz8
     move a0, v0
+    .space 4
 
 cpu_ldy16: // LDY op (16-bit)
     // Load a value to register Y and set flags (16-bit)
     MEM_READ16
-    sh v0, register_y
+    sh v0, %lo(register_y)(s2)
     j set_nz16
     move a0, v0
+    .space 4
 
 cpu_stz8: // STZ op (8-bit)
     // Store zero to memory (8-bit)
@@ -393,68 +395,74 @@ lda16_high:
 .align 5
 cpu_pha8: // PHA (8-bit)
     // Push the accumulator to the stack (8-bit)
-    lhu s0, stack_ptr
-    lbu a1, accumulator + 1
+    lhu s0, %lo(stack_ptr)(s2)
+    lbu a1, %lo(accumulator + 1)(s2)
     addi s0, s0, -1
     MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
+    .space 8
 
 .align 5
 cpu_pha16: // PHA (16-bit)
     // Push the accumulator to the stack (16-bit)
-    lhu s0, stack_ptr
-    lhu a1, accumulator
+    lhu s0, %lo(stack_ptr)(s2)
+    lhu a1, %lo(accumulator)(s2)
     addi s0, s0, -2
     MEM_WRITE16 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
+    .space 8
 
 .align 5
 cpu_phx8: // PHX (8-bit)
     // Push register X to the stack (8-bit)
-    lhu s0, stack_ptr
-    lbu a1, register_x + 1
+    lhu s0, %lo(stack_ptr)(s2)
+    lbu a1, %lo(register_x + 1)(s2)
     addi s0, s0, -1
     MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
+    .space 8
 
 .align 5
 cpu_phx16: // PHX (16-bit)
     // Push register X to the stack (16-bit)
-    lhu s0, stack_ptr
-    lhu a1, register_x
+    lhu s0, %lo(stack_ptr)(s2)
+    lhu a1, %lo(register_x)(s2)
     addi s0, s0, -2
     MEM_WRITE16 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
+    .space 8
 
 .align 5
 cpu_phy8: // PHY (8-bit)
     // Push register Y to the stack (8-bit)
-    lhu s0, stack_ptr
-    lbu a1, register_y + 1
+    lhu s0, %lo(stack_ptr)(s2)
+    lbu a1, %lo(register_y + 1)(s2)
     addi s0, s0, -1
     MEM_WRITE8 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
+    .space 8
 
 .align 5
 cpu_phy16: // PHY (16-bit)
     // Push register Y to the stack (16-bit)
-    lhu s0, stack_ptr
-    lhu a1, register_y
+    lhu s0, %lo(stack_ptr)(s2)
+    lhu a1, %lo(register_y)(s2)
     addi s0, s0, -2
     MEM_WRITE16 1(s0), internal=1
     sh s0, stack_ptr
     j cpu_execute
     addi s7, s7, 1
+    .space 8
 
 .align 5
 cpu_php: // PHP
@@ -549,74 +557,80 @@ cpu_per: // PER disp16
 .align 5
 cpu_pla8: // PLA (8-bit)
     // Pop the accumulator from the stack and set flags (8-bit)
-    lhu s0, stack_ptr
+    lhu s0, %lo(stack_ptr)(s2)
     MEM_READ8 1(s0), internal=2
     addi t0, s0, 1
-    sh t0, stack_ptr
+    sh t0, %lo(stack_ptr)(s2)
     move a0, v0
-    sb a0, accumulator + 1
+    sb a0, %lo(accumulator + 1)(s2)
     j set_nz8
     addi s7, s7, 1
+    .space 12
 
 .align 5
 cpu_pla16: // PLA (16-bit)
     // Pop the accumulator from the stack and set flags (16-bit)
-    lhu s0, stack_ptr
+    lhu s0, %lo(stack_ptr)(s2)
     MEM_READ16 1(s0), internal=2
     addi t0, s0, 2
-    sh t0, stack_ptr
+    sh t0, %lo(stack_ptr)(s2)
     move a0, v0
-    sh a0, accumulator
+    sh a0, %lo(accumulator)(s2)
     j set_nz16
     addi s7, s7, 1
+    .space 12
 
 .align 5
 cpu_plx8: // PLX (8-bit)
     // Pop register X from the stack and set flags (8-bit)
-    lhu s0, stack_ptr
+    lhu s0, %lo(stack_ptr)(s2)
     MEM_READ8 1(s0), internal=2
     addi t0, s0, 1
-    sh t0, stack_ptr
+    sh t0, %lo(stack_ptr)(s2)
     move a0, v0
-    sb a0, register_x + 1
+    sb a0, %lo(register_x + 1)(s2)
     j set_nz8
     addi s7, s7, 1
+    .space 12
 
 .align 5
 cpu_plx16: // PLX (16-bit)
     // Pop register X from the stack and set flags (16-bit)
-    lhu s0, stack_ptr
+    lhu s0, %lo(stack_ptr)(s2)
     MEM_READ16 1(s0), internal=2
     addi t0, s0, 2
-    sh t0, stack_ptr
+    sh t0, %lo(stack_ptr)(s2)
     move a0, v0
-    sh a0, register_x
+    sh a0, %lo(register_x)(s2)
     j set_nz16
     addi s7, s7, 1
+    .space 12
 
 .align 5
 cpu_ply8: // PLY (8-bit)
     // Pop register Y from the stack and set flags (8-bit)
-    lhu s0, stack_ptr
+    lhu s0, %lo(stack_ptr)(s2)
     MEM_READ8 1(s0), internal=2
     addi t0, s0, 1
-    sh t0, stack_ptr
+    sh t0, %lo(stack_ptr)(s2)
     move a0, v0
-    sb a0, register_y + 1
+    sb a0, %lo(register_y + 1)(s2)
     j set_nz8
     addi s7, s7, 1
+    .space 12
 
 .align 5
 cpu_ply16: // PLY (16-bit)
     // Pop register Y from the stack and set flags (16-bit)
-    lhu s0, stack_ptr
+    lhu s0, %lo(stack_ptr)(s2)
     MEM_READ16 1(s0), internal=2
     addi t0, s0, 2
-    sh t0, stack_ptr
+    sh t0, %lo(stack_ptr)(s2)
     move a0, v0
-    sh a0, register_y
+    sh a0, %lo(register_y)(s2)
     j set_nz16
     addi s7, s7, 1
+    .space 12
 
 .align 5
 cpu_pld: // PLD

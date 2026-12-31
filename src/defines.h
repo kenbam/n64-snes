@@ -260,6 +260,9 @@
 // Typed CGRAM event cursor published by the CPU while the RSP is halted.
 // EA0 lies in the audited retired DMEM interval below fixed VEC_DATA.
 #define HCOMP_CGRAM_EVENT_CURSOR 0xEA0
+// RSP-owned, one byte per priority. Zero at boot requests the full
+// list. Refresh beside each OAM cache write and retain between sections.
+#define OBJ_EMPTY_FLAGS 0xEA4
 #define HCOMP_CGRAM_PAIR_SCRATCH 0xEA8
 #define HCOMP_CGRAM_WRITE_SCRATCH 0xEB0
 // Keep W1 parameters clear of the adder pointer at F40, DP commands at F48..F5F and status at F60.

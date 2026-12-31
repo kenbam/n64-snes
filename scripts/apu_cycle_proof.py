@@ -125,8 +125,20 @@ def compact_reservations(elf: Path, symbols: argparse.Namespace) -> dict[int, in
             raise ValueError(f"SPC700 proof ELF mismatch at {label}")
     if "jit_ret_stack" not in linked:
         return {}  # Legacy emitter.
+    indexed = {}
+    if "jit_indexed_x" in linked:
+        indexed = {
+            linked["jit_indexed_x"]: (6 - 2) * 4,
+            linked["jit_mova_x"]: (6 - 2) * 4,
+            linked["jit_mova_y"]: (6 - 2) * 4,
+            linked["jit_adc_a"]: (19 - 2) * 4,
+            linked["jit_sbc_a"]: (22 - 2) * 4,
+            linked["jit_sub_word"]: (26 - 2) * 4,
+        }
     return {
+        **indexed,
         linked["jit_ret_stack"]: (10 - 2) * 4,
+        **({linked["jit_push_pc"]: (8 - 2) * 4} if "jit_push_pc" in linked else {}),
         linked["jit_compare_a"]: (7 - 2) * 4,
         linked["jit_add_word"]: (24 - 2) * 4,
         linked["jit_read_direct"]: (4 - 2) * 4,

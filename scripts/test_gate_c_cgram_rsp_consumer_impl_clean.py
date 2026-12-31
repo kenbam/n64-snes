@@ -214,8 +214,7 @@ def prove_rsp_source(path: Path) -> None:
         if anchor not in tail:
             raise AssertionError(f"{name}: tail missing {anchor!r}")
 
-    # Exactly seven pre-audited suffix NOPs are consumed. Keep the memory-read
-    # peephole deliberately untouched as the one-instruction spare.
+    # Seven slots pay for CGRAM. The eighth now makes room for Mode 7 setup.
     optimized = (
         "beqz t0, obj_no_windows\n    lbu a0, WOBJSEL",
         "bltz t8, obj_finish_objects\n    lbu t2, WIN_COUNT",
@@ -224,12 +223,13 @@ def prove_rsp_source(path: Path) -> None:
         "bnez t0, color_window_initial_ready\n    move a1, s0",
         "beq t8, a1, color_window_tail\n    addi a1, t2, -1",
         "beq t8, a1, color_window_tail\n    addi a1, t4, -1",
+        # The first span ignores the loaded byte. test_window_linked checks
+        # the address and all possible values in both linked renderers.
+        "beqz t7, window_new_span\n    lbu t2, -1(t6)\n    addi t3, t2, 1",
     )
     for anchor in optimized:
         if anchor not in src:
             raise AssertionError(f"{name}: missing approved peephole {anchor!r}")
-    if "beqz t7, window_new_span\n    nop\n    lbu t2, -1(t6)" not in src:
-        raise AssertionError(f"{name}: reserved eighth peephole was unexpectedly consumed")
 
     if instruction_count(prefix) + instruction_count(tail) != 29:
         raise AssertionError(f"{name}: consumer instruction total drift")
@@ -296,8 +296,8 @@ def main() -> int:
     print("consumer_instructions=29")
     print("consumer_prefix_instructions=8")
     print("consumer_tail_instructions=21")
-    print("suffix_peepholes_consumed=7")
-    print("suffix_peephole_spare=1")
+    print("suffix_peepholes_consumed=8")
+    print("suffix_peephole_spare=0")
     print("event_dma=8byte_aligned_pair")
     print("logical_record=4byte_cached_half")
     print("raw_palette_write=8byte_aligned")

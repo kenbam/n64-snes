@@ -30,7 +30,7 @@
 .globl write_mdmaen
 .globl hdmaen
 .globl hdma_mask
-.globl a1tbx, dastbx, dma_block_done, cpu_io
+.globl a1tbx, dastbx, bbadx, dma_block_done, cpu_io, dma_oam
 .globl read_dmapx
 .globl read_bbadx
 .globl read_a1txl
@@ -150,43 +150,52 @@ trigger_hdma:
 hdma_start:
     // Disable TLB-mapped I/O registers during HDMA
     li t0, 0x1
+    lui s1, %hi(dmapx)
     sb t0, io_disable
 
 hdma_next:
-    andi t0, s0, 0x1
+    andi t0, s0, 1
     beqz t0, hdma_end
-    sll t1, s1, 2
+    srl s0, s0, 1
 
-    // Indexed channel bases share a signed-high bank (linker asserted).
-    // TLB refills can clobber a0/t0-t3; keep t4/t5 live for the transfer.
-    lui t4, %hi(dmapx)
-    addu t5, t4, t1
-    addu t4, t4, s1
-    lbu v1, %lo(ntrlx)(t4)
-    lbu t7, %lo(dmapx)(t4)
+    // s1 carries the common signed-high bank plus the channel index.
+    // Only decremented counters 1..127 have neither a table reload
+    // nor a transfer. A starting zero becomes -1 (repeat), and both
+    // 0 and 128 after decrement must reload, even if bit 7 is clear.
+    lbu v1, %lo(ntrlx)(s1)
+    sll t5, s1, 2
     addiu v1, v1, -1
-    sb v1, %lo(ntrlx)(t4)
+    addiu t1, v1, -1
+    sltiu t1, t1, 127
+    bnez t1, hdma_end
+    sb v1, %lo(ntrlx)(s1)
+
+    // Strip the bank from the scaled index before adding it once.
+    // TLB refills may clobber a0/t0-t3, so keep t5 live.
+    andi t5, t5, 0x1C
+    lui t4, %hi(dmapx)
+    lbu t7, %lo(dmapx)(s1)
     andi t1, v1, 0x7F
     beqz t1, hdma_new_entry
-    andi t1, v1, 0x80
-    beqz t1, hdma_end
+    addu t5, t4, t5
     andi t0, t7, 0xC3
 
     // A continuing indirect transfer to M7A-D in modes 2 and 6 has
     // a known length and a live DAS. Do not bypass a table reload.
     bne t0, 0x42, hdma_active
     andi t8, t7, 7
-    lbu t6, %lo(bbadx)(t4)
+    lbu t6, %lo(bbadx)(s1)
     lw s2, %lo(dastbx)(t5)
     addiu t6, t6, -0x1B
-    li t9, 2
     sltiu t0, t6, 4
-    addiu t1, s2, 2
-    sh t1, %lo(dastbx + 2)(t5)
-    // The same two-byte unit also applies to other ports. Their
-    // individual write handlers must still run in bus order.
-    beqz t0, hdma_generic_ready
+    // Other ports use the regular indirect path before changing DAS.
+    beqz t0, hdma_active
     sll t6, t6, 1
+    addiu t1, s2, 2
+    // Only A and C can begin a pair. B and D remain scalar.
+    andi t0, t6, 2
+    j hdma_following_word
+    sh t1, %lo(dastbx + 2)(t5)
 
 hdma_matrix:
     // Two consecutive writes replace one complete M7A-D word. I/O is
@@ -226,7 +235,7 @@ hdma_new_entry:
 #else
     MEM_READ8 0(s2)
 #endif
-    sb v0, %lo(ntrlx)(t4)
+    sb v0, %lo(ntrlx)(s1)
     addiu s2, s2, 1
     sw s2, %lo(a2abx)(t5)
     beqz v0, hdma_disable
@@ -259,7 +268,7 @@ indir_increment:
 hdma_ready:
     // Keep the direction bit so reverse HDMA always fails this test.
     andi t0, t7, 0x83
-    lbu t6, %lo(bbadx)(t4)
+    lbu t6, %lo(bbadx)(s1)
     addiu t0, t0, -2
     sltiu t1, t0, 2
     beqz t1, hdma_generic_ready
@@ -280,7 +289,7 @@ hdma_generic_ready:
 hcpu_io:
     // Copy a value from memory to an I/O register
     MEM_READ8 0(s2)
-    lbu a0, bbadx(s1)
+    lbu a0, %lo(bbadx)(s1)
     lbu t0, (t8)
     add a0, a0, t0
     sll t0, a0, 2
@@ -298,7 +307,7 @@ hcpu_io:
 
 hio_cpu:
     // Copy a value from an I/O register to memory
-    lbu a0, bbadx(s1)
+    lbu a0, %lo(bbadx)(s1)
     lbu t0, (t8)
     add a0, a0, t0
     sll t0, a0, 2
@@ -323,7 +332,7 @@ hdma_disable:
     lbu t0, %lo(hdma_mask)(t3)
     lbu t1, %lo(end_mask)(t3)
     li t2, 1
-    sll t2, t2, s1
+    sll t2, t2, s1 // Variable shifts use only the low five bits.
     or t1, t1, t2
     sb t1, %lo(end_mask)(t3)
     xori t1, t1, 0xFF
@@ -332,9 +341,9 @@ hdma_disable:
 
 hdma_end:
     // Move to the next channel until no more are enabled
-    srl s0, s0, 1
     bnez s0, hdma_next
-    addi s1, s1, 1
+    addiu s1, s1, 1
+    andi s1, s1, 0xF
     lui t0, %hi(io_disable)
     jr gp
     sb zero, %lo(io_disable)(t0)
@@ -528,7 +537,7 @@ dma_block_done:
     move a0, t2
 dma_fixed_entry:
     j dma_fixed_route
-    nop
+    andi t1, t0, 0x17 // Allow mode 0 with incrementing or fixed source.
 .popsection
 
 write_hdmaen: // a1: value
@@ -655,29 +664,30 @@ DMA_REG a2axh,   a2abx+2,  2, 0x1C
 DMA_REG ntrlx,   ntrlx,    4, 7
 DMA_REG unusedx, unusedx,  4, 7
 
-// A synchronous, incrementing-source MDMA mode-0 channel to a single VRAM
-// byte port has no observable intermediate guest registers. Leave all other
-// mappings and remapped VRAM on the scalar path. Preserve the source TLB
+// A synchronous mode-0 transfer to one VRAM port cannot interleave with
+// another guest operation. Advancing sources must stay within WRAM. A
+// stationary source may also use an ordinary mapped page. Preserve all TLB
 // reads (including page refill behavior), guest cycles, per-byte dirty tags,
 // the selected port increment, and 15-bit VMADD wrap. One semaphore acquire
 // per channel is already used for normal paired VRAM DMA above.
 .pushsection keep.data.dma_fixed_vram,"aw",@progbits
 .balign 4
 dma_fixed_route:
-    bnez t0, dma_fixed_fallback
+    bnez t1, dma_fixed_fallback
     nop
     lbu t6, bbadx(t9)
     addiu t7, t6, -0x18
     sltiu t6, t7, 2
     beqz t6, dma_fixed_fallback
-    nop
-    sll t0, t9, 2
-    lw a0, a1tbx(t0)
-    lhu t2, dastbx + 2(t0)
-    sltiu t0, t2, 16
+    sll t1, t9, 2
+    lw a0, a1tbx(t1)
+    lhu t6, dastbx + 2(t1)
+    sltiu t0, t6, 16
     bnez t0, dma_fixed_scalar // includes zero (65536 bytes)
-    andi t1, a0, 0xFFFF
-    addu t1, t1, t2
+    srl t1, a0, 13
+    beqz s2, dma_check_mapped // fixed A-bus address, one page for all reads
+    andi t0, a0, 0xFFFF
+    addu t1, t0, t6
     addiu t1, t1, -1
     srl t0, a0, 17
     beq t0, 0x3F, dma_fixed_bank_end
@@ -689,11 +699,16 @@ dma_fixed_route:
 dma_fixed_bank_end:
     bnez t0, dma_fixed_scalar
     nop
+.globl dma_fixed_trans
+dma_fixed_trans:
     lw t0, vram_trans
     bnez t0, dma_fixed_scalar
     nop
     // t7=0 low / 1 high. The increment and byte offset are fixed for this
-    // entire synchronous channel; neither register is modified by WRAM reads.
+    // entire synchronous channel. A ROM refill can overwrite t0..t3.
+    // a2 may hold the second byte of a CPU MEM_WRITE16 to $420B/$420C.
+    // a1 is restored from dma_stack on return. Keep the current
+    // VMADD in a1 and remaining length in t6 across the actual byte reads.
     la t1, vram_incl
     addu t1, t1, t7
     lbu t4, (t1)
@@ -704,22 +719,22 @@ dma_fixed_wait:
     bnez t0, dma_fixed_wait
     nop
     sw zero, 0x001C(t1)
-    lhu t1, vmadd
+    lhu a1, vmadd
 dma_fixed_byte:
     lbu v0, (a0)
-    sll t3, t1, 1
+    sll t3, a1, 1
     addu t0, t3, t5
     sb v0, vram(t0)
     srl t3, t3, 6
     li t0, 0x1F
     sb t0, vram_table(t3)
-    addu t1, t1, t4
-    andi t1, t1, 0x7FFF
-    addiu a0, a0, 1
-    addiu t2, t2, -1
-    bnez t2, dma_fixed_byte
+    addu a1, a1, t4
+    andi a1, a1, 0x7FFF
+    addu a0, a0, s2
+    addiu t6, t6, -1
+    bnez t6, dma_fixed_byte
     addi s5, s5, -RAM_CYCLE
-    sh t1, vmadd
+    sh a1, vmadd
     addiu t2, t7, 0x18
     j dma_block_done
     nop
@@ -727,6 +742,7 @@ dma_fixed_scalar:
     j cpu_io
     nop
 dma_fixed_fallback:
-    j dma_oam
+    j dma_cgram_route
     andi t1, t0, 0x1D
+
 .popsection

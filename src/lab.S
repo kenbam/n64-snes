@@ -600,7 +600,7 @@ poll_end:
     lw ra, SAVED + 0x18(t0)
 
 .align 5
-lab_rsp_wait: // The RSP is still drawing. Goes back to rsp_wait
+lab_rsp_wait: // The RSP is still drawing. Goes back to rsp_poll_again
     lw t0, lab_base
     sw t1, SAVED + 0x1C(t0)
     sw t2, SAVED + 0x20(t0)
@@ -621,7 +621,7 @@ hook_lab_wait:
     sw t1, WAITED(t0)
     lw t1, SAVED + 0x1C(t0)
     lw t2, SAVED + 0x20(t0)
-    j rsp_wait
+    j rsp_poll_again
     lw t3, SAVED + 0x24(t0)
 
 .align 5

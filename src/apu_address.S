@@ -142,6 +142,9 @@ apu_drx:
     jal load_flags
     nop
 
+    // Indexed reads still use the live direct page and 8-bit X sum.
+    bnez t8, emit_indexed_x
+    nop
     // Emit code to load a value from a zero page address plus register X
     EMIT_OP SLL(A0, S1, 3)
     EMIT_OP ANDI(A0, A0, 0x100)
@@ -149,11 +152,9 @@ apu_drx:
     jal emit_op
     or t0, t0, v0
     EMIT_OP ANDI(T0, T0, 0xFF)
-    beqz t8, drx_skip
+    b drx_skip
     nop
-    la t0, apu_read8
-    jal emit_jal
-    nop
+    .space 8
 drx_skip:
     li t0, OR(A0, A0, T0)
     j emit_op
@@ -354,14 +355,19 @@ apu_abx:
     jal load_reg_x
     or t7, t7, t0
 
-    // Emit code to load a value from an absolute address plus register X
-    EMIT_OP ANDI(T9, T9, 0xFF)
+    // Only MOV from an always-RAM interval uses the short sequence.
+    bnez t8, select_mova_x
+    lui t0, ANDI(T9, T9, 0xFF) >> 16
+.globl emit_abx_legacy
+emit_abx_legacy:
+    jal emit_op
+    ori t0, t0, ANDI(T9, T9, 0xFF) & 0xFFFF
     li t0, ADDI(A0, T9, 0)
     jal emit_op
     or t0, t0, t7
     beqz t8, abx_skip
-    nop
-    la t0, apu_read8
+    lui t0, %hi(apu_read8)
+    addiu t0, t0, %lo(apu_read8)
     jal emit_jal
     nop
 abx_skip:
@@ -394,14 +400,19 @@ apu_aby:
     jal load_reg_y
     or t7, t7, t0
 
-    // Emit code to load a value from an absolute address plus register Y
-    EMIT_OP ANDI(T8, T8, 0xFF)
+    // Only MOV from an always-RAM interval uses the short sequence.
+    bnez t8, select_mova_y
+    lui t0, ANDI(T8, T8, 0xFF) >> 16
+.globl emit_aby_legacy
+emit_aby_legacy:
+    jal emit_op
+    ori t0, t0, ANDI(T8, T8, 0xFF) & 0xFFFF
     li t0, ADDI(A0, T8, 0)
     jal emit_op
     or t0, t0, t7
     beqz t8, aby_skip
-    nop
-    la t0, apu_read8
+    lui t0, %hi(apu_read8)
+    addiu t0, t0, %lo(apu_read8)
     jal emit_jal
     nop
 aby_skip:

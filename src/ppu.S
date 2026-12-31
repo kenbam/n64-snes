@@ -88,6 +88,7 @@
 .globl write_m7x
 .globl write_m7y
 .globl write_cgadd
+.globl cgadd, cg_lsb, update_fill
 .globl write_cgdata
 .globl write_w12sel
 .globl write_w34sel
@@ -120,6 +121,7 @@
 .globl frame_wait
 .globl half_install
 #endif
+.globl rsp_wait_retry, rsp_retired
 .globl write_nmitimen
 .globl write_vtimel
 .globl write_vtimeh
@@ -617,9 +619,12 @@ frame_wait_retry:
 1:
     bnez t0, 1b
     addiu t0, t0, -1
-    b rsp_wait
+    j rsp_poll_again
     nop
 #endif
+rsp_first_miss:
+    j m7_try_stage
+    nop
 
 .align 5
 update_frame:
@@ -818,9 +823,9 @@ rsp_wait:
 hook_wait:
     lw t0, 0xA4040010 // SP_STATUS
     andi t0, t0, 0x1 // Halt
-    beqz t0, rsp_wait_retry
+    beqz t0, rsp_first_miss
     xori t6, t5, 0x4
-
+rsp_retired:
     // Update the software-rendered UI
     lw a0, DMEM(FRAMEBUFFER)(t6)
 #if defined(SODIUM64_LAB) && SODIUM64_LAB == 2

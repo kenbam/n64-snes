@@ -37,6 +37,7 @@
 
 .globl apu_execute
 .globl apu_read8
+.globl io_read8
 .globl apu_write8
 .globl apu_write8_jit
 .globl offset_timers
@@ -113,7 +114,9 @@ apu_poll_tag: .word 0
 jit_lookup: .word 0:0x10000
 
 .equ SPC_HALT, apu_halt - apu_count
+.globl SPC_CLOCK
 .equ SPC_CLOCK, apu_clock - apu_count
+.globl SPC_TAGS
 .equ SPC_TAGS, jit_tags - apu_count
 .equ SPC_LOOKUP, jit_lookup - apu_count
 
@@ -250,23 +253,24 @@ apu_write8_jit:
     // Every emitted block has v1 = apu_count. Share the write/IO/tag path.
     move t0, v1
 apu_write8_with_base:
-    // Write a byte to APU memory
-    sb a1, apu_ram(a0)
-
-    // Increment the memory block's tag to indicate change
-    srl t1, a0, 6
-    sll t1, t1, 2
+    // Split the 16-bit bus address once. Bits 6..15 select the tag,
+    // while bits 4..15 distinguish the entire F0..FF port window.
+    srl t2, a0, 4
+    andi t1, t2, 0xFFC
     addu t1, t0, t1
-    lw t2, %lo(SPC_TAGS)(t1)
+    sb a1, apu_ram(a0)
+    .set push
+    .set noat
+    lw $1, %lo(SPC_TAGS)(t1)
     lbu t0, %lo(SPC_CLOCK)(t0)
-    addi t2, t2, 1
-    sw t2, %lo(SPC_TAGS)(t1)
-
-    // Check if the address is an I/O port and decrease the cycle count
-    andi t2, a0, 0xFFF0
-    beq t2, 0xF0, io_write8
+    addi $1, $1, 1
     sub s3, s3, t0
-write_unk:// Unknown I/O register write; do nothing
+    xori t2, t2, 0xF
+    beqz t2, io_write8
+    sw $1, %lo(SPC_TAGS)(t1)
+    .set pop
+
+write_unk: // The dispatcher already charged unhandled I/O writes.
     jr ra
     nop
 
@@ -543,15 +547,18 @@ early_exit:
 #endif
 offset_timers: // a0: cycles
     // Offset timer update timestamps for the next event
-    lw t0, apu_cycle1
-    lw t1, apu_cycle2
+    // Share one signed base for all five timestamps.
+    .set push
+    .set noat
+    la $1, apu_ocycles
+    lw t0, %lo(apu_cycle1 - apu_ocycles)($1)
+    lw t1, %lo(apu_cycle2 - apu_ocycles)($1)
     add t0, t0, a0
     add t1, t1, a0
-    sw t0, apu_cycle1
-    sw t1, apu_cycle2
-
-    // Offset timer 0's overflow timestamp if enabled
-    la t0, apu_ocycles
+    sw t0, %lo(apu_cycle1 - apu_ocycles)($1)
+    sw t1, %lo(apu_cycle2 - apu_ocycles)($1)
+    move t0, $1
+    .set pop
     li t1, INT_MIN
     lw t2, 0(t0)
     beq t2, t1, offset1
@@ -574,6 +581,7 @@ offset2:
 offset3:
     jr ra
     nop
+    .space 12 // Keep the timer section extent and following symbols.
 #ifndef SODIUM64_REMOTE
 .popsection
 #endif

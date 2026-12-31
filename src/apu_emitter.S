@@ -20,6 +20,7 @@
 #include "macros.h"
 
 .globl jit_pointer
+.globl jit_block_cycles
 .globl apu_invalidate_jit
 
 .globl jit_read8

@@ -200,13 +200,11 @@ cpu_beq: // BEQ disp8
 
 .align 5
 cpu_jsr: // JSR nnnn
-    // Update the stack pointer
-    lhu s0, stack_ptr
-    addi s0, s0, -2
-    sh s0, stack_ptr
-
-    // Push the PC+2 to the stack
+    // Update the stack pointer and push PC+2
+    lhu s0, %lo(stack_ptr)(s2)
     addi a1, s7, 2
+    addi s0, s0, -2
+    sh s0, %lo(stack_ptr)(s2)
     MEM_WRITE16 1(s0)
 
     // Set the PC to the 16-bit immediate value
@@ -215,6 +213,7 @@ cpu_jsr: // JSR nnnn
     and s7, s7, t0
     j cpu_execute
     add s7, s7, v0
+    .space 8
 
 .align 5
 cpu_jmpx: // JMP (nnnn,X)
@@ -361,8 +360,7 @@ cpu_rtl: // RTL
 .align 5
 cpu_rts: // RTS
     // Pop the PC+1 from the stack
-    la s1, stack_ptr
-    lhu s0, (s1)
+    lhu s0, %lo(stack_ptr)(s2)
     MEM_READ16 1(s0), internal=3
     addi t0, v0, 1
     xor t0, t0, s7
@@ -372,7 +370,8 @@ cpu_rts: // RTS
     // Update the stack pointer
     addi t0, s0, 2
     j cpu_execute
-    sh t0, (s1)
+    sh t0, %lo(stack_ptr)(s2)
+    .space 8
 
 // Keep the flag handlers clear of the mapped DMA loop.
 .subsection 3
@@ -574,18 +573,18 @@ dp_poll_flags:
     move s0, t1
     andi s4, s4, 0xFF7F // Z already set, clear N
     move a0, zero
-dp_poll_pair:
+    // A complete first pair was proved above. Its cost and the
+    // scheduler deadlines are constant throughout the zero WRAM poll.
+    j dp_poll_threshold_setup
     addu s5, s5, t3
-    addu t2, s5, t3
-    FAST_ROM -4
-    addiu t2, t2, 2 * RAM_CYCLE + INTERNAL_CYCLE
-    ble t2, s3, cpu_execute
-    FAST_ROM -2
-    slti t1, t2, RAM_CYCLE + 1
+.globl dp_poll_pair
+dp_poll_pair:
+    slt t1, s5, t2
     beqz t1, dp_poll_pair
-    nop
+    addu s5, s5, t3
+    // The delay slot spent one pair too many at the exit. cpu_execute reads none of t0 to t3
     j cpu_execute
-    nop
+    subu s5, s5, t3
 .popsection
 
 .align 5

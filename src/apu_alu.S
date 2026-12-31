@@ -252,29 +252,36 @@ apu_adca: // ADC A,op
     nop
 
     // Emit code to add a value with carry to the accumulator
+    addiu a2, a2, -(19 - 2) * 4
+    bgeu a1, a2, reset_buffer
+    nop
+    la t0, jit_adc_a
+    jal emit_jal
+    nop
     EMIT_OP ANDI(T0, T7, 0xFF)
-    EMIT_OP ADD(T7, T0, V0)
-    EMIT_OP ANDI(T1, S1, 0x1) // C
-    EMIT_OP ADD(T7, T7, T1)
+    j finish_opcode
+    ori s1, s1, FLAG_NZ
 
-    // Emit code to set flags for addition
-    EMIT_OP ANDI(S1, S1, 0xB6)
-    EMIT_OP XOR(T1, T0, V0)
-    EMIT_OP XOR(T1, T1, T7)
-    EMIT_OP ANDI(T1, T1, 0x10)
-    EMIT_OP SRL(T1, T1, 1) // H
-    EMIT_OP OR(S1, S1, T1)
-    EMIT_OP SRL(T1, T7, 8) // C
-    EMIT_OP OR(S1, S1, T1)
-    EMIT_OP XOR(T1, T7, T0)
-    EMIT_OP XOR(T2, T7, V0)
-    EMIT_OP AND(T1, T1, T2)
-    EMIT_OP SRL(T1, T1, 1)
-    EMIT_OP ANDI(T1, T1, 0x40) // V
-    EMIT_OP OR(S1, S1, T1)
-    la ra, finish_opcode
-    j queue_nz
-    li t1, T7
+.globl emit_ret1_tail
+emit_ret1_tail:
+    EMIT_OP OR(S1, ZERO, V0)
+
+    // Emit code to pop the program counter from the stack
+    la t0, apu_read8
+    jal emit_jal
+    nop
+    EMIT_OP ADDI(A0, A0, 1)
+    EMIT_OP OR(S0, ZERO, V0)
+    la t0, apu_read8
+    jal emit_jal
+    nop
+    EMIT_OP ADDI(A0, A0, 1)
+    EMIT_OP SLL(T0, V0, 8)
+    EMIT_OP OR(S0, S0, T0)
+    EMIT_OP ADDI(S2, S2, 3)
+    j finish_block
+    nop
+    .space 48
 
 .align 5
 apu_adcm: // ADC op
@@ -322,32 +329,59 @@ apu_sbca: // SBC A,op
     nop
 
     // Emit code to subtract a value with carry from the accumulator
+    addiu a2, a2, -(22 - 2) * 4
+    bgeu a1, a2, reset_buffer
+    nop
+    la t0, jit_sbc_a
+    jal emit_jal
+    nop
     EMIT_OP ANDI(T0, T7, 0xFF)
-    EMIT_OP SUB(T7, T0, V0)
-    EMIT_OP ADDI(T7, T7, -1)
-    EMIT_OP ANDI(T1, S1, 0x1) // C
-    EMIT_OP ADD(T7, T7, T1)
+    j finish_opcode
+    ori s1, s1, FLAG_NZ
 
-    // Emit code to set flags for subtraction
-    EMIT_OP ANDI(S1, S1, 0xB6)
-    EMIT_OP XOR(T1, T0, V0)
-    EMIT_OP XOR(T1, T1, T7)
-    EMIT_OP ANDI(T1, T1, 0x10)
-    EMIT_OP XORI(T1, T1, 0x10)
-    EMIT_OP SRL(T1, T1, 1) // H
-    EMIT_OP OR(S1, S1, T1)
-    EMIT_OP ADDI(T1, T0, 1)
-    EMIT_OP SLTU(T1, T7, T1) // C
-    EMIT_OP OR(S1, S1, T1)
-    EMIT_OP XOR(T1, T0, V0)
-    EMIT_OP XOR(T2, T0, T7)
-    EMIT_OP AND(T1, T1, T2)
-    EMIT_OP SRL(T1, T1, 1)
-    EMIT_OP ANDI(T1, T1, 0x40) // V
-    EMIT_OP OR(S1, S1, T1)
-    la ra, finish_opcode
-    j queue_nz
-    li t1, T7
+// One indexed bus cycle and the same six-word reservation on every path.
+.globl emit_indexed_x, select_mova_x, select_mova_y
+emit_indexed_x:
+    move t3, gp
+    la t0, jit_indexed_x
+emit_indexed_target:
+    addiu a2, a2, -(6 - 2) * 4
+    bgeu a1, a2, reset_buffer
+    nop
+    jal emit_jal_guest_bus
+    nop
+    li t0, ORI(A0, ZERO, 0)
+    or t0, t0, v0
+    j emit_op
+    move ra, t3
+
+select_mova_x:
+    la t3, emit_abx_legacy
+    lui t4, %hi(jit_mova_x)
+    b select_indexed_mova
+    addiu t4, t4, %lo(jit_mova_x)
+select_mova_y:
+    la t3, emit_aby_legacy
+    la t4, jit_mova_y
+select_indexed_mova:
+    // All unproven addresses keep the previous indexed bus access.
+    // T0 already holds the first half of the legacy ANDI instruction.
+    la t1, apu_mova
+    bne gp, t1, indexed_fallback
+    addiu t2, t7, -0x100
+    li t1, 0xFEC0 - 0x100 + 1
+    sltu t2, t2, t1
+    beqz t2, indexed_fallback
+    nop
+    move v0, t7
+    la t3, finish_opcode
+    ori s1, s1, FLAG_NZ | FLAG_LA | FLAG_SA
+    b emit_indexed_target
+    move t0, t4
+indexed_fallback:
+    jr t3
+    nop
+    .space 40
 
 .align 5
 apu_sbcm: // SBC op
@@ -797,38 +831,59 @@ apu_subw: // SUBW YA,op
     EMIT_OP OR(A1, S0, T0)
 
     // Emit code to subtract the value from register YA
+    addiu a2, a2, -(26 - 2) * 4
+    bgeu a1, a2, reset_buffer
+    nop
+    la t0, jit_sub_word
+    jal emit_jal
+    nop
     EMIT_OP ANDI(T8, T8, 0xFF)
-    EMIT_OP ANDI(T7, T7, 0xFF)
-    EMIT_OP SLL(T0, T8, 8)
-    EMIT_OP OR(T0, T0, T7)
-    EMIT_OP SUB(T7, T0, A1)
-    EMIT_OP SRL(T8, T7, 8)
+    j finish_opcode
+    ori s1, s1, FLAG_NZ
 
-    // Emit code to set half-carry, carry and overflow
-    EMIT_OP ANDI(S1, S1, 0xB6)
-    EMIT_OP XOR(T1, T0, A1)
-    EMIT_OP XOR(T1, T1, T7)
-    EMIT_OP ANDI(T1, T1, 0x1000)
-    EMIT_OP XORI(T1, T1, 0x1000)
-    EMIT_OP SRL(T1, T1, 9) // H
-    EMIT_OP OR(S1, S1, T1)
-    EMIT_OP ADDI(T1, T0, 1)
-    EMIT_OP SLTU(T1, T7, T1) // C
-    EMIT_OP OR(S1, S1, T1)
-    EMIT_OP XOR(T1, T0, A1)
-    EMIT_OP XOR(T2, T0, T7)
-    EMIT_OP AND(T1, T1, T2)
-    EMIT_OP SRL(T1, T1, 9)
-    EMIT_OP ANDI(T1, T1, 0x40) // V
-    EMIT_OP OR(S1, S1, T1)
+.globl emit_brk_tail
+emit_brk_tail:
+    jal emit_jal
+    nop
+    EMIT_OP ORI(A0, ZERO, 0xFFDE)
+    EMIT_OP OR(S0, ZERO, V0)
+    la t0, apu_read8
+    jal emit_jal
+    nop
+    EMIT_OP ADDI(A0, A0, 1)
+    EMIT_OP SLL(T0, V0, 8)
+    EMIT_OP OR(S0, S0, T0)
 
-    // Emit code to set flags for the 16-bit result
-    EMIT_OP ANDI(T7, T7, 0xFF)
-    EMIT_OP SLT(T0, ZERO, T7)
-    EMIT_OP OR(T0, T0, T8)
-    la ra, finish_opcode
-    j queue_nz
-    li t1, T0
+    // Emit code to push the old program counter to the stack
+    EMIT_OP ANDI(A0, S2, 0xFF)
+    EMIT_OP ORI(A0, A0, 0x100)
+    la t0, apu_write8_jit
+    jal emit_jal
+    nop
+    li t0, ORI(A1, ZERO, 0)
+    srl t2, a0, 8
+    jal emit_op
+    or t0, t0, t2
+    EMIT_OP ADDI(A0, A0, -1)
+    la t0, apu_write8_jit
+    jal emit_jal
+    nop
+    li t0, ORI(A1, ZERO, 0)
+    andi t2, a0, 0xFF
+    jal emit_op
+    or t0, t0, t2
+
+    // Emit code to push the flags to the stack and modify current ones
+    EMIT_OP ADDI(A0, A0, -1)
+    la t0, apu_write8_jit
+    jal emit_jal
+    nop
+    EMIT_OP OR(A1, ZERO, S1)
+    EMIT_OP ANDI(S1, S1, 0xFB) // Clear I
+    EMIT_OP ORI(S1, S1, 0x10) // Set B
+    EMIT_OP ADDI(S2, S2, -3)
+    j finish_block
+    nop
 
 .align 5
 apu_cmpw: // CMPW YA,op

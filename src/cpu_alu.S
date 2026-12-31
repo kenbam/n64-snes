@@ -83,53 +83,44 @@
 .text
 .set noreorder
 
-// Reuse one HI16 for the same CPU register. These pairs enclose only
-// straight-line register arithmetic, never a guest access or callback.
-// Disable implicit AT use until the matching store.
+// Dispatch establishes the shared base before the address handler.
 .macro ALU_LOAD op, dst, field, offset=0
-    .set push
-    .set noat
-    lui $1, %hi(\field + \offset)
-    \op \dst, %lo(\field + \offset)($1)
+    \op \dst, %lo(\field + \offset)(s2)
 .endm
 
 .macro ALU_STORE op, src, field, offset=0
-    \op \src, %lo(\field + \offset)($1)
-    .set pop
+    \op \src, %lo(\field + \offset)(s2)
 .endm
 
 .align 5
 cpu_ora8: // ORA op (8-bit)
     // Bitwise or a value with the accumulator and set flags (8-bit)
     MEM_READ8
-    lui t0, %hi(accumulator + 1)
-    lbu a0, %lo(accumulator + 1)(t0)
+    lbu a0, %lo(accumulator + 1)(s2)
     or a0, a0, v0
     j set_nz8
-    sb a0, %lo(accumulator + 1)(t0)
-    .space 4
+    sb a0, %lo(accumulator + 1)(s2)
+    .space 8
 
 .align 5
 cpu_ora16: // ORA op (16-bit)
     // Bitwise or a value with the accumulator and set flags (16-bit)
     MEM_READ16
-    lui t0, %hi(accumulator)
-    lhu a0, %lo(accumulator)(t0)
+    lhu a0, %lo(accumulator)(s2)
     or a0, a0, v0
     j set_nz16
-    sh a0, %lo(accumulator)(t0)
-    .space 4
+    sh a0, %lo(accumulator)(s2)
+    .space 8
 
 .align 5
 cpu_and8: // AND op (8-bit)
     // Bitwise and a value with the accumulator and set flags (8-bit)
     MEM_READ8
-    lui t0, %hi(accumulator + 1)
-    lbu a0, %lo(accumulator + 1)(t0)
+    lbu a0, %lo(accumulator + 1)(s2)
     and a0, a0, v0
     j set_nz8
-    sb a0, %lo(accumulator + 1)(t0)
-    .space 4
+    sb a0, %lo(accumulator + 1)(s2)
+    .space 8
 
 .align 5
 cpu_rol8m: // ROL op (8-bit)
@@ -149,24 +140,24 @@ cpu_rol8m: // ROL op (8-bit)
 cpu_eor8: // EOR op (8-bit)
     // Bitwise exclusive-or a value with the accumulator and set flags (8-bit)
     MEM_READ8
-    lui t0, %hi(accumulator + 1)
-    lbu a0, %lo(accumulator + 1)(t0)
+    lbu a0, %lo(accumulator + 1)(s2)
     xor a0, a0, v0
     j set_nz8
-    sb a0, %lo(accumulator + 1)(t0)
-    .space 4
+    sb a0, %lo(accumulator + 1)(s2)
+    .space 8
 
 .align 5
 cpu_cpx8: // CPX op (8-bit)
     // Compare a value with register X and set flags (8-bit)
     MEM_READ8
-    lbu t0, register_x + 1
+    lbu t0, %lo(register_x + 1)(s2)
     andi s4, s4, 0xFF7C
     sub a0, t0, v0
     sleu t0, a0, t0 // C
     or s4, s4, t0
     j set_nz8_cleared
     andi a0, a0, 0xFF
+    .space 4
 
 .align 5
 cpu_adc8: // ADC op (8-bit)
@@ -214,7 +205,7 @@ cpu_adc16: // ADC op (16-bit)
     or s4, s4, t1
     j set_nz16_cleared
     andi a0, a0, 0xFFFF
-    .space 4
+    .space 8
 
 .align 5
 cpu_adc8d: // ADC op (8-bit BCD)
@@ -530,72 +521,76 @@ sbc16_end:
 cpu_cmp8: // CMP op (8-bit)
     // Compare a value with the accumulator and set flags (8-bit)
     MEM_READ8
-    lbu t0, accumulator + 1
+    lbu t0, %lo(accumulator + 1)(s2)
     andi s4, s4, 0xFF7C
     sub a0, t0, v0
     sleu t0, a0, t0 // C
     or s4, s4, t0
     j set_nz8_cleared
     andi a0, a0, 0xFF
+    .space 4
 
 .align 5
 cpu_cmp16: // CMP op (16-bit)
     // Compare a value with the accumulator and set flags (16-bit)
     MEM_READ16
-    lhu t0, accumulator
+    lhu t0, %lo(accumulator)(s2)
     andi s4, s4, 0xFF7C
     sub a0, t0, v0
     sleu t0, a0, t0 // C
     or s4, s4, t0
     j set_nz16_cleared
     andi a0, a0, 0xFFFF
+    .space 4
 
 .align 5
 cpu_eor16: // EOR op (16-bit)
     // Bitwise exclusive-or a value with the accumulator and set flags (16-bit)
     MEM_READ16
-    lui t0, %hi(accumulator)
-    lhu a0, %lo(accumulator)(t0)
+    lhu a0, %lo(accumulator)(s2)
     xor a0, a0, v0
     j set_nz16
-    sh a0, %lo(accumulator)(t0)
-    .space 4
+    sh a0, %lo(accumulator)(s2)
+    .space 8
 
 .align 5
 cpu_cpx16: // CPX op (16-bit)
     // Compare a value with register X and set flags (16-bit)
     MEM_READ16
-    lhu t0, register_x
+    lhu t0, %lo(register_x)(s2)
     andi s4, s4, 0xFF7C
     sub a0, t0, v0
     sleu t0, a0, t0 // C
     or s4, s4, t0
     j set_nz16_cleared
     andi a0, a0, 0xFFFF
+    .space 4
 
 .align 5
 cpu_cpy8: // CPY op (8-bit)
     // Compare a value with register Y and set flags (8-bit)
     MEM_READ8
-    lbu t0, register_y + 1
+    lbu t0, %lo(register_y + 1)(s2)
     andi s4, s4, 0xFF7C
     sub a0, t0, v0
     sleu t0, a0, t0 // C
     or s4, s4, t0
     j set_nz8_cleared
     andi a0, a0, 0xFF
+    .space 4
 
 .align 5
 cpu_cpy16: // CPY op (16-bit)
     // Compare a value with register Y and set flags (16-bit)
     MEM_READ16
-    lhu t0, register_y
+    lhu t0, %lo(register_y)(s2)
     andi s4, s4, 0xFF7C
     sub a0, t0, v0
     sleu t0, a0, t0 // C
     or s4, s4, t0
     j set_nz16_cleared
     andi a0, a0, 0xFFFF
+    .space 4
 
 .align 5
 cpu_bit8: // BIT #nn (8-bit)
@@ -925,9 +920,9 @@ cpu_asl8: // ASL A (8-bit)
     // Shift the accumulator left and set flags (8-bit)
     INTERNAL 1
     ALU_LOAD lbu, t0, accumulator, 1
+    andi s4, s4, 0xFF7C
     sll a0, t0, 1
     ALU_STORE sb, a0, accumulator, 1
-    andi s4, s4, 0xFF7C
     srl t0, t0, 7 // C
     or s4, s4, t0
     andi a0, a0, 0xFF
@@ -940,9 +935,9 @@ cpu_asl16: // ASL A (16-bit)
     // Shift the accumulator left and set flags (16-bit)
     INTERNAL 1
     ALU_LOAD lhu, t0, accumulator
+    andi s4, s4, 0xFF7C
     sll a0, t0, 1
     ALU_STORE sh, a0, accumulator
-    andi s4, s4, 0xFF7C
     srl t0, t0, 15 // C
     or s4, s4, t0
     andi a0, a0, 0xFFFF
@@ -979,9 +974,9 @@ cpu_lsr8: // LSR A (8-bit)
     // Shift the accumulator right and set flags (8-bit)
     INTERNAL 1
     ALU_LOAD lbu, t0, accumulator, 1
+    andi s4, s4, 0xFF7C
     srl a0, t0, 1
     ALU_STORE sb, a0, accumulator, 1
-    andi s4, s4, 0xFF7C
     andi t0, t0, 0x1 // C
     or s4, s4, t0
     j set_nz8_cleared
@@ -993,9 +988,9 @@ cpu_lsr16: // LSR A (16-bit)
     // Shift the accumulator right and set flags (16-bit)
     INTERNAL 1
     ALU_LOAD lhu, t0, accumulator
+    andi s4, s4, 0xFF7C
     srl a0, t0, 1
     ALU_STORE sh, a0, accumulator
-    andi s4, s4, 0xFF7C
     andi t0, t0, 0x1 // C
     or s4, s4, t0
     j set_nz16_cleared
@@ -1031,8 +1026,8 @@ cpu_rol8: // ROL A (8-bit)
     // Rotate the accumulator left and set flags (8-bit)
     INTERNAL 1
     ALU_LOAD lbu, t0, accumulator, 1
-    sll a0, t0, 1
     andi t1, s4, 0x1
+    sll a0, t0, 1
     or a0, a0, t1
     ALU_STORE sb, a0, accumulator, 1
     andi s4, s4, 0xFF7C
@@ -1048,8 +1043,8 @@ cpu_rol16: // ROL A (16-bit)
     // Rotate the accumulator left and set flags (16-bit)
     INTERNAL 1
     ALU_LOAD lhu, t0, accumulator
-    sll a0, t0, 1
     andi t1, s4, 0x1
+    sll a0, t0, 1
     or a0, a0, t1
     ALU_STORE sh, a0, accumulator
     andi s4, s4, 0xFF7C
@@ -1064,12 +1059,11 @@ cpu_rol16: // ROL A (16-bit)
 cpu_and16: // AND op (16-bit)
     // Bitwise and a value with the accumulator and set flags (16-bit)
     MEM_READ16
-    lui t0, %hi(accumulator)
-    lhu a0, %lo(accumulator)(t0)
+    lhu a0, %lo(accumulator)(s2)
     and a0, a0, v0
     j set_nz16
-    sh a0, %lo(accumulator)(t0)
-    .space 4
+    sh a0, %lo(accumulator)(s2)
+    .space 8
 
 .subsection 0
 .align 5
@@ -1091,8 +1085,8 @@ cpu_ror8: // ROR A (8-bit)
     // Rotate the accumulator right and set flags (8-bit)
     INTERNAL 1
     ALU_LOAD lbu, t0, accumulator, 1
-    srl a0, t0, 1
     sll t1, s4, 7
+    srl a0, t0, 1
     or a0, a0, t1
     ALU_STORE sb, a0, accumulator, 1
     andi s4, s4, 0xFF7C
@@ -1108,8 +1102,8 @@ cpu_ror16: // ROR A (16-bit)
     // Rotate the accumulator right and set flags (16-bit)
     INTERNAL 1
     ALU_LOAD lhu, t0, accumulator
-    srl a0, t0, 1
     sll t1, s4, 15
+    srl a0, t0, 1
     or a0, a0, t1
     ALU_STORE sh, a0, accumulator
     andi s4, s4, 0xFF7C

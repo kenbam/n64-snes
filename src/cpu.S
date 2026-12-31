@@ -452,6 +452,9 @@ cpu_execute:
     sll t0, v0, 3
     add t0, t0, s6
     lw t1, 0(t0)
+    // Fill the load-use gap with the CPU register page. s2 is scratch
+    // across instructions. Guest reads preserve it, DMA writes may not.
+    lui s2, %hi(register_x) // The assembler wants a %lo of the same name in this file
     jr t1
     lw gp, 4(t0)
 
@@ -539,8 +542,20 @@ not_8:
     b check_bcd
     addiu s6, s6, %lo(opcodes_r8)
 
-    // Retain the existing entry points and instruction cache lines.
-    .space 28
+    // Use exactly the original 28-byte unreachable gap. All existing
+    // code/data owners retain their addresses in each build variant.
+.globl dp_poll_threshold_setup
+dp_poll_threshold_setup:
+    // From fast ROM the 8 is 2 too high. Then the loop may only end a pair early.
+    slti t1, s3, RAM_CYCLE
+    bnez t1, 1f
+    li t2, RAM_CYCLE + 1
+    addiu t2, s3, 1
+1:
+    subu t2, t2, t3
+    j dp_poll_pair
+    FAST_ROM 4
+    addiu t2, t2, -2 * RAM_CYCLE - INTERNAL_CYCLE
 not_r8:
     andi t0, s4, 0x20
     beqz t0, not_a8

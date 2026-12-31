@@ -80,6 +80,10 @@ changes:
     lui t0, %hi(job_phase)
     lw t0, %lo(job_phase)(t0)
     sltiu t0, t0, 1
+    CHANGE hook_wait_again, 3
+    lui t0, %hi(job_phase)
+    lw t0, %lo(job_phase)(t0)
+    sltiu t0, t0, 1
 #ifdef SODIUM64_LAB
     CHANGE hook_lab_wait, 3
     lui t1, %hi(job_phase)

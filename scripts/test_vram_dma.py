@@ -130,6 +130,8 @@ def test(elf):
     check_fixed(elf)
     from test_vram_pair_mapped import test as check_mapped
     check_mapped(elf)
+    from test_vram_repeat_dma import test as check_repeated
+    check_repeated(elf)
 
 
 if __name__ == '__main__':

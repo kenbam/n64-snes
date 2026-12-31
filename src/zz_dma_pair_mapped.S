@@ -25,6 +25,10 @@ dma_pair_mapped:
     srl t0, t0, 13
     bnez t0, dma_pair_mapped_scalar
     srl t1, a0, 13
+// Entry from the fixed-source path uses the same page admission rule.
+// s2 is zero only for a stationary source, one for the paired route.
+.globl dma_check_mapped
+dma_check_mapped:
     sll t1, t1, 2
     lw t0, memory_map(t1)
     // Raw ROM cartridge addresses use 0x1xxxxxxx. Mapped RAM or cached ROM
@@ -35,10 +39,12 @@ dma_pair_mapped:
     beqz t0, dma_pair_mapped_scalar
     nop
 dma_pair_mapped_addr:
-    lw t0, vram_trans
+    beqz s2, dma_fixed_trans
+    lui t0, %hi(vram_trans)
+    lw t0, %lo(vram_trans)(t0)
     bnez t0, dma_pair_mapped_scalar
-    nop
-    lbu t0, vram_incl
+    lui t0, %hi(vram_incl)
+    lbu t0, %lo(vram_incl)(t0)
     bnez t0, dma_pair_mapped_scalar
     nop
     lbu t0, vram_inch
