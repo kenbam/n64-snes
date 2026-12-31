@@ -978,7 +978,7 @@ halve_lines:
     sllv t1, t0, s4
     addi t1, t1, CHAR_DATA + 0xE
     addiu ra, zero, %lo(halve_tile)
-    jr t4
+    b shared_decode_next
     li t7, 0x40
 
 join_lines:
@@ -1490,6 +1490,7 @@ shared_decode: // t4: decode jump
     li t7, 0x40 // Texture offset
     li t1, CHAR_DATA + 0xE // Character offset
     vand $v10, $v10, $v31, 0 // Empty check
+shared_decode_next: // Clears the indices of the line before
     jr t4
     vand $v20, $v20, $v31, 0
 
