@@ -69,6 +69,9 @@
 // Keep JSR and the PPU event handler in distinct instruction cache lines.
 .subsection 1
 .align 5
+// Keeps the loads out of the instruction cache lines of try_dp_poll, and the
+// DSP-1 code out of those of the address modes. cpu_place.ld checks the loads.
+.space 0x180
 cpu_bra: // BRA disp8
     // Add the signed 8-bit immediate value to the PC
     FETCH8 1(s7), lb, internal=1
